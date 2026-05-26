@@ -1,0 +1,25 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Devotional {
+  id                 String   @id // Stores the unique Facebook post ID
+  createdTime        DateTime
+  permalinkUrl       String
+  scripture          String
+  verses             String[] // Postgres supports string arrays perfectly for line-by-line verses
+  reflectionQuestions String[] // Stores the list of parsed questions
+  content            String
+  title              String
+  prayer             String
+  fetchedAt          DateTime @default(now())
+}
+
+model SystemMeta {
+  key   String @id // e.g., "FB_TOKEN_STATUS"
+  value String // e.g., "ACTIVE" or "EXPIRED"
+}
