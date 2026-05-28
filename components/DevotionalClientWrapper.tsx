@@ -73,6 +73,12 @@ export default function DevotionalClientWrapper({
   // Font Size states & Streaks
   const [fontSize, setFontSize] = useState<number>(14);
   const [streak, setStreak] = useState<number>(0);
+
+  // Highlights states & selection coordinates
+  const [highlights, setHighlights] = useState<string[]>([]);
+  const [selectedText, setSelectedText] = useState('');
+  const [selectionCoords, setSelectionCoords] = useState<{ top: number; left: number } | null>(null);
+  const [siteUrl, setSiteUrl] = useState('https://lwnra.org');
   
   // Check online status and load favorites
   useEffect(() => {
@@ -206,6 +212,148 @@ export default function DevotionalClientWrapper({
     setCurrentDevotional(initialDevotional);
   }, [initialDevotional]);
 
+  // Load site URL client-side to avoid hydration warnings
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setSiteUrl(window.location.origin);
+    }
+  }, []);
+
+  // Load highlights for the active devotional
+  useEffect(() => {
+    if (currentDevotional?.id) {
+      const saved = localStorage.getItem(`lwnra_highlights_${currentDevotional.id}`);
+      if (saved) {
+        try {
+          setHighlights(JSON.parse(saved));
+        } catch (e) {
+          console.error("Error loading highlights", e);
+          setHighlights([]);
+        }
+      } else {
+        setHighlights([]);
+      }
+    }
+  }, [currentDevotional?.id]);
+
+  // Hide highlighter tooltip on scroll to keep UI clean
+  useEffect(() => {
+    const handleScroll = () => {
+      setSelectedText('');
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Monitor text selections
+  useEffect(() => {
+    const handleSelectionChange = () => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) {
+        setSelectedText('');
+      }
+    };
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => document.removeEventListener('selectionchange', handleSelectionChange);
+  }, []);
+
+  const isSelectionInHighlightable = (selection: Selection) => {
+    let anchorParent: Node | null = selection.anchorNode;
+    while (anchorParent) {
+      if (anchorParent instanceof HTMLElement && anchorParent.classList.contains('highlightable-content')) {
+        return true;
+      }
+      anchorParent = anchorParent.parentNode;
+    }
+    return false;
+  };
+
+  const handleTextSelection = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) {
+      setSelectedText('');
+      return;
+    }
+
+    const text = selection.toString().trim();
+    if (text.length < 3) {
+      setSelectedText('');
+      return;
+    }
+
+    if (!isSelectionInHighlightable(selection)) {
+      setSelectedText('');
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+
+    setSelectionCoords({
+      top: rect.top - 45,
+      left: rect.left + rect.width / 2,
+    });
+    setSelectedText(text);
+  };
+
+  const addHighlight = () => {
+    if (!selectedText || !currentDevotional?.id) return;
+
+    if (highlights.some(h => h.toLowerCase() === selectedText.toLowerCase())) {
+      setSelectedText('');
+      window.getSelection()?.removeAllRanges();
+      return;
+    }
+
+    const updated = [...highlights, selectedText];
+    setHighlights(updated);
+    localStorage.setItem(`lwnra_highlights_${currentDevotional.id}`, JSON.stringify(updated));
+
+    setSelectedText('');
+    window.getSelection()?.removeAllRanges();
+  };
+
+  const removeHighlight = (text: string) => {
+    if (!currentDevotional?.id) return;
+    const updated = highlights.filter(h => h.toLowerCase() !== text.toLowerCase());
+    setHighlights(updated);
+    localStorage.setItem(`lwnra_highlights_${currentDevotional.id}`, JSON.stringify(updated));
+  };
+
+  const renderHighlightedText = (text: string) => {
+    if (!text || highlights.length === 0) return text;
+
+    const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
+    const escaped = sortedHighlights
+      .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
+      .filter(Boolean);
+
+    if (escaped.length === 0) return text;
+
+    const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
+    const parts = text.split(regex);
+
+    return parts.map((part, index) => {
+      const isMatched = highlights.some(h => h.toLowerCase() === part.toLowerCase());
+      if (isMatched) {
+        return (
+          <mark
+            key={index}
+            className="bg-[#c9a96e]/30 text-inherit cursor-pointer hover:bg-red-400/20 px-0.5 rounded-[2px] transition-all relative group"
+            title="Click to remove highlight"
+            onClick={(e) => {
+              e.stopPropagation();
+              removeHighlight(part);
+            }}
+          >
+            {part}
+          </mark>
+        );
+      }
+      return part;
+    });
+  };
+
   // Load a devotional (from archive list, calendar, or favorites)
   const selectDevotional = (id: string) => {
     setIsArchiveOpen(false);
@@ -330,8 +478,40 @@ export default function DevotionalClientWrapper({
   const hasOlder = !!olderUrl;
   const hasNewer = !!newerUrl;
 
+  // JSON-LD structured data for Google Search rich snippets
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": `${siteUrl}/?id=${currentDevotional.id}`
+    },
+    "headline": currentDevotional.title,
+    "description": currentDevotional.scripture || (currentDevotional.content ? currentDevotional.content.substring(0, 150) + "..." : "Daily Devotional"),
+    "datePublished": new Date(currentDevotional.createdTime).toISOString(),
+    "dateModified": new Date(currentDevotional.createdTime).toISOString(),
+    "author": {
+      "@type": "Organization",
+      "name": "Living Word NRA"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Living Word NRA",
+      "logo": {
+        "@type": "ImageObject",
+        "url": `${siteUrl}/api/og?title=${encodeURIComponent(currentDevotional.title)}`
+      }
+    },
+    "articleBody": currentDevotional.content
+  };
+
   return (
-    <main className="min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#0c0b09] text-[#1a1612] dark:text-[#e8e0d0] font-serif pb-20">
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <main className="min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#0c0b09] text-[#1a1612] dark:text-[#e8e0d0] font-serif pb-20">
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
       
       <div 
@@ -459,7 +639,11 @@ export default function DevotionalClientWrapper({
         </div>
 
         {/* ── Main Devotional Content ──────────────────────────────────── */}
-        <article className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#1e1c18] bg-white dark:bg-[#111009] shadow-md relative">
+        <article 
+          onMouseUp={handleTextSelection}
+          onKeyUp={handleTextSelection}
+          className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#1e1c18] bg-white dark:bg-[#111009] shadow-md relative"
+        >
           <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
           <div className="px-6 py-8 space-y-8">
             <div className="flex items-start justify-between gap-4">
@@ -483,15 +667,17 @@ export default function DevotionalClientWrapper({
             {currentDevotional.scripture && (
               <section>
                 <SectionLabel icon={<BookOpen size={13} />} label="Scripture" />
-                <p className="text-base text-[#c9a96e] mb-4" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>{currentDevotional.scripture}</p>
+                <p className="text-base text-[#c9a96e] mb-4 highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
+                  {renderHighlightedText(currentDevotional.scripture)}
+                </p>
                 {currentDevotional.verses && currentDevotional.verses.length > 0 && (
                   <div className="space-y-3">
                     {currentDevotional.verses.map((v, i) => (
                       <p key={i} 
-                         className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] transition-all"
+                         className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] transition-all highlightable-content"
                          style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                       >
-                        {v}
+                        {renderHighlightedText(v)}
                       </p>
                     ))}
                   </div>
@@ -519,10 +705,10 @@ export default function DevotionalClientWrapper({
             <section>
               <SectionLabel icon={<BookText size={13} />} label="Exposition" />
               <div 
-                className="leading-[1.9] space-y-4 whitespace-pre-line text-[#8a7f72] dark:text-[#6b6560] transition-all duration-200"
+                className="leading-[1.9] space-y-4 whitespace-pre-line text-[#8a7f72] dark:text-[#6b6560] transition-all duration-200 highlightable-content"
                 style={{ fontSize: `${fontSize}px` }}
               >
-                {currentDevotional.content}
+                {renderHighlightedText(currentDevotional.content)}
               </div>
             </section>
 
@@ -716,5 +902,21 @@ export default function DevotionalClientWrapper({
         </div>
       )}
     </main>
+
+    {/* Floating Highlighter Tooltip */}
+    {selectedText && selectionCoords && (
+      <button
+        className="fixed z-50 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a1612] dark:bg-[#e8e0d0] text-[#faf8f4] dark:text-[#0c0b09] shadow-lg text-xs font-sans font-semibold tracking-wider cursor-pointer hover:scale-105 transition-all duration-150 ease-out border border-[#c9a96e]/30"
+        style={{ top: `${selectionCoords.top}px`, left: `${selectionCoords.left}px` }}
+        onMouseDown={(e) => {
+          e.preventDefault(); // Keep selection active
+        }}
+        onClick={addHighlight}
+      >
+        <span className="w-2.5 h-2.5 rounded-full bg-[#c9a96e]" />
+        Highlight
+      </button>
+    )}
+    </>
   );
 }
