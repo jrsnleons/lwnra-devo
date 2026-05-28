@@ -14,6 +14,7 @@ export class DevotionalService {
             scripture: d.scripture,
             verses: d.verses,
             reflectionQuestions: d.reflectionQuestions,
+            createdTime: d.createdTime,
           },
           create: {
             id: d.id,

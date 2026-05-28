@@ -64,7 +64,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   }
 
   const formattedDate = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila'
   });
 
   const olderUrl = olderDev ? `/?id=${olderDev.id}` : null;

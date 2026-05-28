@@ -21,6 +21,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
           const cleanDateString = match[0].replace(/(\d+)(st|nd|rd|th)/, '$1');
           const parsedDate = new Date(cleanDateString);
           if (!isNaN(parsedDate.getTime())) {
+            parsedDate.setHours(12, 0, 0, 0);
             extractedDate = parsedDate;
             break;
           }
