@@ -389,11 +389,11 @@ export default function DevotionalClientWrapper({
             onClick={() => setIsArchiveOpen(true)}
             className="text-center py-1 px-4 cursor-pointer hover:bg-[#c9a96e]/5 rounded-sm transition-all duration-300 group"
           >
-            <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5 flex items-center justify-center gap-1">
+            <span className="block text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5 flex items-center justify-center gap-1">
               {!newerUrl ? "Daily Word" : "Archived Word"}
               <ChevronDown size={8} className="transition-transform group-hover:translate-y-0.5" />
-            </p>
-            <p className="text-xs font-sans text-[#8a7f72] dark:text-[#6b6560] font-medium">{formattedDate}</p>
+            </span>
+            <span className="block text-xs font-sans text-[#8a7f72] dark:text-[#6b6560] font-medium">{formattedDate}</span>
           </button>
 
           {hasNewer ? (

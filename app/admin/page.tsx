@@ -1,9 +1,7 @@
 import { prisma } from '@/lib/db';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import ManualFetchButton from "./ManualFetchButton";
-import ExecutionHistory from "./ExecutionHistory";
-import LogoutButton from "./LogoutButton";
+import AdminClientDashboard from "@/components/AdminClientDashboard";
 
 export const revalidate = 0;
 
@@ -16,150 +14,57 @@ export default async function AdminDashboard() {
 
   let dbStatus = "CONNECTED";
   let totalDevotionals = 0;
+  let logs: any[] = [];
+  let devotionals: any[] = [];
+  let tokenCreatedAt: string | null = null;
+  let configuredWebhookUrl: string | null = null;
+
   try {
     totalDevotionals = await prisma.devotional.count();
+    
+    logs = await prisma.cronLog.findMany({
+      orderBy: { triggeredAt: 'desc' },
+      take: 10,
+    });
+
+    devotionals = await prisma.devotional.findMany({
+      orderBy: { createdTime: 'desc' },
+    });
+
+    const tokenMeta = await prisma.systemMeta.findUnique({
+      where: { key: 'FB_TOKEN_CREATED_AT' }
+    });
+    tokenCreatedAt = tokenMeta?.value || null;
+
+    const webhookMeta = await prisma.systemMeta.findUnique({
+      where: { key: 'DISCORD_WEBHOOK_URL' }
+    });
+    configuredWebhookUrl = webhookMeta?.value || null;
+
   } catch (err) {
     dbStatus = "DISCONNECTED";
   }
 
-  const logs = await prisma.cronLog.findMany({
-    orderBy: { triggeredAt: 'desc' },
-    take: 10,
-  });
+  // Serialize models for safe server-to-client boundaries
+  const serializedLogs = logs.map(l => ({
+    ...l,
+    triggeredAt: l.triggeredAt.toISOString(),
+  }));
 
-  const lastLog = logs[0];
-  const successCount = logs.filter(l => l.status === 'SUCCESS').length;
-  const failCount = logs.filter(l => l.status !== 'SUCCESS').length;
+  const serializedDevotionals = devotionals.map(d => ({
+    ...d,
+    createdTime: d.createdTime.toISOString(),
+    fetchedAt: d.fetchedAt.toISOString(),
+  }));
 
   return (
-    <div className="min-h-screen bg-[#0f0e0c] text-[#e8e0d0]" style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}>
-      
-      <div className="fixed inset-0 pointer-events-none opacity-[0.03]"
-        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")", backgroundRepeat: 'repeat', backgroundSize: '128px' }} />
-
-      <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e] to-transparent" />
-
-      <div className="max-w-4xl mx-auto px-6 py-12 space-y-12">
-
-        <header className="space-y-6">
-          <div className="flex items-start justify-between">
-            <div className="space-y-2">
-              <p className="text-[10px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">
-                System Administration
-              </p>
-              <h1 className="text-4xl font-normal text-[#f0e8d8] leading-snug tracking-tight"
-                style={{ fontFamily: "'Georgia', serif" }}>
-                Operations Dashboard
-              </h1>
-              <div className="flex items-center gap-4 mt-2">
-                <p className="text-sm text-[#6b6560] font-sans font-light">
-                  Automation status, sync history, and system health.
-                </p>
-                <LogoutButton />
-              </div>
-            </div>
-            <div className="flex-shrink-0 mt-1">
-              <ManualFetchButton />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="flex-1 h-px bg-[#2a2520]" />
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="opacity-40">
-              <path d="M6 0v12M0 6h12" stroke="#c9a96e" strokeWidth="1.2"/>
-            </svg>
-            <div className="flex-1 h-px bg-[#2a2520]" />
-          </div>
-        </header>
-
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden group hover:border-[#3a3530] transition-colors duration-300">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
-            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Database
-            </p>
-            <div className="flex items-center gap-2 mb-3">
-              <span className={`text-xl font-normal tracking-wide ${dbStatus === 'CONNECTED' ? 'text-[#7dbf8e]' : 'text-[#c46b6b]'}`}
-                style={{ fontFamily: "'Georgia', serif" }}>
-                {dbStatus}
-              </span>
-              <span className={`w-2 h-2 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-[#7dbf8e] shadow-[0_0_8px_#7dbf8e]' : 'bg-[#c46b6b]'}`} />
-            </div>
-            <p className="text-[11px] font-sans text-[#4a4540]">
-              Neon PostgreSQL · {totalDevotionals.toLocaleString()} records
-            </p>
-          </div>
-
-          <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden hover:border-[#3a3530] transition-colors duration-300">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
-            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Last Sync
-            </p>
-            <div className="flex items-end gap-2 mb-3">
-              <span className={`text-xl font-normal tracking-wide ${lastLog?.status === 'SUCCESS' ? 'text-[#7dbf8e]' : 'text-[#c46b6b]'}`}
-                style={{ fontFamily: "'Georgia', serif" }}>
-                {lastLog ? lastLog.status : 'NO RUNS'}
-              </span>
-            </div>
-            <p className="text-[11px] font-sans text-[#4a4540]">
-              {lastLog
-                ? new Date(lastLog.triggeredAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
-                : 'No syncs logged yet'}
-            </p>
-          </div>
-
-          <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden hover:border-[#3a3530] transition-colors duration-300">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
-            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Sync Summary (Last 10)
-            </p>
-            <div className="flex items-end gap-4 mb-3">
-              <div>
-                <span className="text-xl font-normal text-[#7dbf8e]"
-                  style={{ fontFamily: "'Georgia', serif" }}>{successCount}</span>
-                <span className="text-[10px] font-sans text-[#4a4540] ml-1">passed</span>
-              </div>
-              <div>
-                <span className="text-xl font-normal text-[#c46b6b]"
-                  style={{ fontFamily: "'Georgia', serif" }}>{failCount}</span>
-                <span className="text-[10px] font-sans text-[#4a4540] ml-1">failed</span>
-              </div>
-            </div>
-            {logs.length > 0 && (
-              <div className="flex gap-0.5 mt-1">
-                {logs.slice().reverse().map((log) => (
-                  <div key={log.id}
-                    className={`flex-1 h-1 rounded-sm ${log.status === 'SUCCESS' ? 'bg-[#7dbf8e]/60' : 'bg-[#c46b6b]/60'}`} />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="space-y-0">
-          <div className="flex items-center gap-4 mb-0">
-            <div>
-              <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550]">
-                Execution History
-              </p>
-            </div>
-            <div className="flex-1 h-px bg-[#2a2520]" />
-          </div>
-          <ExecutionHistory logs={logs} />
-        </section>
-
-        <footer className="pt-4 border-t border-[#1e1c18] flex items-center justify-between">
-          <p className="text-[10px] tracking-[0.2em] uppercase font-sans text-[#2a2520]">
-            Daily Devotional · Admin
-          </p>
-          <p className="text-[10px] font-sans text-[#2a2520]">
-            {new Date().toLocaleDateString('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          </p>
-        </footer>
-
-      </div>
-
-      <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-    </div>
+    <AdminClientDashboard
+      logs={serializedLogs}
+      devotionals={serializedDevotionals}
+      tokenCreatedAt={tokenCreatedAt}
+      dbStatus={dbStatus}
+      totalDevotionals={totalDevotionals}
+      configuredWebhookUrl={configuredWebhookUrl}
+    />
   );
 }

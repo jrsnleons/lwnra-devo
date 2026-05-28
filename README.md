@@ -44,4 +44,7 @@ graph TD
 - **Calendar & List Explorer**: Comprehensive archive allowing users to explore past devotionals using either a grouped list view or an interactive calendar grid.
 - **Offline Mode & Favorites**: Users can bookmark devotionals to save them in local browser storage, allowing full-text offline reading when internet access is unavailable.
 - **Subtle Streak Tracker**: Muted footer streak counter tracking daily reading consistency using browser local storage to encourage quiet time habits.
-- **Web Sharing**: Integrated sharing sheet (Web Share API) for fast, native sharing to communication apps or copying direct links.
+- **Web Sharing & Dynamic OpenGraph**: Integrated sharing sheet (Web Share API) alongside Next.js dynamic OpenGraph image generation (`/api/og` using `next/og`) for visual preview cards when links are shared.
+- **CMS Content Editor**: Secure admin interface permitting modification and formatting corrections of database-stored devotionals (full CRUD operations).
+- **Token Health Monitor**: Calculates and displays Facebook Access Token age and days remaining until 60-day expiry inside the admin panel.
+- **Discord Monitoring Webhook**: Integrated error notifications that automatically send detailed embeds to a Discord channel if the scraping pipeline encounters failures.

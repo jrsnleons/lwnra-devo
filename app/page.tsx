@@ -1,10 +1,60 @@
 import { prisma } from '@/lib/db';
 import DevotionalClientWrapper from '@/components/DevotionalClientWrapper';
+import type { Metadata } from 'next';
 
 export const revalidate = 3600;
 
 interface PageProps {
   searchParams: Promise<{ id?: string }>;
+}
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const { id } = await searchParams;
+  let currentDevotional;
+  if (id) {
+    currentDevotional = await prisma.devotional.findUnique({
+      where: { id }
+    });
+  }
+  if (!currentDevotional) {
+    currentDevotional = await prisma.devotional.findFirst({
+      orderBy: { createdTime: 'desc' }
+    });
+  }
+
+  const title = currentDevotional?.title ? `${currentDevotional.title} - LWNRA Devotionals` : "LWNRA Devotionals";
+  const desc = currentDevotional?.content 
+    ? `${currentDevotional.content.substring(0, 150)}...` 
+    : "Daily reflection and devotionals from Living Word NRA";
+  
+  const ogSearchParams = new URLSearchParams();
+  if (currentDevotional) {
+    ogSearchParams.set('title', currentDevotional.title);
+    if (currentDevotional.scripture) ogSearchParams.set('scripture', currentDevotional.scripture);
+    const dateFormatted = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
+      month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
+    });
+    ogSearchParams.set('date', dateFormatted);
+  }
+  
+  const ogImageUrl = `/api/og?${ogSearchParams.toString()}`;
+
+  return {
+    title,
+    description: desc,
+    openGraph: {
+      title,
+      description: desc,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: currentDevotional?.title || "LWNRA Devotionals",
+        }
+      ]
+    }
+  };
 }
 
 export default async function DashboardPage({ searchParams }: PageProps) {

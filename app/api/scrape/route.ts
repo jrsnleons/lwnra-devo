@@ -2,13 +2,55 @@ import { NextRequest, NextResponse } from 'next/server';
 import { parseDevotionalFeed } from '@/lib/parsers/devotional';
 import { DevotionalService } from '@/lib/services/devotionalService';
 import { jwtVerify } from 'jose';
+import { prisma } from '@/lib/db';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 const PAGE_ID = '164421594332429';
 const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
 
+async function sendDiscordAlert(errorMessage: string) {
+  let webhookUrl = process.env.DISCORD_WEBHOOK_URL;
+  try {
+    const meta = await prisma.systemMeta.findUnique({ where: { key: 'DISCORD_WEBHOOK_URL' } });
+    if (meta?.value) {
+      webhookUrl = meta.value;
+    }
+  } catch (_) {}
+
+  if (!webhookUrl) return;
+
+  try {
+    await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'LWNRA Sync Monitor',
+        embeds: [
+          {
+            title: '🔴 Scraper Pipeline Failed',
+            color: 12853075, // Red
+            description: `The daily devotional scraper failed with the following error:\n\n\`\`\`\n${errorMessage}\n\`\`\``,
+            timestamp: new Date().toISOString(),
+            footer: {
+              text: 'LWNRA Devotional Operations Dashboard'
+            }
+          }
+        ]
+      })
+    });
+  } catch (e) {
+    console.error("Failed to send Discord alert:", e);
+  }
+}
+
 async function runScraperPipeline() {
-  const token = process.env.FB_ACCESS_TOKEN;
+  let token = process.env.FB_ACCESS_TOKEN;
+  try {
+    const dbTokenRecord = await prisma.systemMeta.findUnique({ where: { key: 'FB_ACCESS_TOKEN' } });
+    if (dbTokenRecord?.value) {
+      token = dbTokenRecord.value;
+    }
+  } catch (_) {}
 
   if (!token) {
     return NextResponse.json({ success: false, error: "Missing Facebook access token" }, { status: 500 });
@@ -58,6 +100,7 @@ async function runScraperPipeline() {
   } catch (error: any) {
     await DevotionalService.updateTokenStatus('EXPIRED');
     await DevotionalService.logCronExecution('FAILED', 0, error.message);
+    await sendDiscordAlert(error.message);
     
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
