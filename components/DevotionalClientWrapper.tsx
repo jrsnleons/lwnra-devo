@@ -1,0 +1,720 @@
+"use client";
+
+import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import {
+  BookOpen,
+  BookText,
+  HelpCircle,
+  Sparkles,
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  Share2,
+  Heart,
+  Calendar as CalendarIcon,
+  X,
+  Bookmark,
+  ChevronDown,
+  Info
+} from 'lucide-react';
+import { Cross, SectionLabel } from '@/app/DashboardComponents';
+import ThemeToggle from '@/components/ThemeToggle';
+
+const GOLD = '#c9a96e';
+
+interface Devotional {
+  id: string;
+  createdTime: Date | string;
+  permalinkUrl: string;
+  scripture: string;
+  verses: string[];
+  reflectionQuestions: string[];
+  content: string;
+  title: string;
+  prayer: string;
+  fetchedAt?: Date | string;
+}
+
+interface CompactDevotional {
+  id: string;
+  title: string;
+  createdTime: Date | string;
+}
+
+interface DevotionalClientWrapperProps {
+  initialDevotional: Devotional;
+  allDevotionalsList: CompactDevotional[];
+  olderUrl: string | null;
+  newerUrl: string | null;
+  tokenStatus: string;
+}
+
+export default function DevotionalClientWrapper({
+  initialDevotional,
+  allDevotionalsList,
+  olderUrl,
+  newerUrl,
+  tokenStatus
+}: DevotionalClientWrapperProps) {
+  const router = useRouter();
+  
+  // Client-side state for the active devotional (allows offline/favorite swaps)
+  const [currentDevotional, setCurrentDevotional] = useState<Devotional>(initialDevotional);
+  const [favorites, setFavorites] = useState<Devotional[]>([]);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
+  
+  // Modal states
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+  const [archiveTab, setArchiveTab] = useState<'list' | 'calendar' | 'favorites'>('list');
+
+  // Font Size states & Streaks
+  const [fontSize, setFontSize] = useState<number>(14);
+  const [streak, setStreak] = useState<number>(0);
+  
+  // Check online status and load favorites
+  useEffect(() => {
+    setIsOffline(!navigator.onLine);
+    
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    
+    const savedFavs = localStorage.getItem('lwnra_favorites');
+    if (savedFavs) {
+      try {
+        setFavorites(JSON.parse(savedFavs));
+      } catch (e) {
+        console.error("Error loading favorites", e);
+      }
+    }
+
+    // Load font size preference from localStorage
+    const savedSize = localStorage.getItem('lwnra_font_size');
+    if (savedSize) {
+      const size = parseInt(savedSize, 10);
+      if (!isNaN(size) && size >= 12 && size <= 22) {
+        setFontSize(size);
+      }
+    }
+
+    // Streak tracking
+    const today = new Date().toLocaleDateString('sv');
+    const lastRead = localStorage.getItem('lwnra_last_read_date');
+    const savedStreak = localStorage.getItem('lwnra_streak_count');
+    
+    let currentStreak = savedStreak ? parseInt(savedStreak, 10) : 0;
+    
+    if (lastRead) {
+      if (lastRead === today) {
+        // Already read today, do nothing
+      } else {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = yesterday.toLocaleDateString('sv');
+        
+        if (lastRead === yesterdayStr) {
+          currentStreak += 1;
+        } else {
+          currentStreak = 1;
+        }
+        localStorage.setItem('lwnra_last_read_date', today);
+        localStorage.setItem('lwnra_streak_count', currentStreak.toString());
+      }
+    } else {
+      currentStreak = 1;
+      localStorage.setItem('lwnra_last_read_date', today);
+      localStorage.setItem('lwnra_streak_count', currentStreak.toString());
+    }
+    setStreak(currentStreak);
+    
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const increaseFontSize = () => {
+    setFontSize(prev => {
+      const next = Math.min(prev + 1, 22);
+      localStorage.setItem('lwnra_font_size', next.toString());
+      return next;
+    });
+  };
+
+  const decreaseFontSize = () => {
+    setFontSize(prev => {
+      const next = Math.max(prev - 1, 12);
+      localStorage.setItem('lwnra_font_size', next.toString());
+      return next;
+    });
+  };
+
+  // Update isFavorite status
+  useEffect(() => {
+    setIsFavorite(favorites.some(fav => fav.id === currentDevotional.id));
+  }, [favorites, currentDevotional]);
+
+  // Toggle favorite
+  const toggleFavorite = () => {
+    let updated: Devotional[];
+    if (isFavorite) {
+      updated = favorites.filter(fav => fav.id !== currentDevotional.id);
+      setIsFavorite(false);
+    } else {
+      updated = [...favorites, currentDevotional];
+      setIsFavorite(true);
+    }
+    setFavorites(updated);
+    localStorage.setItem('lwnra_favorites', JSON.stringify(updated));
+  };
+
+  // Handle sharing
+  const handleShare = async () => {
+    const shareData = {
+      title: `LWNRA Devotional: ${currentDevotional.title}`,
+      text: `Daily Devotional - "${currentDevotional.title}"\nScripture: ${currentDevotional.scripture}\n\nRead more here:`,
+      url: window.location.origin + (currentDevotional.id ? `/?id=${currentDevotional.id}` : '')
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (err) {
+        console.log("Error sharing", err);
+      }
+    } else {
+      // Fallback: copy link to clipboard
+      try {
+        await navigator.clipboard.writeText(shareData.url);
+        alert("Devotional link copied to clipboard!");
+      } catch (err) {
+        alert("Failed to copy link.");
+      }
+    }
+  };
+
+  // Calendar states
+  const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
+
+  // Update current devotional when server prop changes (e.g., standard page navigation)
+  useEffect(() => {
+    setCurrentDevotional(initialDevotional);
+  }, [initialDevotional]);
+
+  // Load a devotional (from archive list, calendar, or favorites)
+  const selectDevotional = (id: string) => {
+    setIsArchiveOpen(false);
+    
+    // Check if offline and in favorites
+    if (isOffline) {
+      const fav = favorites.find(f => f.id === id);
+      if (fav) {
+        setCurrentDevotional(fav);
+        return;
+      }
+    }
+    
+    // Otherwise, route dynamically (Standard Next.js flow)
+    router.push(`/?id=${id}`);
+  };
+
+  const formattedDate = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila'
+  });
+
+  // Calendar builder helper
+  const getDaysInMonth = (year: number, month: number) => {
+    return new Date(year, month + 1, 0).getDate();
+  };
+
+  const getFirstDayOfMonth = (year: number, month: number) => {
+    return new Date(year, month, 1).getDay();
+  };
+
+  const renderCalendar = () => {
+    const year = currentCalendarDate.getFullYear();
+    const month = currentCalendarDate.getMonth();
+    
+    const daysInMonth = getDaysInMonth(year, month);
+    const firstDay = getFirstDayOfMonth(year, month);
+    
+    const days = [];
+    // Empty cells for alignment
+    for (let i = 0; i < firstDay; i++) {
+      days.push(<div key={`empty-${i}`} className="h-8 w-8" />);
+    }
+    
+    // Create mapping of devotionals for the current month/year
+    const devotionalDateMap = new Map<string, string>();
+    allDevotionalsList.forEach(dev => {
+      const d = new Date(dev.createdTime);
+      if (d.getFullYear() === year && d.getMonth() === month) {
+        devotionalDateMap.set(d.getDate().toString(), dev.id);
+      }
+    });
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dayStr = day.toString();
+      const hasDevotional = devotionalDateMap.has(dayStr);
+      const devId = devotionalDateMap.get(dayStr);
+      
+      const isSelected = new Date(currentDevotional.createdTime).getDate() === day &&
+                         new Date(currentDevotional.createdTime).getMonth() === month &&
+                         new Date(currentDevotional.createdTime).getFullYear() === year;
+
+      days.push(
+        <button
+          key={`day-${day}`}
+          onClick={() => hasDevotional && devId && selectDevotional(devId)}
+          disabled={!hasDevotional}
+          className={`h-8 w-8 text-xs rounded-full flex items-center justify-center font-sans transition-all relative ${
+            isSelected 
+              ? 'bg-[#c9a96e] text-[#0c0b09] font-semibold' 
+              : hasDevotional 
+                ? 'hover:bg-[#c9a96e]/20 text-[#c9a96e] font-semibold cursor-pointer border border-[#c9a96e]/30' 
+                : 'text-gray-400 dark:text-[#3a3530] cursor-not-allowed'
+          }`}
+        >
+          {day}
+          {hasDevotional && !isSelected && (
+            <span className="absolute bottom-1 w-1 h-1 rounded-full bg-[#c9a96e]" />
+          )}
+        </button>
+      );
+    }
+
+    const monthNames = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-sans text-[#8a7f72] dark:text-[#6b6560] font-semibold uppercase tracking-wider">
+            {monthNames[month]} {year}
+          </h4>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setCurrentCalendarDate(new Date(year, month - 1, 1))}
+              className="p-1.5 border border-[#e8e3da] dark:border-[#2a2520] hover:bg-[#c9a96e]/5 text-gray-500 rounded-sm"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              onClick={() => setCurrentCalendarDate(new Date(year, month + 1, 1))}
+              className="p-1.5 border border-[#e8e3da] dark:border-[#2a2520] hover:bg-[#c9a96e]/5 text-gray-500 rounded-sm"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1 text-center font-sans text-[10px] text-gray-400 uppercase tracking-widest mb-1">
+          <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1">
+          {days}
+        </div>
+      </div>
+    );
+  };
+
+  // Check if we have standard page navigation available
+  const hasOlder = !!olderUrl;
+  const hasNewer = !!newerUrl;
+
+  return (
+    <main className="min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#0c0b09] text-[#1a1612] dark:text-[#e8e0d0] font-serif pb-20">
+      <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
+      
+      <div 
+        className="fixed inset-0 pointer-events-none opacity-[0.025]" 
+        style={{
+          backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+          backgroundSize: '128px',
+        }}
+      />
+
+      <div className="max-w-xl mx-auto px-4 sm:px-5 py-8 sm:py-10 space-y-6 sm:space-y-8 relative">
+        <header className="flex items-start justify-between">
+          <div className="space-y-1">
+            <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
+            <h1 className="text-2xl font-normal leading-tight">
+              LWNRA<br /><span className="italic text-[#c9a96e]">Devotionals</span>
+            </h1>
+          </div>
+          <div className="flex items-center gap-3 mt-1">
+            {isOffline && (
+              <span className="flex items-center gap-1.5 px-2.5 py-1 text-[9px] font-sans font-semibold tracking-wider text-[#c9a96e] border border-[#c9a96e]/20 bg-[#c9a96e]/5 rounded-sm">
+                <span className="w-1.5 h-1.5 bg-[#c9a96e] rounded-full animate-pulse" />
+                OFFLINE
+              </span>
+            )}
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {tokenStatus === 'EXPIRED' && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-sm bg-red-900/10 border border-red-900/20 text-[#c46b6b]">
+            <Info size={13} />
+            <p className="text-[10px] tracking-[0.18em] uppercase font-sans">Sync Offline</p>
+          </div>
+        )}
+
+        {/* ── Custom High-Performance Navigation ──────────────────────────────────── */}
+        <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#1e1c18] bg-white dark:bg-[#111009] shadow-sm">
+          {hasOlder ? (
+            <Link 
+              href={olderUrl} 
+              prefetch={true} 
+              className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#6b6560]"
+              title="Previous (Older)"
+            >
+              <ChevronLeft size={20} />
+            </Link>
+          ) : (
+            <div className="p-4 opacity-10 cursor-not-allowed" title="No older devotionals">
+              <ChevronLeft size={20} />
+            </div>
+          )}
+
+          <button
+            onClick={() => setIsArchiveOpen(true)}
+            className="text-center py-1 px-4 cursor-pointer hover:bg-[#c9a96e]/5 rounded-sm transition-all duration-300 group"
+          >
+            <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5 flex items-center justify-center gap-1">
+              {!newerUrl ? "Daily Word" : "Archived Word"}
+              <ChevronDown size={8} className="transition-transform group-hover:translate-y-0.5" />
+            </p>
+            <p className="text-xs font-sans text-[#8a7f72] dark:text-[#6b6560] font-medium">{formattedDate}</p>
+          </button>
+
+          {hasNewer ? (
+            <Link 
+              href={newerUrl} 
+              prefetch={true} 
+              className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#6b6560]"
+              title="Next (Newer)"
+            >
+              <ChevronRight size={20} />
+            </Link>
+          ) : (
+            <div className="p-4 opacity-10 cursor-not-allowed" title="No newer devotionals">
+              <ChevronRight size={20} />
+            </div>
+          )}
+        </nav>
+
+        {/* ── Toolbar Option Overlay ────────────────────────────────────── */}
+        <div className="flex justify-end gap-2 border-b border-[#e8e3da]/60 dark:border-[#1e1c18]/60 pb-2">
+          {/* Font Size Adjuster */}
+          <div className="flex items-center gap-1 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-0.5 self-center">
+            <button
+              onClick={decreaseFontSize}
+              className="p-1 text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors"
+              title="Decrease text size"
+            >
+              A-
+            </button>
+            <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans px-1 select-none">Size</span>
+            <button
+              onClick={increaseFontSize}
+              className="p-1 text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors"
+              title="Increase text size"
+            >
+              A+
+            </button>
+          </div>
+
+          {/* Bookmark Favoriting */}
+          <button
+            onClick={toggleFavorite}
+            className={`p-2.5 rounded-sm border transition-all flex items-center justify-center gap-1.5 text-xs font-sans uppercase tracking-widest ${
+              isFavorite
+                ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
+                : 'border-transparent text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20'
+            }`}
+            title={isFavorite ? "Remove from Saved Offline" : "Save Offline (Favorite)"}
+          >
+            <Heart size={15} fill={isFavorite ? GOLD : 'transparent'} className={isFavorite ? 'animate-pulse' : ''} />
+            <span>{isFavorite ? 'Saved' : 'Save'}</span>
+          </button>
+
+          {/* Sharing */}
+          <button
+            onClick={handleShare}
+            className="p-2.5 rounded-sm text-xs font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 border border-transparent hover:border-[#c9a96e]/20 transition-all flex items-center justify-center gap-1.5"
+            title="Share Devotional"
+          >
+            <Share2 size={15} />
+            <span>Share</span>
+          </button>
+        </div>
+
+        {/* ── Main Devotional Content ──────────────────────────────────── */}
+        <article className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#1e1c18] bg-white dark:bg-[#111009] shadow-md relative">
+          <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+          <div className="px-6 py-8 space-y-8">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-[9px] tracking-[0.25em] uppercase text-[#c4b8a8] dark:text-[#3a3530] font-sans">Reflection</p>
+                <h2 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h2>
+              </div>
+              {currentDevotional.permalinkUrl && (
+                <a href={currentDevotional.permalinkUrl} target="_blank" rel="noopener noreferrer" className="p-2 border border-[#e8e3da] dark:border-[#1e1c18] text-[#c4b8a8] dark:text-[#3a3530] rounded-sm hover:bg-[#c9a96e]/5 transition-colors">
+                  <ExternalLink size={13} />
+                </a>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-px bg-[#e8e3da] dark:bg-[#1e1c18]" />
+              <Cross size={8} color={GOLD} opacity={0.4} />
+              <div className="flex-1 h-px bg-[#e8e3da] dark:bg-[#1e1c18]" />
+            </div>
+
+            {currentDevotional.scripture && (
+              <section>
+                <SectionLabel icon={<BookOpen size={13} />} label="Scripture" />
+                <p className="text-base text-[#c9a96e] mb-4" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>{currentDevotional.scripture}</p>
+                {currentDevotional.verses && currentDevotional.verses.length > 0 && (
+                  <div className="space-y-3">
+                    {currentDevotional.verses.map((v, i) => (
+                      <p key={i} 
+                         className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] transition-all"
+                         style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
+                      >
+                        {v}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {currentDevotional.reflectionQuestions && currentDevotional.reflectionQuestions.length > 0 && (
+              <section>
+                <SectionLabel icon={<HelpCircle size={13} />} label="Reflect" />
+                <ol className="space-y-3">
+                  {currentDevotional.reflectionQuestions.map((q, i) => (
+                    <li key={i} 
+                        className="leading-relaxed flex gap-3 text-[#8a7f72] dark:text-[#6b6560] transition-all"
+                        style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
+                    >
+                      <span className="text-[10px] w-4 text-right text-[#c9a96e] font-sans opacity-70">{i + 1}.</span>
+                      {q}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            <section>
+              <SectionLabel icon={<BookText size={13} />} label="Exposition" />
+              <div 
+                className="leading-[1.9] space-y-4 whitespace-pre-line text-[#8a7f72] dark:text-[#6b6560] transition-all duration-200"
+                style={{ fontSize: `${fontSize}px` }}
+              >
+                {currentDevotional.content}
+              </div>
+            </section>
+
+            <section>
+              <SectionLabel icon={<Sparkles size={13} />} label="Prayer" />
+              <blockquote 
+                className="px-5 py-4 border border-[#e8e3da] dark:border-[#1e1c18] border-l-2 border-l-[#c9a96e]/70 bg-[#fdf8ef] dark:bg-[#0f0e0b] italic text-[#8a7f72] dark:text-[#6b6560] rounded-sm transition-all duration-200"
+                style={{ fontSize: `${fontSize}px` }}
+              >
+                "{currentDevotional.prayer}"
+              </blockquote>
+            </section>
+          </div>
+
+          <div className="h-px bg-[#e8e3da] dark:bg-[#1e1c18]" />
+          <div className="px-6 py-3 flex items-center justify-between bg-[#f5f0e8] dark:bg-[#0f0e0b]">
+            <p className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#c4b8a8] dark:text-[#3a3530]">
+              LWNRA · Daily Word {streak > 0 && `· Streak: ${streak} days`}
+            </p>
+            <Cross size={8} color={GOLD} opacity={0.3} />
+          </div>
+        </article>
+      </div>
+
+      {/* ── GLASSMORPHIC ARCHIVE EXPLORER MODAL ───────────────────────── */}
+      {isArchiveOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="relative w-full max-w-md max-h-[85vh] bg-[#faf8f4] dark:bg-[#0f0e0b] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden">
+            
+            <header className="flex items-center justify-between px-5 py-4 border-b border-[#e8e3da] dark:border-[#1e1c18]">
+              <div className="space-y-0.5">
+                <p className="text-[8px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans">Explorer</p>
+                <h3 className="text-lg font-normal font-sans">Devotional Archive</h3>
+              </div>
+              <button
+                onClick={() => setIsArchiveOpen(false)}
+                className="p-1 hover:bg-[#c9a96e]/10 text-gray-500 rounded-sm transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </header>
+
+            {/* Modal Tabs */}
+            <div className="flex border-b border-[#e8e3da] dark:border-[#1e1c18] font-sans text-xs">
+              <button
+                onClick={() => setArchiveTab('list')}
+                className={`flex-1 py-3 text-center border-b-2 transition-all ${
+                  archiveTab === 'list' 
+                    ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5' 
+                    : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                }`}
+              >
+                All Posts
+              </button>
+              <button
+                onClick={() => setArchiveTab('calendar')}
+                className={`flex-1 py-3 text-center border-b-2 transition-all ${
+                  archiveTab === 'calendar' 
+                    ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5' 
+                    : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                }`}
+              >
+                Calendar
+              </button>
+              <button
+                onClick={() => setArchiveTab('favorites')}
+                className={`flex-1 py-3 text-center border-b-2 transition-all flex items-center justify-center gap-1.5 ${
+                  archiveTab === 'favorites' 
+                    ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5' 
+                    : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                }`}
+              >
+                <Heart size={11} fill={archiveTab === 'favorites' ? GOLD : 'transparent'} />
+                Saved Offline ({favorites.length})
+              </button>
+            </div>
+
+            {/* Modal Scrollable Content */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {archiveTab === 'list' && (
+                <div className="space-y-4">
+                  {allDevotionalsList.length === 0 ? (
+                    <p className="text-sm italic text-gray-400 text-center py-8">No devotionals archived yet.</p>
+                  ) : (
+                    // Group devotionals by Month-Year
+                    Object.entries(
+                      allDevotionalsList.reduce((acc, dev) => {
+                        const date = new Date(dev.createdTime);
+                        const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
+                        if (!acc[groupKey]) acc[groupKey] = [];
+                        acc[groupKey].push(dev);
+                        return acc;
+                      }, {} as Record<string, CompactDevotional[]>)
+                    ).map(([group, list]) => (
+                      <div key={group} className="space-y-2">
+                        <h4 className="text-[10px] tracking-[0.2em] font-sans font-semibold uppercase text-[#c9a96e] border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-1">
+                          {group}
+                        </h4>
+                        <div className="space-y-1">
+                          {list.map(dev => {
+                            const dateStr = new Date(dev.createdTime).toLocaleDateString('en-PH', {
+                              day: '2-digit', weekday: 'short', timeZone: 'Asia/Manila'
+                            });
+                            return (
+                              <button
+                                key={dev.id}
+                                onClick={() => selectDevotional(dev.id)}
+                                className="w-full text-left py-2 px-2 hover:bg-[#c9a96e]/5 rounded-sm transition-colors flex items-baseline justify-between group cursor-pointer"
+                              >
+                                <span className="font-sans font-semibold text-xs text-[#8a7f72] dark:text-[#6b6560] w-16 flex-shrink-0">
+                                  {dateStr}
+                                </span>
+                                <span className="text-sm text-[#1a1612] dark:text-[#e8e0d0] truncate flex-1 pl-2 group-hover:text-[#c9a96e] font-serif transition-colors">
+                                  {dev.title}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {archiveTab === 'calendar' && (
+                <div className="flex flex-col items-center py-2">
+                  <div className="w-full max-w-[280px]">
+                    {renderCalendar()}
+                  </div>
+                </div>
+              )}
+
+              {archiveTab === 'favorites' && (
+                <div className="space-y-2">
+                  {favorites.length === 0 ? (
+                    <div className="text-center py-8 space-y-2">
+                      <Bookmark size={24} className="mx-auto text-gray-300 dark:text-[#2a2520] stroke-1" />
+                      <p className="text-sm italic text-gray-400">No devotionals bookmarked yet.</p>
+                      <p className="text-xs text-gray-400 leading-relaxed font-sans max-w-xs mx-auto">
+                        Tap "Save" on your favorite devotionals to read them here offline anytime!
+                      </p>
+                    </div>
+                  ) : (
+                    favorites.map(fav => {
+                      const dateStr = new Date(fav.createdTime).toLocaleDateString('en-PH', {
+                        month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
+                      });
+                      return (
+                        <div
+                          key={fav.id}
+                          className="flex items-center justify-between py-2 px-2.5 hover:bg-[#c9a96e]/5 border border-[#e8e3da]/40 dark:border-[#2a2520]/40 rounded-sm group transition-all"
+                        >
+                          <button
+                            onClick={() => selectDevotional(fav.id)}
+                            className="flex-1 text-left cursor-pointer"
+                          >
+                            <span className="block text-[10px] font-sans font-semibold text-[#8a7f72] dark:text-[#6b6560] tracking-wide mb-0.5">
+                              {dateStr}
+                            </span>
+                            <span className="block text-sm text-[#1a1612] dark:text-[#e8e0d0] font-serif group-hover:text-[#c9a96e] transition-colors leading-snug">
+                              {fav.title}
+                            </span>
+                          </button>
+                          
+                          <button
+                            onClick={() => {
+                              const updated = favorites.filter(f => f.id !== fav.id);
+                              setFavorites(updated);
+                              localStorage.setItem('lwnra_favorites', JSON.stringify(updated));
+                            }}
+                            className="p-1 text-gray-300 hover:text-red-400 rounded-sm ml-2 cursor-pointer transition-colors"
+                            title="Remove Favorite"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            <footer className="p-3 bg-[#f5f0e8] dark:bg-[#0a0a07] border-t border-[#e8e3da] dark:border-[#1e1c18] text-center">
+              <p className="text-[9px] font-sans text-[#8a7f72] dark:text-[#6b6560] tracking-wider uppercase">
+                LWNRA Devotionals Archive
+              </p>
+            </footer>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
