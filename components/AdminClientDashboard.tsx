@@ -333,7 +333,7 @@ export default function AdminClientDashboard({
                   </a>
                   <span className="text-[#2a2520] select-none">|</span>
                   <a
-                    href="https://developers.facebook.com/tools/accesstoken/"
+                    href="https://developers.facebook.com/tools/debug/accesstoken"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#c9a96e]/70 hover:text-[#c9a96e] transition-colors underline"
