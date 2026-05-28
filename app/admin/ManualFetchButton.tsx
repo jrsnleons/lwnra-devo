@@ -3,14 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function ManualFetchButton() {
+// 🔄 Accept the secret token as a parameter prop
+export default function ManualFetchButton({ secretToken }: { secretToken: string }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const router = useRouter();
 
   const handleManualFetch = async () => {
     setIsSyncing(true);
     try {
-      const res = await fetch("/api/scrape?secret=YOUR_CRON_SECRET_VALUE");
+      // 🚀 Inject the real token dynamically into the request query parameter
+      const res = await fetch(`/api/scrape?secret=${secretToken}`);
       
       if (res.ok) {
         alert("Sync Completed Successfully!");
@@ -21,7 +23,6 @@ export default function ManualFetchButton() {
       alert("Network communication failure.");
     } finally {
       setIsSyncing(false);
-      
       router.refresh(); 
     }
   };
