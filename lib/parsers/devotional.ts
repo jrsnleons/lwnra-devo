@@ -9,7 +9,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
 
       // 1. Scripture
       const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:-\d+)?)/);
-      const scripture = scriptureMatch ? scriptureMatch[1].trim() : "Unknown Scripture";
+      const scripture = scriptureMatch ? scriptureMatch[1].trim() : "Scripture Reading";
 
       // 2. Verses
       const verses = lines.filter(line => /^\d+\s+/.test(line));
@@ -25,7 +25,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
       }
 
       // 4. Title & Content
-      let title = "Untitled Devotional";
+      let title = "";
       let content = "";
 
       const middleBlockMatch = text.match(/REFLECT & APPLY[\s\S]*?\n\n([\s\S]*?)\n+Prayer/i);
@@ -46,9 +46,15 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
         }
       }
 
+      // RAW MODE FALLBACK: If title or content extraction failed, use the full message
+      if (!title || !content) {
+        title = title || "Daily Reflection";
+        content = content || text; // Use the entire post message as content if parsing failed
+      }
+
       // 5. Prayer
       const prayerMatch = text.match(/\nPrayer\.?\s*\n([\s\S]*)$/i);
-      const prayer = prayerMatch ? prayerMatch[1].trim() : "Prayer block not found";
+      const prayer = prayerMatch ? prayerMatch[1].trim() : "Amen.";
 
       return {
         id: post.id,

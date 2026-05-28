@@ -1,24 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SignJWT } from "jose";
+
+const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
 
 export async function POST(request: NextRequest) {
   try {
     const { password } = await request.json();
 
-    // Check against your hidden environment variable password
     if (password !== process.env.ADMIN_PASSWORD) {
       return NextResponse.json({ success: false, error: "Incorrect system password" }, { status: 401 });
     }
 
-    // Password matches! Generate a response
+    // Create a signed JWT instead of a static string
+    const token = await new SignJWT({ role: "admin" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuedAt()
+      .setExpirationTime("7d")
+      .sign(SECRET);
+
     const response = NextResponse.json({ success: true });
 
-    // Set a secure, HTTP-only session cookie that lasts for 7 days
-    response.cookies.set("admin_session", "authenticated_token_confirmed", {
-      httpOnly: true, // Prevents cross-site scripting (XSS) attacks from reading the cookie
-      secure: process.env.NODE_ENV === "production", // Forces HTTPS usage in production
-      sameSite: "strict", // Prevents cross-site request forgery (CSRF)
-      maxAge: 60 * 60 * 24 * 7, // 7 days expiration window
-      path: "/", // Cookie is accessible across the entire site pathing
+    response.cookies.set("admin_session", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 60 * 60 * 24 * 7, // 7 days
+      path: "/",
     });
 
     return response;

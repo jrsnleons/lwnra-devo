@@ -3,14 +3,14 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import ManualFetchButton from "./ManualFetchButton";
 import ExecutionHistory from "./ExecutionHistory";
+import LogoutButton from "./LogoutButton";
 
 export const revalidate = 0;
 
 export default async function AdminDashboard() {
+  // Fallback check (proxy.ts is primary)
   const cookieStore = await cookies();
-  const session = cookieStore.get('admin_session');
-
-  if (!session || session.value !== 'authenticated_token_confirmed') {
+  if (!cookieStore.get('admin_session')) {
     redirect('/admin-login');
   }
 
@@ -51,9 +51,12 @@ export default async function AdminDashboard() {
                 style={{ fontFamily: "'Georgia', serif" }}>
                 Operations Dashboard
               </h1>
-              <p className="text-sm text-[#6b6560] font-sans font-light mt-2">
-                Automation status, sync history, and system health.
-              </p>
+              <div className="flex items-center gap-4 mt-2">
+                <p className="text-sm text-[#6b6560] font-sans font-light">
+                  Automation status, sync history, and system health.
+                </p>
+                <LogoutButton />
+              </div>
             </div>
             <div className="flex-shrink-0 mt-1">
               <ManualFetchButton />

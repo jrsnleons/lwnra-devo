@@ -32,13 +32,13 @@ async function runScraperPipeline() {
     const parsedItems = parseDevotionalFeed(rawPosts);
 
     await DevotionalService.upsertDevotionals(parsedItems);
-    const pruneResult = await DevotionalService.pruneOldDevotionals(7);
+    // Pruning removed to maintain archive
     await DevotionalService.updateTokenStatus('ACTIVE');
     await DevotionalService.logCronExecution('SUCCESS', parsedItems.length);
 
     return NextResponse.json({ 
       success: true, 
-      message: `Synced ${parsedItems.length} entries. Purged ${pruneResult.count} stale records.` 
+      message: `Synced ${parsedItems.length} entries.` 
     });
 
   } catch (error: any) {

@@ -1,25 +1,34 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { jwtVerify } from "jose";
 
-// 🔄 Changed function signature name from middleware to proxy
-export function proxy(request: NextRequest) {
+const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Catch any browser attempts to access our administrative interfaces
-  if (pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/admin") && pathname !== "/admin-login") {
     const sessionToken = request.cookies.get("admin_session")?.value;
 
-    // If the secure cookie is missing, intercept and redirect to our custom login sheet
-    if (!sessionToken || sessionToken !== "authenticated_token_confirmed") {
-      const loginUrl = new URL("/admin-login", request.url);
-      return NextResponse.redirect(loginUrl);
+    if (!sessionToken) {
+      return NextResponse.redirect(new URL("/admin-login", request.url));
+    }
+
+    try {
+      // Verify the signed JWT
+      await jwtVerify(sessionToken, SECRET);
+      return NextResponse.next();
+    } catch (err) {
+      // Token is invalid or expired
+      const response = NextResponse.redirect(new URL("/admin-login", request.url));
+      response.cookies.delete("admin_session");
+      return response;
     }
   }
 
   return NextResponse.next();
 }
 
-// The matcher configuration remains exactly the same
 export const config = {
   matcher: ["/admin/:path*"],
 };

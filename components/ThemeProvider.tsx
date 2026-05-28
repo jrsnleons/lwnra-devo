@@ -10,43 +10,43 @@ const ThemeContext = createContext<{
 } | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("dark"); // Default fallback
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // 1. Check local storage first, then fall back to operating system settings
     const savedTheme = localStorage.getItem("admin-theme") as Theme | null;
-    const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     
-    const initialTheme = savedTheme || (systemPrefersDark ? "dark" : "light");
     setTheme(initialTheme);
-    
-    // 2. Apply the correct CSS utility class to the root element
-    const root = window.document.documentElement;
-    root.classList.remove("light", "dark");
-    root.classList.add(initialTheme);
+    document.documentElement.classList.remove("light", "dark");
+    document.documentElement.classList.add(initialTheme);
+    setMounted(true);
   }, []);
 
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    
-    // Save the selection explicitly in the browser storage
     localStorage.setItem("admin-theme", nextTheme);
     
-    const root = window.document.documentElement;
-    root.classList.remove("light", "dark");
-    root.classList.add(nextTheme);
+    document.documentElement.classList.remove("light", "dark");
+    document.documentElement.classList.add(nextTheme);
   };
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
+      {/* 
+          We wrap children in a div that hide content until mounted 
+          to prevent theme "flicker" on reload 
+      */}
+      <div style={{ visibility: mounted ? "visible" : "hidden" }}>
+        {children}
+      </div>
     </ThemeContext.Provider>
   );
 }
 
 export function useTheme() {
   const context = useContext(ThemeContext);
-  if (!context) throw new Error("useTheme must be enclosed within a ThemeProvider execution context.");
+  if (!context) throw new Error("useTheme must be enclosed within a ThemeProvider.");
   return context;
 }
