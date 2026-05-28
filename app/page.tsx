@@ -1,15 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { 
-  BookOpen, 
-  BookText, 
-  HelpCircle, 
-  Sparkles, 
-  ExternalLink, 
-  Sun, 
-  Moon, 
-  ChevronLeft, 
+import {
+  BookOpen,
+  BookText,
+  HelpCircle,
+  Sparkles,
+  ExternalLink,
+  Sun,
+  Moon,
+  ChevronLeft,
   ChevronRight,
   AlertTriangle
 } from 'lucide-react';
@@ -26,11 +26,39 @@ interface DevotionalItem {
   prayer: string;
 }
 
+// ─── Shared token ─────────────────────────────────────────────────────────────
+const GOLD = '#c9a96e';
+
+// ─── Tiny ornamental cross SVG ────────────────────────────────────────────────
+function Cross({ size = 10, color = GOLD, opacity = 0.5 }: { size?: number; color?: string; opacity?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 10 10" fill="none" style={{ opacity }}>
+      <path d="M5 0v10M0 5h10" stroke={color} strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+// ─── Section label ─────────────────────────────────────────────────────────────
+function SectionLabel({ icon, label, dark }: { icon: React.ReactNode; label: string; dark: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5 mb-4">
+      <span style={{ color: GOLD }} className="opacity-80">{icon}</span>
+      <span
+        className="text-[9px] tracking-[0.28em] uppercase"
+        style={{ fontFamily: 'sans-serif', color: dark ? '#8a9ab0' : '#9ca3af' }}
+      >
+        {label}
+      </span>
+      <div className="flex-1 h-px" style={{ background: dark ? '#2a2e3a' : '#e5e7eb' }} />
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [devotionals, setDevotionals] = useState<DevotionalItem[]>([]);
   const [tokenStatus, setTokenStatus] = useState<string>('ACTIVE');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+  const [dark, setDark] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -39,7 +67,6 @@ export default function DashboardPage() {
         const response = await fetch('/api/devotionals-raw');
         if (response.ok) {
           const data = await response.json();
-          // Map our split object properties correctly into local state hooks
           setDevotionals(data.devotionals || []);
           setTokenStatus(data.tokenStatus || 'ACTIVE');
         }
@@ -52,182 +79,286 @@ export default function DashboardPage() {
     fetchDevotionals();
   }, []);
 
+  // ── Loading ──────────────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className={`min-h-screen flex items-center justify-center font-sans tracking-wider text-xs font-bold uppercase ${isDarkMode ? 'bg-[#0B111E] text-slate-400' : 'bg-slate-50 text-slate-500'}`}>
-        Loading Devotional Stream...
+      <div className={`min-h-screen flex flex-col items-center justify-center gap-4 ${dark ? 'bg-[#0c0b09]' : 'bg-[#faf8f4]'}`}>
+        <Cross size={20} color={GOLD} opacity={0.6} />
+        <p className="text-[10px] tracking-[0.3em] uppercase" style={{ fontFamily: 'sans-serif', color: '#5a5550' }}>
+          Loading today's word…
+        </p>
       </div>
     );
   }
 
+  // ── Empty ────────────────────────────────────────────────────────────────────
   if (devotionals.length === 0) {
     return (
-      <div className={`min-h-screen flex items-center justify-center p-6 ${isDarkMode ? 'bg-[#0B111E] text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
-        <div className={`text-center p-8 max-w-md rounded-2xl border ${isDarkMode ? 'bg-slate-900/40 border-slate-800' : 'bg-white border-slate-200'} shadow-xl`}>
-          <p className="font-semibold text-sm">No devotionals stored in Neon yet.</p>
+      <div className={`min-h-screen flex items-center justify-center p-6 ${dark ? 'bg-[#0c0b09]' : 'bg-[#faf8f4]'}`}>
+        <div className="text-center space-y-3">
+          <Cross size={16} color={GOLD} opacity={0.4} />
+          <p className="text-sm" style={{ fontFamily: 'Georgia, serif', color: '#5a5550' }}>
+            No devotionals stored yet.
+          </p>
         </div>
       </div>
     );
   }
 
-  const currentDev = devotionals[currentIndex];
-  const formattedDate = new Date(currentDev.createdTime).toLocaleDateString(undefined, { 
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
+  const dev = devotionals[currentIndex];
+  const formattedDate = new Date(dev.createdTime).toLocaleDateString('en-PH', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
 
+  // ── Theme tokens ─────────────────────────────────────────────────────────────
+  const bg        = dark ? '#0c0b09'  : '#faf8f4';
+  const surface   = dark ? '#111009'  : '#ffffff';
+  const border    = dark ? '#1e1c18'  : '#e8e3da';
+  const textPri   = dark ? '#e8e0d0'  : '#1a1612';
+  const textSec   = dark ? '#6b6560'  : '#8a7f72';
+  const textMuted = dark ? '#3a3530'  : '#c4b8a8';
+  const verseBg   = dark ? '#0f0e0b'  : '#f5f0e8';
+  const prayerBg  = dark ? '#0f0e0b'  : '#fdf8ef';
+
   return (
-    <main className={`min-h-screen transition-colors duration-300 px-4 py-6 sm:p-8 font-sans ${
-      isDarkMode 
-        ? 'bg-[#0B111E] text-slate-100 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-[#0B111E] to-[#0A0E17]' 
-        : 'bg-slate-50 text-slate-900'
-    }`}>
-      <div className="max-w-2xl mx-auto">
-        
-        {/* APP TOP BAR */}
-        <header className="flex justify-between items-center mb-8 border-b pb-4 border-slate-800/40">
-          <h1 className={`text-xl font-black tracking-tight ${isDarkMode ? 'bg-gradient-to-r from-white to-brand bg-clip-text text-transparent' : 'text-slate-900'}`}>
-            LWNRA Devotionals
-          </h1>
-          
+    <main
+      className="min-h-screen transition-colors duration-300"
+      style={{ background: bg, color: textPri, fontFamily: 'Georgia, serif' }}
+    >
+      {/* Top gold hairline */}
+      <div className="h-px w-full" style={{ background: `linear-gradient(to right, transparent, ${GOLD}55, transparent)` }} />
+
+      {/* Grain overlay */}
+      <div
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          opacity: 0.025,
+          backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+          backgroundSize: '128px',
+        }}
+      />
+
+      <div className="max-w-xl mx-auto px-4 sm:px-5 py-8 sm:py-10 space-y-6 sm:space-y-8 relative">
+
+        {/* ── Header ─────────────────────────────────────────────────────────── */}
+        <header className="flex items-start justify-between">
+          <div className="space-y-1">
+            <p className="text-[9px] tracking-[0.3em] uppercase" style={{ fontFamily: 'sans-serif', color: GOLD }}>
+              Daily Word
+            </p>
+            <h1 className="text-2xl font-normal leading-tight" style={{ color: textPri }}>
+              LWNRA<br />
+              <span className="italic" style={{ color: GOLD }}>Devotionals</span>
+            </h1>
+          </div>
+
           <button
-            onClick={() => setIsDarkMode(!isDarkMode)}
-            className={`p-2 rounded-xl border transition-all duration-200 shadow-sm cursor-pointer ${
-              isDarkMode 
-                ? 'bg-slate-900 border-slate-800 text-brand hover:border-brand/40 shadow-[0_0_12px_rgba(2,231,220,0.05)]' 
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-            }`}
+            onClick={() => setDark(!dark)}
+            className="mt-1 transition-colors duration-200 p-2.5 rounded-sm"
+            style={{ border: `1px solid ${border}`, background: surface, color: textSec, cursor: 'pointer' }}
+            title="Toggle theme"
           >
-            {isDarkMode ? <Sun className="w-4 h-4 text-brand" /> : <Moon className="w-4 h-4 text-slate-700" />}
+            {dark
+              ? <Sun size={14} style={{ color: GOLD }} />
+              : <Moon size={14} style={{ color: textSec }} />}
           </button>
         </header>
 
-        {/* CONDITIONALLY RENDERED SAFEGUARD WARNING BANNER */}
+        {/* ── Token warning ──────────────────────────────────────────────────── */}
         {tokenStatus === 'EXPIRED' && (
-          <div className="mb-6 p-4 bg-rose-950/30 border border-rose-500/30 text-rose-300 rounded-xl text-xs font-bold tracking-wider uppercase flex items-center justify-center space-x-2 animate-pulse">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>System Attention: Facebook Token Expired. Sync is currently Offline.</span>
+          <div
+            className="flex items-center gap-3 px-4 py-3 rounded-sm"
+            style={{ background: 'rgba(180,60,60,0.08)', border: '1px solid rgba(180,60,60,0.25)', color: '#c46b6b' }}
+          >
+            <AlertTriangle size={13} />
+            <p className="text-[10px] tracking-[0.18em] uppercase" style={{ fontFamily: 'sans-serif' }}>
+              Facebook token expired — sync offline
+            </p>
           </div>
         )}
 
-        {/* TOP TIMELINE ACCESS CONTROLS */}
-        <section className={`flex justify-between items-center mb-6 p-2 rounded-2xl border ${
-          isDarkMode ? 'bg-slate-900/30 border-slate-800/60' : 'bg-slate-100/80 border-slate-200'
-        }`}>
+        {/* ── Navigation bar ─────────────────────────────────────────────────── */}
+        <nav
+          className="flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3 rounded-sm"
+          style={{ border: `1px solid ${border}`, background: surface }}
+        >
           <button
-            onClick={() => setCurrentIndex((prev) => Math.min(prev + 1, devotionals.length - 1))}
+            onClick={() => setCurrentIndex(p => Math.min(p + 1, devotionals.length - 1))}
             disabled={currentIndex === devotionals.length - 1}
-            className={`p-2 rounded-xl border transition-all ${
-              currentIndex === devotionals.length - 1
-                ? 'opacity-20 cursor-not-allowed border-transparent text-slate-500'
-                : isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 cursor-pointer' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer'
-            }`}
+            className="p-3 transition-opacity"
+            style={{
+              opacity: currentIndex === devotionals.length - 1 ? 0.2 : 1,
+              color: textSec,
+              cursor: currentIndex === devotionals.length - 1 ? 'not-allowed' : 'pointer',
+            }}
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft size={16} />
           </button>
 
-          <div className="text-center">
-            <p className={`text-[10px] font-bold uppercase tracking-widest ${isDarkMode ? 'text-brand' : 'text-blue-600'}`}>
-              Entry {currentIndex + 1} of {devotionals.length}
+          <div className="text-center space-y-0.5">
+            <p className="text-[9px] tracking-[0.25em] uppercase" style={{ fontFamily: 'sans-serif', color: GOLD }}>
+              {currentIndex + 1} / {devotionals.length}
             </p>
-            <h2 className={`text-xs sm:text-sm font-extrabold mt-0.5 tracking-tight ${isDarkMode ? 'text-slate-200' : 'text-slate-800'}`}>
+            <p className="text-xs" style={{ fontFamily: 'sans-serif', color: textSec, fontWeight: 400 }}>
               {formattedDate}
-            </h2>
+            </p>
           </div>
 
           <button
-            onClick={() => setCurrentIndex((prev) => Math.max(prev - 1, 0))}
+            onClick={() => setCurrentIndex(p => Math.max(p - 1, 0))}
             disabled={currentIndex === 0}
-            className={`p-2 rounded-xl border transition-all ${
-              currentIndex === 0
-                ? 'opacity-20 cursor-not-allowed border-transparent text-slate-500'
-                : isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 cursor-pointer' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer'
-            }`}
+            className="p-3 transition-opacity"
+            style={{
+              opacity: currentIndex === 0 ? 0.2 : 1,
+              color: textSec,
+              cursor: currentIndex === 0 ? 'not-allowed' : 'pointer',
+            }}
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight size={16} />
           </button>
-        </section>
+        </nav>
 
-        {/* PRIMARY ACTIVE CONTENT CARD */}
-        <article className={`p-5 sm:p-8 rounded-2xl border transition-all duration-300 relative overflow-hidden shadow-xl ${
-          isDarkMode ? 'bg-slate-900/50 backdrop-blur-md border-slate-800/80' : 'bg-white border-slate-100'
-        }`}>
-          {isDarkMode && (
-            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-brand/40 to-transparent"></div>
-          )}
+        {/* ── Main article card ──────────────────────────────────────────────── */}
+        <article
+          className="rounded-sm overflow-hidden"
+          style={{ border: `1px solid ${border}`, background: surface }}
+        >
+          {/* Gold top hairline on card */}
+          <div className="h-px" style={{ background: `linear-gradient(to right, transparent, ${GOLD}40, transparent)` }} />
 
-          <div className="flex justify-between items-center mb-6 pb-4 border-b border-dashed border-slate-800/40">
-            <h3 className="text-xl sm:text-2xl font-black tracking-tight">{currentDev.scripture}</h3>
-            <a 
-              href={currentDev.permalinkUrl} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-                isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-brand' : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-blue-600'
-              }`}
-              title="View Original Post"
-            >
-              <ExternalLink className="w-4 h-4" />
-            </a>
+          <div className="px-6 py-8 space-y-8">
+
+            {/* Exposition title (main) + permalink */}
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-[9px] tracking-[0.25em] uppercase" style={{ fontFamily: 'sans-serif', color: textMuted }}>
+                  Today's Devotional
+                </p>
+                <h2 className="text-2xl font-normal leading-snug italic" style={{ color: textPri }}>
+                  {dev.title || 'Untitled Reflection'}
+                </h2>
+              </div>
+              <a
+                href={dev.permalinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-shrink-0 mt-1 p-2 rounded-sm transition-colors"
+                style={{ border: `1px solid ${border}`, color: textMuted }}
+                title="View original post"
+              >
+                <ExternalLink size={13} />
+              </a>
+            </div>
+
+            {/* Ornament divider */}
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-px" style={{ background: border }} />
+              <Cross size={8} color={GOLD} opacity={0.4} />
+              <div className="flex-1 h-px" style={{ background: border }} />
+            </div>
+
+            {/* Verses */}
+            {dev.verses.length > 0 && (
+              <section>
+                <SectionLabel icon={<BookOpen size={13} />} label="Scripture Readings" dark={dark} />
+                <p
+                  className="text-base font-normal mb-4 -mt-1"
+                  style={{ color: GOLD, fontFamily: 'Georgia, serif' }}
+                >
+                  {dev.scripture}
+                </p>
+                <div className="space-y-3">
+                  {dev.verses.map((v, idx) => (
+                    <p
+                      key={idx}
+                      className="text-sm leading-relaxed pl-4 italic"
+                      style={{
+                        borderLeft: `2px solid ${GOLD}40`,
+                        color: textSec,
+                        fontFamily: 'Georgia, serif',
+                        background: verseBg,
+                        padding: '10px 14px',
+                        borderRadius: '1px',
+                      }}
+                    >
+                      {v}
+                    </p>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Exposition / content */}
+            <section>
+              <SectionLabel icon={<BookText size={13} />} label="Daily Exposition" dark={dark} />
+              <div
+                className="text-sm leading-[1.9] space-y-4 whitespace-pre-line"
+                style={{ color: textSec, fontFamily: 'Georgia, serif' }}
+              >
+                {dev.content}
+              </div>
+            </section>
+
+            {/* Reflection questions */}
+            {dev.reflectionQuestions.length > 0 && (
+              <section>
+                <SectionLabel icon={<HelpCircle size={13} />} label="Reflect & Apply" dark={dark} />
+                <ol className="space-y-3 list-none">
+                  {dev.reflectionQuestions.map((q, idx) => (
+                    <li
+                      key={idx}
+                      className="text-sm leading-relaxed flex gap-3"
+                      style={{ color: textSec, fontFamily: 'Georgia, serif' }}
+                    >
+                      <span
+                        className="text-[10px] mt-0.5 flex-shrink-0 w-4 text-right"
+                        style={{ fontFamily: 'sans-serif', color: GOLD, opacity: 0.7 }}
+                      >
+                        {idx + 1}.
+                      </span>
+                      {q}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {/* Prayer */}
+            <section>
+              <SectionLabel icon={<Sparkles size={13} />} label="Prayer" dark={dark} />
+              <blockquote
+                className="px-5 py-4 rounded-sm italic text-sm leading-relaxed relative"
+                style={{
+                  background: prayerBg,
+                  border: `1px solid ${border}`,
+                  borderLeft: `2px solid ${GOLD}70`,
+                  color: textSec,
+                  fontFamily: 'Georgia, serif',
+                }}
+              >
+                "{dev.prayer}"
+              </blockquote>
+            </section>
+
           </div>
 
-          {currentDev.verses.length > 0 && (
-            <section className={`mb-6 p-4 rounded-xl border ${isDarkMode ? 'bg-[#121A2C]/60 border-slate-800/50' : 'bg-slate-50 border-slate-100'}`}>
-              <div className="flex items-center space-x-2 text-slate-400 mb-3">
-                <BookOpen className={`w-4 h-4 ${isDarkMode ? 'text-brand' : 'text-blue-600'}`} />
-                <h4 className="text-[10px] font-bold uppercase tracking-widest">Scripture Readings</h4>
-              </div>
-              <div className="space-y-2">
-                {currentDev.verses.map((v, idx) => (
-                  <p key={idx} className={`text-sm leading-relaxed font-serif pl-3 border-l ${isDarkMode ? 'text-slate-300 border-slate-700' : 'text-slate-700 border-slate-300'}`}>
-                    {v}
-                  </p>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {currentDev.reflectionQuestions.length > 0 && (
-            <section className="mb-6">
-              <div className="flex items-center space-x-2 text-slate-400 mb-3">
-                <HelpCircle className={`w-4 h-4 ${isDarkMode ? 'text-brand' : 'text-blue-600'}`} />
-                <h4 className="text-[10px] font-bold uppercase tracking-widest">Reflect & Apply</h4>
-              </div>
-              <ul className="space-y-3 pl-1 list-none">
-                {currentDev.reflectionQuestions.map((q, idx) => (
-                  <li key={idx} className={`text-sm leading-relaxed relative pl-4 before:content-[''] before:absolute before:left-0 before:top-[8px] before:w-1.5 before:h-1.5 before:rounded-full ${isDarkMode ? 'text-slate-300 before:bg-brand/60' : 'text-slate-700 before:bg-blue-500'}`}>
-                    {q}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section className={`mb-6 border-t border-b pb-6 pt-4 my-4 ${isDarkMode ? 'border-slate-800/60' : 'border-slate-100'}`}>
-            <div className="flex items-center space-x-2 text-slate-400 mb-2">
-              <BookText className={`w-4 h-4 ${isDarkMode ? 'text-brand' : 'text-blue-600'}`} />
-              <h4 className="text-[10px] font-bold uppercase tracking-widest">Daily Exposition</h4>
-            </div>
-            <h5 className="text-base font-extrabold tracking-tight mb-4 uppercase text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-brand">
-              {currentDev.title || "Untitled Reflection"}
-            </h5>
-            <div className={`text-sm sm:text-base whitespace-pre-line leading-relaxed space-y-4 font-normal font-sans ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
-              {currentDev.content}
-            </div>
-          </section>
-
-          <section className={`p-4 rounded-xl italic font-serif border relative before:content-[''] before:absolute before:left-0 before:top-4 before:bottom-4 before:w-1 ${
-            isDarkMode ? 'bg-slate-900/80 border-slate-800 text-slate-300 before:bg-brand' : 'bg-amber-50/40 border-amber-100 text-slate-700 before:bg-amber-400'
-          }`}>
-            <div className="flex items-center space-x-2 text-slate-400 mb-2 pl-2">
-              <Sparkles className={`w-3.5 h-3.5 ${isDarkMode ? 'text-brand' : 'text-amber-500'}`} />
-              <h5 className="text-[10px] font-bold uppercase tracking-widest not-italic font-sans">Prayer</h5>
-            </div>
-            <p className="text-sm leading-relaxed pl-2">"{currentDev.prayer}"</p>
-          </section>
-
+          {/* Card bottom rule */}
+          <div className="h-px" style={{ background: border }} />
+          <div
+            className="px-6 py-3 flex items-center justify-between"
+            style={{ background: dark ? '#0f0e0b' : '#f5f0e8' }}
+          >
+            <p className="text-[9px] tracking-[0.2em] uppercase" style={{ fontFamily: 'sans-serif', color: textMuted }}>
+              LWNRA · Daily Word
+            </p>
+            <Cross size={8} color={GOLD} opacity={0.3} />
+          </div>
         </article>
 
       </div>
+
+      {/* Bottom gold hairline */}
+      <div className="h-px w-full" style={{ background: `linear-gradient(to right, transparent, ${GOLD}30, transparent)` }} />
     </main>
   );
 }
