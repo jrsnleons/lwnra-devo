@@ -1,10 +1,19 @@
 import { prisma } from '@/lib/db';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import ManualFetchButton from "./ManualFetchButton";
-import ExecutionHistory from "./ExecutionHistory"; // 🔄 Import the new interactive component
+import ExecutionHistory from "./ExecutionHistory";
 
 export const revalidate = 0;
 
 export default async function AdminDashboard() {
+  const cookieStore = await cookies();
+  const session = cookieStore.get('admin_session');
+
+  if (!session || session.value !== 'authenticated_token_confirmed') {
+    redirect('/admin-login');
+  }
+
   let dbStatus = "CONNECTED";
   let totalDevotionals = 0;
   try {
@@ -25,16 +34,13 @@ export default async function AdminDashboard() {
   return (
     <div className="min-h-screen bg-[#0f0e0c] text-[#e8e0d0]" style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}>
       
-      {/* Subtle grain overlay */}
       <div className="fixed inset-0 pointer-events-none opacity-[0.03]"
         style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")", backgroundRepeat: 'repeat', backgroundSize: '128px' }} />
 
-      {/* Top accent line */}
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e] to-transparent" />
 
       <div className="max-w-4xl mx-auto px-6 py-12 space-y-12">
 
-        {/* Header */}
         <header className="space-y-6">
           <div className="flex items-start justify-between">
             <div className="space-y-2">
@@ -43,15 +49,14 @@ export default async function AdminDashboard() {
               </p>
               <h1 className="text-4xl font-normal text-[#f0e8d8] leading-snug tracking-tight"
                 style={{ fontFamily: "'Georgia', serif" }}>
-                Operations<br />
-                <span className="text-[#c9a96e] italic">Dashboard</span>
+                Operations Dashboard
               </h1>
               <p className="text-sm text-[#6b6560] font-sans font-light mt-2">
-                Automation status, sync history &amp; system health.
+                Automation status, sync history, and system health.
               </p>
             </div>
             <div className="flex-shrink-0 mt-1">
-              <ManualFetchButton secretToken={process.env.CRON_SECRET || ''} />
+              <ManualFetchButton />
             </div>
           </div>
 
@@ -64,9 +69,7 @@ export default async function AdminDashboard() {
           </div>
         </header>
 
-        {/* Status Cards */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* DB Health */}
           <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden group hover:border-[#3a3530] transition-colors duration-300">
             <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
             <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
@@ -84,11 +87,10 @@ export default async function AdminDashboard() {
             </p>
           </div>
 
-          {/* Automation Status */}
           <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden hover:border-[#3a3530] transition-colors duration-300">
             <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
             <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Last Automation
+              Last Sync
             </p>
             <div className="flex items-end gap-2 mb-3">
               <span className={`text-xl font-normal tracking-wide ${lastLog?.status === 'SUCCESS' ? 'text-[#7dbf8e]' : 'text-[#c46b6b]'}`}
@@ -99,15 +101,14 @@ export default async function AdminDashboard() {
             <p className="text-[11px] font-sans text-[#4a4540]">
               {lastLog
                 ? new Date(lastLog.triggeredAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
-                : 'No automations logged yet'}
+                : 'No syncs logged yet'}
             </p>
           </div>
 
-          {/* Run Summary */}
           <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden hover:border-[#3a3530] transition-colors duration-300">
             <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
             <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Run Summary (last 10)
+              Sync Summary (Last 10)
             </p>
             <div className="flex items-end gap-4 mb-3">
               <div>
@@ -132,7 +133,6 @@ export default async function AdminDashboard() {
           </div>
         </section>
 
-        {/* Execution Log Table Section */}
         <section className="space-y-0">
           <div className="flex items-center gap-4 mb-0">
             <div>
@@ -145,7 +145,6 @@ export default async function AdminDashboard() {
           <ExecutionHistory logs={logs} />
         </section>
 
-        {/* Footer */}
         <footer className="pt-4 border-t border-[#1e1c18] flex items-center justify-between">
           <p className="text-[10px] tracking-[0.2em] uppercase font-sans text-[#2a2520]">
             Daily Devotional · Admin

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function ManualFetchButton({ secretToken }: { secretToken: string }) {
+export default function ManualFetchButton() {
   const [isSyncing, setIsSyncing] = useState(false);
   const router = useRouter();
 
@@ -12,16 +12,12 @@ export default function ManualFetchButton({ secretToken }: { secretToken: string
     try {
       const res = await fetch("/api/scrape", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ secret: secretToken }),
       });
       
       if (res.ok) {
         alert("Sync Completed Successfully!");
       } else {
-        alert("Sync pipeline failed. Refreshing execution table logs...");
+        alert("Sync pipeline failed. Please check the logs.");
       }
     } catch (err) {
       alert("Network communication failure.");
@@ -41,7 +37,7 @@ export default function ManualFetchButton({ secretToken }: { secretToken: string
           : "bg-transparent hover:bg-[#c9a96e]/10 text-[#c9a96e] border-[#c9a96e]/30 active:scale-95"
       }`}
     >
-      {isSyncing ? "Syncing Feed..." : "Manual Override"}
+      {isSyncing ? "Syncing Feed..." : "Manual Sync"}
     </button>
   );
 }

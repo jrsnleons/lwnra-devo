@@ -7,12 +7,12 @@ import {
   HelpCircle,
   Sparkles,
   ExternalLink,
-  Sun,
-  Moon,
   ChevronLeft,
   ChevronRight,
   AlertTriangle
 } from 'lucide-react';
+import ThemeToggle from '@/components/ThemeToggle';
+import { useTheme } from "@/components/ThemeProvider"; // 🌍 Import your theme hook here to access tokens
 
 interface DevotionalItem {
   id: string;
@@ -58,8 +58,11 @@ export default function DashboardPage() {
   const [devotionals, setDevotionals] = useState<DevotionalItem[]>([]);
   const [tokenStatus, setTokenStatus] = useState<string>('ACTIVE');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [dark, setDark] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  
+  // 🔄 Grab global theme sync values to seamlessly map dynamic color structures
+  const { theme } = useTheme();
+  const dark = theme === 'dark';
 
   useEffect(() => {
     async function fetchDevotionals() {
@@ -152,16 +155,10 @@ export default function DashboardPage() {
             </h1>
           </div>
 
-          <button
-            onClick={() => setDark(!dark)}
-            className="mt-1 transition-colors duration-200 p-2.5 rounded-sm"
-            style={{ border: `1px solid ${border}`, background: surface, color: textSec, cursor: 'pointer' }}
-            title="Toggle theme"
-          >
-            {dark
-              ? <Sun size={14} style={{ color: GOLD }} />
-              : <Moon size={14} style={{ color: textSec }} />}
-          </button>
+          {/* 🔄 Beautifully loaded global theme toggle configuration wrapper */}
+          <div className="mt-1">
+            <ThemeToggle />
+          </div>
         </header>
 
         {/* ── Token warning ──────────────────────────────────────────────────── */}
@@ -288,17 +285,6 @@ export default function DashboardPage() {
               </section>
             )}
 
-            {/* Exposition / content */}
-            <section>
-              <SectionLabel icon={<BookText size={13} />} label="Daily Exposition" dark={dark} />
-              <div
-                className="text-sm leading-[1.9] space-y-4 whitespace-pre-line"
-                style={{ color: textSec, fontFamily: 'Georgia, serif' }}
-              >
-                {dev.content}
-              </div>
-            </section>
-
             {/* Reflection questions */}
             {dev.reflectionQuestions.length > 0 && (
               <section>
@@ -323,6 +309,17 @@ export default function DashboardPage() {
               </section>
             )}
 
+            {/* Exposition / content */}
+            <section>
+              <SectionLabel icon={<BookText size={13} />} label="Daily Exposition" dark={dark} />
+              <div
+                className="text-sm leading-[1.9] space-y-4 whitespace-pre-line"
+                style={{ color: textSec, fontFamily: 'Georgia, serif' }}
+              >
+                {dev.content}
+              </div>
+            </section>
+
             {/* Prayer */}
             <section>
               <SectionLabel icon={<Sparkles size={13} />} label="Prayer" dark={dark} />
@@ -330,7 +327,9 @@ export default function DashboardPage() {
                 className="px-5 py-4 rounded-sm italic text-sm leading-relaxed relative"
                 style={{
                   background: prayerBg,
-                  border: `1px solid ${border}`,
+                  borderTop: `1px solid ${border}`,
+                  borderRight: `1px solid ${border}`,
+                  borderBottom: `1px solid ${border}`,
                   borderLeft: `2px solid ${GOLD}70`,
                   color: textSec,
                   fontFamily: 'Georgia, serif',
