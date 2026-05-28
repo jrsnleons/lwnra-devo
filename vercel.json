@@ -3,8 +3,7 @@
   "crons": [
     {
       "path": "/api/scrape",
-      "schedule": "0 6 * * *",
-      "scheduleTimezone": "Asia/Manila"
+      "schedule": "0 17 * * *"
     }
   ]
 }

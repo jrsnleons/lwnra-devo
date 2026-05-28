@@ -126,14 +126,26 @@ export async function GET(request: NextRequest) {
       create: { key: 'FB_TOKEN_STATUS', value: 'ACTIVE' }
     });
 
+
+    await prisma.cronLog.create({
+      data: { status: "SUCCESS", postsSynced: newlySyncedCount }
+    });
+
     return NextResponse.json({ success: true, message: `Synced ${parsedItems.length} entries successfully.` });
+  
+
+
   } catch (error: any) {
     await prisma.systemMeta.upsert({
-    where: { key: 'FB_TOKEN_STATUS' },
-    update: { value: 'EXPIRED' },
-    create: { key: 'FB_TOKEN_STATUS', value: 'EXPIRED' }
-  });
-
+      where: { key: 'FB_TOKEN_STATUS' },
+      update: { value: 'EXPIRED' },
+      create: { key: 'FB_TOKEN_STATUS', value: 'EXPIRED' }
+    });
+    
+    await prisma.cronLog.create({
+        data: { status: "FAILED", postsSynced: 0, errorMessage: error.message }
+    });
+    
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

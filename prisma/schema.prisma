@@ -23,3 +23,11 @@ model SystemMeta {
   key   String @id // e.g., "FB_TOKEN_STATUS"
   value String // e.g., "ACTIVE" or "EXPIRED"
 }
+
+model CronLog {
+  id          String   @id @default(uuid())
+  triggeredAt DateTime @default(now())
+  status      String   // "SUCCESS" or "FAILED"
+  postsSynced Int      @default(0)
+  errorMessage String? // Stores the stack trace if the scraper crashes
+}
