@@ -183,7 +183,6 @@ export default function DevotionalClientWrapper({
   const handleShare = async () => {
     const shareData = {
       title: `LWNRA Devotional: ${currentDevotional.title}`,
-      text: `Daily Devotional - "${currentDevotional.title}"\nScripture: ${currentDevotional.scripture}\n\nRead more here:`,
       url: window.location.origin + (currentDevotional.id ? `/?id=${currentDevotional.id}` : '')
     };
 
@@ -411,6 +410,9 @@ export default function DevotionalClientWrapper({
       const hasDevotional = devotionalDateMap.has(dayStr);
       const devId = devotionalDateMap.get(dayStr);
       
+      const isSavedOffline = favorites.some(f => f.id === devId);
+      const isSelectable = hasDevotional && (!isOffline || isSavedOffline);
+      
       const isSelected = new Date(currentDevotional.createdTime).getDate() === day &&
                          new Date(currentDevotional.createdTime).getMonth() === month &&
                          new Date(currentDevotional.createdTime).getFullYear() === year;
@@ -418,14 +420,14 @@ export default function DevotionalClientWrapper({
       days.push(
         <button
           key={`day-${day}`}
-          onClick={() => hasDevotional && devId && selectDevotional(devId)}
-          disabled={!hasDevotional}
+          onClick={() => isSelectable && devId && selectDevotional(devId)}
+          disabled={!isSelectable}
           className={`h-8 w-8 text-xs rounded-full flex items-center justify-center font-sans transition-all relative ${
             isSelected 
               ? 'bg-[#c9a96e] text-[#0c0b09] font-semibold' 
-              : hasDevotional 
+              : isSelectable 
                 ? 'hover:bg-[#c9a96e]/20 text-[#c9a96e] font-semibold cursor-pointer border border-[#c9a96e]/30' 
-                : 'text-gray-400 dark:text-[#3a3530] cursor-not-allowed'
+                : 'text-gray-400 dark:text-[#3a3530]/40 opacity-45 cursor-not-allowed'
           }`}
         >
           {day}
@@ -475,8 +477,12 @@ export default function DevotionalClientWrapper({
   };
 
   // Check if we have standard page navigation available
-  const hasOlder = !!olderUrl;
-  const hasNewer = !!newerUrl;
+  const hasOlder = isOffline
+    ? favorites.findIndex(f => f.id === currentDevotional.id) < favorites.length - 1
+    : !!olderUrl;
+  const hasNewer = isOffline
+    ? favorites.findIndex(f => f.id === currentDevotional.id) > 0
+    : !!newerUrl;
 
   // JSON-LD structured data for Google Search rich snippets
   const jsonLd = {
@@ -548,12 +554,20 @@ export default function DevotionalClientWrapper({
           </div>
         )}
 
-        {/* ── Custom High-Performance Navigation ──────────────────────────────────── */}
         <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#1e1c18] bg-white dark:bg-[#111009] shadow-sm">
           {hasOlder ? (
             <Link 
-              href={olderUrl} 
+              href={olderUrl || '#'} 
               prefetch={true} 
+              onClick={(e) => {
+                if (isOffline) {
+                  e.preventDefault();
+                  const currentIndex = favorites.findIndex(f => f.id === currentDevotional.id);
+                  if (currentIndex < favorites.length - 1) {
+                    setCurrentDevotional(favorites[currentIndex + 1]);
+                  }
+                }
+              }}
               className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#6b6560]"
               title="Previous (Older)"
             >
@@ -570,7 +584,7 @@ export default function DevotionalClientWrapper({
             className="text-center py-1 px-4 cursor-pointer hover:bg-[#c9a96e]/5 rounded-sm transition-all duration-300 group"
           >
             <span className="block text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5 flex items-center justify-center gap-1">
-              {!newerUrl ? "Daily Word" : "Archived Word"}
+              {!newerUrl && !isOffline ? "Daily Word" : "Archived Word"}
               <ChevronDown size={8} className="transition-transform group-hover:translate-y-0.5" />
             </span>
             <span className="block text-xs font-sans text-[#8a7f72] dark:text-[#6b6560] font-medium">{formattedDate}</span>
@@ -578,8 +592,17 @@ export default function DevotionalClientWrapper({
 
           {hasNewer ? (
             <Link 
-              href={newerUrl} 
+              href={newerUrl || '#'} 
               prefetch={true} 
+              onClick={(e) => {
+                if (isOffline) {
+                  e.preventDefault();
+                  const currentIndex = favorites.findIndex(f => f.id === currentDevotional.id);
+                  if (currentIndex > 0) {
+                    setCurrentDevotional(favorites[currentIndex - 1]);
+                  }
+                }
+              }}
               className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#6b6560]"
               title="Next (Newer)"
             >
@@ -847,16 +870,27 @@ export default function DevotionalClientWrapper({
                             const dateStr = new Date(dev.createdTime).toLocaleDateString('en-PH', {
                               day: '2-digit', weekday: 'short', timeZone: 'Asia/Manila'
                             });
+                            
+                            const isSavedOffline = favorites.some(f => f.id === dev.id);
+                            const isDisabled = isOffline && !isSavedOffline;
+                            
                             return (
                               <button
                                 key={dev.id}
-                                onClick={() => selectDevotional(dev.id)}
-                                className="w-full text-left py-2 px-2 hover:bg-[#c9a96e]/5 rounded-sm transition-colors flex items-baseline justify-between group cursor-pointer"
+                                onClick={() => !isDisabled && selectDevotional(dev.id)}
+                                disabled={isDisabled}
+                                className={`w-full text-left py-2 px-2 rounded-sm transition-colors flex items-baseline justify-between group ${
+                                  isDisabled 
+                                    ? 'opacity-40 cursor-not-allowed text-gray-400 dark:text-gray-600' 
+                                    : 'hover:bg-[#c9a96e]/5 cursor-pointer text-[#1a1612] dark:text-[#e8e0d0]'
+                                }`}
                               >
                                 <span className="font-sans font-semibold text-xs text-[#8a7f72] dark:text-[#6b6560] w-16 flex-shrink-0">
                                   {dateStr}
                                 </span>
-                                <span className="text-sm text-[#1a1612] dark:text-[#e8e0d0] truncate flex-1 pl-2 group-hover:text-[#c9a96e] font-serif transition-colors">
+                                <span className={`text-sm truncate flex-1 pl-2 font-serif transition-colors ${
+                                  isDisabled ? '' : 'group-hover:text-[#c9a96e]'
+                                }`}>
                                   {dev.title}
                                 </span>
                               </button>

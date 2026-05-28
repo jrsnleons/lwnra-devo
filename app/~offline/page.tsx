@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import DevotionalClientWrapper from '@/components/DevotionalClientWrapper';
 import { BookOpen, BookText, HelpCircle, Sparkles, WifiOff } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { Cross, SectionLabel } from '../DashboardComponents';
@@ -8,6 +9,47 @@ import { Cross, SectionLabel } from '../DashboardComponents';
 const GOLD = '#c9a96e';
 
 export default function OfflinePage() {
+  const [favorites, setFavorites] = useState<any[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('lwnra_favorites');
+    if (saved) {
+      try {
+        setFavorites(JSON.parse(saved));
+      } catch (e) {
+        console.error("Error parsing favorites", e);
+      }
+    }
+    setIsLoaded(true);
+  }, []);
+
+  if (!isLoaded) {
+    return (
+      <div className="min-h-screen bg-[#faf8f4] dark:bg-[#0c0b09] flex items-center justify-center">
+        <div className="text-center font-serif text-[#8a7f72] animate-pulse">Loading offline reader...</div>
+      </div>
+    );
+  }
+
+  if (favorites.length > 0) {
+    const compactList = favorites.map(f => ({
+      id: f.id,
+      title: f.title,
+      createdTime: f.createdTime
+    }));
+
+    return (
+      <DevotionalClientWrapper
+        initialDevotional={favorites[0]}
+        allDevotionalsList={compactList}
+        olderUrl={null}
+        newerUrl={null}
+        tokenStatus="ACTIVE"
+      />
+    );
+  }
+
   return (
     <main className="min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#0c0b09] text-[#1a1612] dark:text-[#e8e0d0] font-serif">
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
