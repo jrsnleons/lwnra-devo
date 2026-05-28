@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 
-const GRAPH_API_URL = 'https://graph.facebook.com/v20.0';
+const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 
 function parseDevotionalFeed(postsJson: any[]) {
   return postsJson
-    .filter(post => post.message && post.message.includes('DAILY DEVOTIONAL'))
+    .filter(post => {
+      if (!post.message) return false;
+      // Convert the string to lowercase to prevent case-sensitivity misses
+      return post.message.toLowerCase().includes('daily devotional');
+    })
     .map(post => {
       const text = post.message.replace(/\r\n/g, '\n').trim();
       const lines = text.split('\n').map((line: string) => line.trim());
@@ -95,8 +99,14 @@ export async function GET(request: NextRequest) {
     const url = `${GRAPH_API_URL}/${pageId}/posts?${queryParams.toString()}`;
     const response = await fetch(url);
     const data = await response.json();
+
+    // 🛡️ THE ERROR GUARD: Explicitly intercept rejected API authentications
+    if (!response.ok) {
+      const metaErrorReason = data?.error?.message || `HTTP status exception: ${response.status}`;
+      throw new Error(`Meta API Failure: ${metaErrorReason}`);
+    }
+
     const rawPosts = data.data || [];
-    
     const parsedItems = parseDevotionalFeed(rawPosts);
 
     for (const item of parsedItems) {
@@ -126,16 +136,14 @@ export async function GET(request: NextRequest) {
       create: { key: 'FB_TOKEN_STATUS', value: 'ACTIVE' }
     });
 
-
     await prisma.cronLog.create({
       data: { status: "SUCCESS", postsSynced: parsedItems.length }
     });
 
     return NextResponse.json({ success: true, message: `Synced ${parsedItems.length} entries successfully.` });
-  
-
 
   } catch (error: any) {
+    // 🚨 FAIL HOOK: Runs seamlessly if fetch rejects or error guard fires
     await prisma.systemMeta.upsert({
       where: { key: 'FB_TOKEN_STATUS' },
       update: { value: 'EXPIRED' },
@@ -143,7 +151,11 @@ export async function GET(request: NextRequest) {
     });
     
     await prisma.cronLog.create({
-    data: { status: "FAILED", postsSynced: 0, errorMessage: error.message }
+      data: { 
+        status: "FAILED", 
+        postsSynced: 0, 
+        errorMessage: error.message || "Unknown data sync crash exception." 
+      }
     });
     
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
