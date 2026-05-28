@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDevotionalFeed } from '@/lib/parsers/devotional';
 import { DevotionalService } from '@/lib/services/devotionalService';
+import { jwtVerify } from 'jose';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 const PAGE_ID = '164421594332429';
+const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
 
 async function runScraperPipeline() {
   const token = process.env.FB_ACCESS_TOKEN;
@@ -21,14 +23,26 @@ async function runScraperPipeline() {
 
     const url = `${GRAPH_API_URL}/${PAGE_ID}/posts?${queryParams.toString()}`;
     const response = await fetch(url);
-    const data = await response.json();
 
     if (!response.ok) {
-      const errorReason = data?.error?.message || `HTTP ${response.status}`;
+      let errorReason = `HTTP ${response.status}`;
+      try {
+        const errData = await response.json();
+        if (errData?.error?.message) {
+          errorReason = errData.error.message;
+        }
+      } catch (_) {}
       throw new Error(`Meta API Failure: ${errorReason}`);
     }
 
-    const rawPosts = data.data || [];
+    let data;
+    try {
+      data = await response.json();
+    } catch (e) {
+      throw new Error("Failed to parse Facebook API response as JSON");
+    }
+
+    const rawPosts = data?.data || [];
     const parsedItems = parseDevotionalFeed(rawPosts);
 
     await DevotionalService.upsertDevotionals(parsedItems);
@@ -62,9 +76,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   // Check for admin session cookie for manual syncs
-  const session = request.cookies.get('admin_session');
+  const sessionToken = request.cookies.get('admin_session')?.value;
   
-  if (!session || session.value !== 'authenticated_token_confirmed') {
+  if (!sessionToken) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    await jwtVerify(sessionToken, SECRET);
+  } catch (err) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 

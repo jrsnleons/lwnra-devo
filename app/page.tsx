@@ -118,7 +118,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
           )}
 
           <div className="text-center py-1">
-            <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5">Archived Word</p>
+            <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5">
+              {!newerDev ? "Daily Word" : "Archived Word"}
+            </p>
             <p className="text-xs font-sans text-[#8a7f72] dark:text-[#6b6560] font-medium">{formattedDate}</p>
           </div>
 

@@ -7,6 +7,26 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
       const text = post.message.replace(/\r\n/g, '\n').trim();
       const lines = text.split('\n').map(line => line.trim());
 
+      // 0. Date Extraction
+      let extractedDate = new Date(post.created_time);
+      const datePatterns = [
+        /(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?(?:,)?\s+\d{4}/i,
+        /\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}/i,
+        /\d{1,2}\/\d{1,2}\/\d{4}/ // e.g. 05/29/2026
+      ];
+
+      for (const pattern of datePatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          const cleanDateString = match[0].replace(/(\d+)(st|nd|rd|th)/, '$1');
+          const parsedDate = new Date(cleanDateString);
+          if (!isNaN(parsedDate.getTime())) {
+            extractedDate = parsedDate;
+            break;
+          }
+        }
+      }
+
       // 1. Scripture
       const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:-\d+)?)/);
       const scripture = scriptureMatch ? scriptureMatch[1].trim() : "Scripture Reading";
@@ -58,7 +78,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
 
       return {
         id: post.id,
-        createdTime: new Date(post.created_time),
+        createdTime: extractedDate,
         permalinkUrl: post.permalink_url,
         scripture,
         verses,
