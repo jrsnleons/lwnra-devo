@@ -17,6 +17,8 @@ model Devotional {
   title              String
   prayer             String
   fetchedAt          DateTime @default(now())
+  
+  @@index([createdTime])
 }
 
 model SystemMeta {

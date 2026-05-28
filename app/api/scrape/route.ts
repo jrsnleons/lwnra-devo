@@ -108,6 +108,7 @@ async function runScraperPipeline(isAuthorized: boolean) {
     const rawPosts = data.data || [];
     const parsedItems = parseDevotionalFeed(rawPosts);
 
+    // 1. Process and insert/update latest parsed entries
     for (const item of parsedItems) {
       await prisma.devotional.upsert({
         where: { id: item.id },
@@ -129,19 +130,39 @@ async function runScraperPipeline(isAuthorized: boolean) {
       });
     }
 
+    // 🧹 2. THE 7-DAY RETENTION ENGINE
+    // Calculate the precise date marker for exactly 7 days into the past
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+    // Cascading delete everything older than that date threshold marker
+    const pruneResult = await prisma.devotional.deleteMany({
+      where: {
+        createdTime: {
+          lt: sevenDaysAgo // Less Than (older than) 7 days ago
+        }
+      }
+    });
+
+    // Update system metadata status flags
     await prisma.systemMeta.upsert({
       where: { key: 'FB_TOKEN_STATUS' },
       update: { value: 'ACTIVE' },
       create: { key: 'FB_TOKEN_STATUS', value: 'ACTIVE' }
     });
 
+    // Write a successful audit record to logs
     await prisma.cronLog.create({
       data: { status: "SUCCESS", postsSynced: parsedItems.length }
     });
 
-    return NextResponse.json({ success: true, message: `Synced ${parsedItems.length} entries successfully.` });
+    return NextResponse.json({ 
+      success: true, 
+      message: `Synced ${parsedItems.length} entries. Purged ${pruneResult.count} stale records.` 
+    });
 
   } catch (error: any) {
+    // 🚨 FAIL HOOK: Triggered seamlessly if fetch rejects or error guard fires
     await prisma.systemMeta.upsert({
       where: { key: 'FB_TOKEN_STATUS' },
       update: { value: 'EXPIRED' },
