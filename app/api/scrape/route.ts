@@ -74,11 +74,10 @@ function parseDevotionalFeed(postsJson: any[]) {
     });
 }
 
-export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (process.env.NODE_ENV === 'production' && authHeader !== `Bearer ${cronSecret}`) {
+// 🏗️ Central Extraction Engine Wrapper
+async function runScraperPipeline(isAuthorized: boolean) {
+  // Global block for production environments
+  if (process.env.NODE_ENV === 'production' && !isAuthorized) {
     return NextResponse.json({ success: false, error: "Unauthorized access" }, { status: 401 });
   }
 
@@ -91,7 +90,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const queryParams = new URLSearchParams({
-      limit: '5', // Kept optimized to 5 posts
+      limit: '5',
       fields: 'id,message,created_time,permalink_url',
       access_token: token
     });
@@ -143,7 +142,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, message: `Synced ${parsedItems.length} entries successfully.` });
 
   } catch (error: any) {
-    // 🚨 FAIL HOOK: Runs seamlessly if fetch rejects or error guard fires
     await prisma.systemMeta.upsert({
       where: { key: 'FB_TOKEN_STATUS' },
       update: { value: 'EXPIRED' },
@@ -159,5 +157,25 @@ export async function GET(request: NextRequest) {
     });
     
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+// ⏰ AUTOMATED CRON EDGE ENTRYWAY (Handles standard automated GET requests)
+export async function GET(request: NextRequest) {
+  const authHeader = request.headers.get('authorization');
+  const isHeaderValid = authHeader === `Bearer ${process.env.CRON_SECRET}`;
+  
+  return runScraperPipeline(isHeaderValid);
+}
+
+// 🛡️ SECURE MANUAL BUTTON OVERRIDE ENTRYWAY (Handles hidden encrypted body payloads)
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const isBodyTokenValid = body?.secret === process.env.CRON_SECRET;
+    
+    return runScraperPipeline(isBodyTokenValid);
+  } catch {
+    return NextResponse.json({ success: false, error: "Invalid payload layout structure" }, { status: 400 });
   }
 }
