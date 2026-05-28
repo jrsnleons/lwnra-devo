@@ -42,9 +42,22 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   return {
     title,
     description: desc,
+    category: 'Devotional',
+    creator: 'Living Word NRA',
+    publisher: 'Living Word NRA',
+    alternates: {
+      canonical: currentDevotional ? `/?id=${currentDevotional.id}` : '/',
+    },
     openGraph: {
       title,
       description: desc,
+      url: currentDevotional ? `/?id=${currentDevotional.id}` : '/',
+      type: 'article',
+      siteName: 'LWNRA Devotionals',
+      locale: 'en_PH',
+      publishedTime: currentDevotional ? new Date(currentDevotional.createdTime).toISOString() : undefined,
+      authors: ['Living Word NRA'],
+      tags: ['Devotional', 'Christian', 'Daily Word', 'Living Word NRA'],
       images: [
         {
           url: ogImageUrl,
@@ -53,6 +66,12 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
           alt: currentDevotional?.title || "LWNRA Devotionals",
         }
       ]
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description: desc,
+      images: [ogImageUrl],
     }
   };
 }

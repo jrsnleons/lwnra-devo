@@ -2,6 +2,15 @@ import { prisma } from '@/lib/db';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import AdminClientDashboard from "@/components/AdminClientDashboard";
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: "Admin Dashboard - LWNRA Devotionals",
+  robots: {
+    index: false,
+    follow: false,
+  }
+};
 
 export const revalidate = 0;
 

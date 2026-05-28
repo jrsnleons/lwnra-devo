@@ -78,7 +78,7 @@ export default function DevotionalClientWrapper({
   const [highlights, setHighlights] = useState<string[]>([]);
   const [selectedText, setSelectedText] = useState('');
   const [selectionCoords, setSelectionCoords] = useState<{ top: number; left: number } | null>(null);
-  const [siteUrl, setSiteUrl] = useState('https://lwnra.org');
+  const [siteUrl, setSiteUrl] = useState('https://lwnra-devo.vercel.app');
   
   // Check online status and load favorites
   useEffect(() => {
@@ -731,6 +731,41 @@ export default function DevotionalClientWrapper({
             <Cross size={8} color={GOLD} opacity={0.3} />
           </div>
         </article>
+
+        {/* Footer Socials */}
+        <footer className="pt-4 border-t border-[#e8e3da]/40 dark:border-[#1e1c18]/40 flex flex-col items-center gap-3 text-center">
+          <div className="flex items-center gap-6">
+            <a 
+              href="https://www.facebook.com/lwnra" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-xs font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors"
+            >
+              Facebook
+            </a>
+            <span className="w-1 h-1 rounded-full bg-[#c9a96e]/40" />
+            <a 
+              href="https://www.instagram.com/livingwordnra/" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-xs font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors"
+            >
+              Instagram
+            </a>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#c9a96e]/40" />
+            <a 
+              href="https://livingwordnra.com/" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-xs font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors"
+            >
+              Website
+            </a>
+          </div>
+          <p className="text-[9px] font-sans tracking-[0.2em] uppercase text-[#c4b8a8] dark:text-[#3a3530]">
+            © {new Date().getFullYear()} Living Word NRA. All rights reserved.
+          </p>
+        </footer>
       </div>
 
       {/* ── GLASSMORPHIC ARCHIVE EXPLORER MODAL ───────────────────────── */}

@@ -23,8 +23,28 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://lwnra-devo.vercel.app'),
   title: "LWNRA Devotionals",
   description: "Daily reflection and devotionals from Living Word NRA",
+  applicationName: "LWNRA Devotionals",
+  appleWebApp: {
+    capable: true,
+    title: "LWNRA Devo",
+    statusBarStyle: "default",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_PH",
+    url: "https://lwnra-devo.vercel.app",
+    siteName: "LWNRA Devotionals",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
   icons:{
       icon: [
         {
