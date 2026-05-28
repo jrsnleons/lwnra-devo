@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
 
 
     await prisma.cronLog.create({
-      data: { status: "SUCCESS", postsSynced: newlySyncedCount }
+      data: { status: "SUCCESS", postsSynced: parsedItems.length }
     });
 
     return NextResponse.json({ success: true, message: `Synced ${parsedItems.length} entries successfully.` });
@@ -143,7 +143,7 @@ export async function GET(request: NextRequest) {
     });
     
     await prisma.cronLog.create({
-        data: { status: "FAILED", postsSynced: 0, errorMessage: error.message }
+    data: { status: "FAILED", postsSynced: 0, errorMessage: error.message }
     });
     
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
