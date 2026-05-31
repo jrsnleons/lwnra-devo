@@ -43,20 +43,30 @@ interface CompactDevotional {
   createdTime: Date | string;
 }
 
+interface ScriptureTranslation {
+  translation: string;
+  reference: string;
+  verseText: string;
+}
+
 interface DevotionalClientWrapperProps {
   initialDevotional: Devotional;
   allDevotionalsList: CompactDevotional[];
   olderUrl: string | null;
   newerUrl: string | null;
   tokenStatus: string;
+  scriptureTranslations?: ScriptureTranslation[];
 }
+
+const TRANSLATION_ORDER = ['Original', 'ESV', 'NIV', 'NLT'] as const;
 
 export default function DevotionalClientWrapper({
   initialDevotional,
   allDevotionalsList,
   olderUrl,
   newerUrl,
-  tokenStatus
+  tokenStatus,
+  scriptureTranslations = []
 }: DevotionalClientWrapperProps) {
   const router = useRouter();
   
@@ -73,6 +83,9 @@ export default function DevotionalClientWrapper({
   // Font Size states & Streaks
   const [fontSize, setFontSize] = useState<number>(14);
   const [streak, setStreak] = useState<number>(0);
+  const [activeTranslation, setActiveTranslation] = useState<string>('Original');
+  const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
+  const [isTranslationDropdownOpen, setIsTranslationDropdownOpen] = useState(false);
 
   // Highlights states & selection coordinates
   const [highlights, setHighlights] = useState<string[]>([]);
@@ -100,12 +113,16 @@ export default function DevotionalClientWrapper({
     }
 
     // Load font size preference from localStorage
-    const savedSize = localStorage.getItem('lwnra_font_size');
-    if (savedSize) {
-      const size = parseInt(savedSize, 10);
-      if (!isNaN(size) && size >= 12 && size <= 22) {
-        setFontSize(size);
-      }
+    const savedFontSize = localStorage.getItem('lwnra_font_size');
+    if (savedFontSize) {
+      const parsed = parseInt(savedFontSize, 10);
+      if (!isNaN(parsed)) setFontSize(parsed);
+    }
+    
+    // Load preferred translation
+    const savedTranslation = localStorage.getItem('lwnra_preferred_translation');
+    if (savedTranslation && TRANSLATION_ORDER.includes(savedTranslation as any)) {
+      setActiveTranslation(savedTranslation);
     }
 
     // Streak tracking
@@ -209,7 +226,14 @@ export default function DevotionalClientWrapper({
   // Update current devotional when server prop changes (e.g., standard page navigation)
   useEffect(() => {
     setCurrentDevotional(initialDevotional);
-  }, [initialDevotional]);
+    setCachedTranslations(scriptureTranslations);
+  }, [initialDevotional, scriptureTranslations]);
+
+  const handleTranslationChange = (translation: string) => {
+    setActiveTranslation(translation);
+    localStorage.setItem('lwnra_preferred_translation', translation);
+  };
+
 
   // Load site URL client-side to avoid hydration warnings
   useEffect(() => {
@@ -689,26 +713,100 @@ export default function DevotionalClientWrapper({
 
             {currentDevotional.scripture && (
               <section>
-                <SectionLabel icon={<BookOpen size={13} />} label="Scripture" />
-                <p className="text-base text-[#c9a96e] mb-4 highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
-                  {renderHighlightedText(currentDevotional.scripture)}
-                </p>
-                {currentDevotional.verses && currentDevotional.verses.length > 0 && (
-                  <div className="space-y-3">
-                    {currentDevotional.verses.map((v, i) => (
-                      <p key={i} 
-                         className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] transition-all highlightable-content"
-                         style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
+                <div className="mb-4">
+                  <SectionLabel icon={<BookOpen size={13} />} label="Scripture" />
+                </div>
+                
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                  {/* Aligned Scripture Reference */}
+                  <p className="text-base text-[#c9a96e] highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
+                    {activeTranslation !== 'Original' 
+                      ? (cachedTranslations.find(t => t.translation === activeTranslation)?.reference || currentDevotional.scripture)
+                      : renderHighlightedText(currentDevotional.scripture)
+                    }
+                  </p>
+                  
+                  {/* Custom Translation Dropdown */}
+                  {cachedTranslations.length > 0 && (
+                    <div className="relative">
+                      <button
+                        onClick={() => setIsTranslationDropdownOpen(!isTranslationDropdownOpen)}
+                        className="flex items-center justify-between w-[100px] bg-[#f5f0e8] dark:bg-[#1a1815] text-[#a49888] dark:text-[#6b6560] border border-[#e8e3da] dark:border-[#2a2620] rounded-sm py-1.5 px-3 text-xs font-sans tracking-wider transition-colors hover:text-[#c9a96e] focus:outline-none"
                       >
-                        {renderHighlightedText(v)}
-                      </p>
-                    ))}
-                  </div>
-                )}
+                        <span>{activeTranslation}</span>
+                        <ChevronDown size={14} className={`transition-transform duration-200 ${isTranslationDropdownOpen ? 'rotate-180' : ''}`} />
+                      </button>
+
+                      {/* Dropdown Menu */}
+                      {isTranslationDropdownOpen && (
+                        <>
+                          <div 
+                            className="fixed inset-0 z-10"
+                            onClick={() => setIsTranslationDropdownOpen(false)}
+                          />
+                          <div className="absolute right-0 mt-1 w-[100px] bg-white dark:bg-[#111009] border border-[#e8e3da] dark:border-[#2a2620] rounded-sm shadow-lg z-20 overflow-hidden">
+                            {TRANSLATION_ORDER.map(t => {
+                              if (t !== 'Original' && !cachedTranslations.some(ct => ct.translation === t)) {
+                                return null;
+                              }
+                              return (
+                                <button
+                                  key={t}
+                                  onClick={() => {
+                                    handleTranslationChange(t);
+                                    setIsTranslationDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-3 py-2 text-xs font-sans tracking-wider transition-colors ${
+                                    activeTranslation === t
+                                      ? 'bg-[#f5f0e8] dark:bg-[#1a1815] text-[#c9a96e]'
+                                      : 'text-[#a49888] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#c9a96e]'
+                                  }`}
+                                >
+                                  {t}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="transition-opacity duration-300">
+
+                  {/* Verses Text */}
+                  {activeTranslation === 'Original' ? (
+                    currentDevotional.verses && currentDevotional.verses.length > 0 && (
+                      <div className="space-y-3">
+                        {currentDevotional.verses.map((v, i) => (
+                          <p key={i} 
+                             className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] highlightable-content"
+                             style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
+                          >
+                            {renderHighlightedText(v)}
+                          </p>
+                        ))}
+                      </div>
+                    )
+                  ) : (
+                    <div className="space-y-3">
+                      {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => (
+                        <p key={i} 
+                           className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] highlightable-content"
+                           style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
+                        >
+                          {renderHighlightedText(v)}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </section>
             )}
 
             {currentDevotional.reflectionQuestions && currentDevotional.reflectionQuestions.length > 0 && (
+
               <section>
                 <SectionLabel icon={<HelpCircle size={13} />} label="Reflect" />
                 <ol className="space-y-3">

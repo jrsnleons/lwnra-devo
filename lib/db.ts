@@ -5,7 +5,8 @@ import pg from 'pg';
 const prismaClientSingleton = () => {
   // 1. Initialize a native connection pool to Neon
   const pool = new pg.Pool({ 
-    connectionString: process.env.DATABASE_URL 
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false }
   });
   
   // 2. Wrap it with the Prisma 7 adapter layer

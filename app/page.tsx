@@ -132,6 +132,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const olderUrl = olderDev ? `/?id=${olderDev.id}` : null;
   const newerUrl = newerDev ? `/?id=${newerDev.id}` : null;
 
+  // Fetch cached multi-translation scripture verses
+  const scriptureVerses = await prisma.scriptureVerse.findMany({
+    where: { devotionalId: currentDevotional.id },
+    select: { translation: true, reference: true, verseText: true },
+  });
+
   // Convert Date objects to strings/ISO strings to pass across the server-client boundary safely
   const serializedDevotional = {
     ...currentDevotional,
@@ -151,6 +157,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       olderUrl={olderUrl}
       newerUrl={newerUrl}
       tokenStatus={tokenStatus}
+      scriptureTranslations={scriptureVerses}
     />
   );
 }

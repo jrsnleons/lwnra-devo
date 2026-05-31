@@ -1,0 +1,262 @@
+import { prisma } from '../db';
+
+// Bolls.life API - Free Bible API with no auth required
+const BOLLS_BASE_URL = 'https://bolls.life';
+
+// Supported translations
+export const TRANSLATIONS = ['ESV', 'NIV', 'NLT'] as const;
+export type Translation = typeof TRANSLATIONS[number];
+
+// Canonical book name to Bolls.life book ID mapping (1-66)
+const BOOK_MAP: Record<string, number> = {
+  // Old Testament
+  'genesis': 1, 'gen': 1,
+  'exodus': 2, 'exod': 2, 'ex': 2,
+  'leviticus': 3, 'lev': 3,
+  'numbers': 4, 'num': 4,
+  'deuteronomy': 5, 'deut': 5, 'dt': 5,
+  'joshua': 6, 'josh': 6,
+  'judges': 7, 'judg': 7,
+  'ruth': 8,
+  '1 samuel': 9, '1samuel': 9, '1 sam': 9, '1sam': 9, 'i samuel': 9,
+  '2 samuel': 10, '2samuel': 10, '2 sam': 10, '2sam': 10, 'ii samuel': 10,
+  '1 kings': 11, '1kings': 11, '1 kgs': 11, 'i kings': 11,
+  '2 kings': 12, '2kings': 12, '2 kgs': 12, 'ii kings': 12,
+  '1 chronicles': 13, '1chronicles': 13, '1 chr': 13, '1 chron': 13, 'i chronicles': 13,
+  '2 chronicles': 14, '2chronicles': 14, '2 chr': 14, '2 chron': 14, 'ii chronicles': 14,
+  'ezra': 15,
+  'nehemiah': 16, 'neh': 16,
+  'esther': 17, 'esth': 17,
+  'job': 18,
+  'psalm': 19, 'psalms': 19, 'ps': 19, 'psa': 19,
+  'proverbs': 20, 'prov': 20, 'pro': 20,
+  'ecclesiastes': 21, 'eccl': 21, 'eccles': 21, 'ecc': 21,
+  'song of solomon': 22, 'song of songs': 22, 'song': 22, 'sos': 22, 'ss': 22,
+  'isaiah': 23, 'isa': 23,
+  'jeremiah': 24, 'jer': 24,
+  'lamentations': 25, 'lam': 25,
+  'ezekiel': 26, 'ezek': 26, 'eze': 26,
+  'daniel': 27, 'dan': 27,
+  'hosea': 28, 'hos': 28,
+  'joel': 29,
+  'amos': 30,
+  'obadiah': 31, 'obad': 31,
+  'jonah': 32,
+  'micah': 33, 'mic': 33,
+  'nahum': 34, 'nah': 34,
+  'habakkuk': 35, 'hab': 35,
+  'zephaniah': 36, 'zeph': 36,
+  'haggai': 37, 'hag': 37,
+  'zechariah': 38, 'zech': 38, 'zec': 38,
+  'malachi': 39, 'mal': 39,
+  // New Testament
+  'matthew': 40, 'matt': 40, 'mat': 40, 'mt': 40,
+  'mark': 41, 'mk': 41,
+  'luke': 42, 'lk': 42,
+  'john': 43, 'jn': 43,
+  'acts': 44, 'act': 44,
+  'romans': 45, 'rom': 45, 'ro': 45,
+  '1 corinthians': 46, '1corinthians': 46, '1 cor': 46, '1cor': 46, 'i corinthians': 46,
+  '2 corinthians': 47, '2corinthians': 47, '2 cor': 47, '2cor': 47, 'ii corinthians': 47,
+  'galatians': 48, 'gal': 48,
+  'ephesians': 49, 'eph': 49,
+  'philippians': 50, 'phil': 50, 'php': 50,
+  'colossians': 51, 'col': 51,
+  '1 thessalonians': 52, '1thessalonians': 52, '1 thess': 52, '1thess': 52, 'i thessalonians': 52,
+  '2 thessalonians': 53, '2thessalonians': 53, '2 thess': 53, '2thess': 53, 'ii thessalonians': 53,
+  '1 timothy': 54, '1timothy': 54, '1 tim': 54, '1tim': 54, 'i timothy': 54,
+  '2 timothy': 55, '2timothy': 55, '2 tim': 55, '2tim': 55, 'ii timothy': 55,
+  'titus': 56, 'tit': 56,
+  'philemon': 57, 'phlm': 57, 'phm': 57,
+  'hebrews': 58, 'heb': 58,
+  'james': 59, 'jas': 59,
+  '1 peter': 60, '1peter': 60, '1 pet': 60, '1pet': 60, 'i peter': 60,
+  '2 peter': 61, '2peter': 61, '2 pet': 61, '2pet': 61, 'ii peter': 61,
+  '1 john': 62, '1john': 62, '1 jn': 62, '1jn': 62, 'i john': 62,
+  '2 john': 63, '2john': 63, '2 jn': 63, '2jn': 63, 'ii john': 63,
+  '3 john': 64, '3john': 64, '3 jn': 64, '3jn': 64, 'iii john': 64,
+  'jude': 65,
+  'revelation': 66, 'rev': 66, 'revelations': 66,
+};
+
+/**
+ * Parse a scripture reference like "1 John 4:9-16" into structured components
+ */
+export function parseScriptureReference(reference: string): {
+  bookId: number;
+  chapter: number;
+  startVerse: number;
+  endVerse: number;
+} | null {
+  if (!reference || reference === 'Scripture Reading') return null;
+
+  // Match patterns like "1 John 4:9-16", "Psalm 23:1-6", "Romans 8:28"
+  const match = reference.match(
+    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+):(\d+)(?:\s*-\s*(\d+))?$/
+  );
+
+  if (!match) return null;
+
+  const bookName = match[1].trim().toLowerCase();
+  const chapter = parseInt(match[2], 10);
+  const startVerse = parseInt(match[3], 10);
+  const endVerse = match[4] ? parseInt(match[4], 10) : startVerse;
+
+  const bookId = BOOK_MAP[bookName];
+  if (!bookId) return null;
+
+  return { bookId, chapter, startVerse, endVerse };
+}
+
+interface BollsVerse {
+  pk: number;
+  verse: number;
+  text: string;
+  chapter: number;
+  book: number;
+}
+
+/**
+ * Fetch specific verses from Bolls.life API
+ */
+async function fetchChapterFromBolls(
+  translation: string,
+  bookId: number,
+  chapter: number
+): Promise<BollsVerse[]> {
+  const url = `${BOLLS_BASE_URL}/get-chapter/${translation}/${bookId}/${chapter}/`;
+  
+  const response = await fetch(url, {
+    headers: { 'Accept': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Bolls.life API error: ${response.status} for ${translation} ${bookId}:${chapter}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Fetch a specific verse range from Bolls.life and return formatted text
+ */
+export async function fetchVerses(
+  translation: Translation,
+  bookId: number,
+  chapter: number,
+  startVerse: number,
+  endVerse: number
+): Promise<string> {
+  const chapterData = await fetchChapterFromBolls(translation, bookId, chapter);
+
+  const filteredVerses = chapterData.filter(
+    v => v.verse >= startVerse && v.verse <= endVerse
+  );
+
+  if (filteredVerses.length === 0) {
+    throw new Error(`No verses found for ${translation} ${bookId}:${chapter}:${startVerse}-${endVerse}`);
+  }
+
+  // Format as "verseNum text" per line, matching the existing verse display style
+  return filteredVerses
+    .map(v => {
+      // Clean up HTML tags (<br>, <S>1234</S> strong's numbers, etc)
+      const cleanText = v.text.replace(/<[^>]+>/g, '').trim();
+      return `${v.verse} ${cleanText}`;
+    })
+    .join('\n');
+}
+
+/**
+ * Fetch and cache scripture verses for a devotional across all translations
+ */
+export async function fetchAndCacheScripture(devotionalId: string, reference: string): Promise<void> {
+  const parsed = parseScriptureReference(reference);
+  if (!parsed) {
+    console.log(`Could not parse scripture reference: "${reference}" for devotional ${devotionalId}`);
+    return;
+  }
+
+  const { bookId, chapter, startVerse, endVerse } = parsed;
+
+  for (const translation of TRANSLATIONS) {
+    try {
+      // Check if already cached
+      const existing = await prisma.scriptureVerse.findUnique({
+        where: {
+          devotionalId_translation: {
+            devotionalId,
+            translation,
+          },
+        },
+      });
+
+      if (existing) continue;
+
+      const verseText = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
+
+      await prisma.scriptureVerse.upsert({
+        where: {
+          devotionalId_translation: {
+            devotionalId,
+            translation,
+          },
+        },
+        update: { verseText, reference },
+        create: {
+          devotionalId,
+          translation,
+          reference,
+          verseText,
+        },
+      });
+
+      console.log(`Cached ${translation} for "${reference}" (devotional: ${devotionalId})`);
+    } catch (error: any) {
+      console.error(`Failed to fetch ${translation} for "${reference}": ${error.message}`);
+    }
+
+    // Small delay between requests to be respectful to the API
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+}
+
+/**
+ * Backfill all existing devotionals with multi-translation scripture verses
+ */
+export async function backfillAllScriptures(): Promise<{
+  total: number;
+  success: number;
+  failed: number;
+  skipped: number;
+}> {
+  const devotionals = await prisma.devotional.findMany({
+    select: { id: true, scripture: true },
+    orderBy: { createdTime: 'desc' },
+  });
+
+  let success = 0;
+  let failed = 0;
+  let skipped = 0;
+
+  for (const dev of devotionals) {
+    const parsed = parseScriptureReference(dev.scripture);
+    if (!parsed) {
+      skipped++;
+      continue;
+    }
+
+    try {
+      await fetchAndCacheScripture(dev.id, dev.scripture);
+      success++;
+    } catch (error: any) {
+      console.error(`Backfill failed for ${dev.id}: ${error.message}`);
+      failed++;
+    }
+
+    // Delay between devotionals to avoid hammering the API
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+
+  return { total: devotionals.length, success, failed, skipped };
+}

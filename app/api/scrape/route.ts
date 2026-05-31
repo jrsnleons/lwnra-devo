@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDevotionalFeed } from '@/lib/parsers/devotional';
 import { DevotionalService } from '@/lib/services/devotionalService';
+import { fetchAndCacheScripture } from '@/lib/services/bibleService';
 import { jwtVerify } from 'jose';
 import { prisma } from '@/lib/db';
 
@@ -88,6 +89,16 @@ async function runScraperPipeline() {
     const parsedItems = parseDevotionalFeed(rawPosts);
 
     await DevotionalService.upsertDevotionals(parsedItems);
+
+    // Fetch and cache multi-translation scripture verses
+    for (const item of parsedItems) {
+      try {
+        await fetchAndCacheScripture(item.id, item.scripture);
+      } catch (err: any) {
+        console.error(`Scripture caching failed for ${item.id}: ${err.message}`);
+      }
+    }
+
     // Pruning removed to maintain archive
     await DevotionalService.updateTokenStatus('ACTIVE');
     await DevotionalService.logCronExecution('SUCCESS', parsedItems.length);

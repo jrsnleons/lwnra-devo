@@ -17,8 +17,21 @@ model Devotional {
   title              String
   prayer             String
   fetchedAt          DateTime @default(now())
+  scriptureVerses    ScriptureVerse[]
   
   @@index([createdTime])
+}
+
+model ScriptureVerse {
+  id            String     @id @default(uuid())
+  devotionalId  String
+  translation   String     // "NIV", "NLT", "KJV", "ESV"
+  reference     String     // "1 John 4:9-16"
+  verseText     String     // Full passage text
+  devotional    Devotional @relation(fields: [devotionalId], references: [id], onDelete: Cascade)
+
+  @@unique([devotionalId, translation])
+  @@index([devotionalId])
 }
 
 model SystemMeta {
