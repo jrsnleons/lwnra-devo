@@ -75,6 +75,20 @@ export default function DevotionalClientWrapper({
 }: DevotionalClientWrapperProps) {
   const router = useRouter();
   
+  const [isAnnouncementDismissed, setIsAnnouncementDismissed] = useState(false);
+  
+  useEffect(() => {
+    const dismissed = localStorage.getItem('announcementDismissed');
+    if (dismissed === announcementText) {
+      setIsAnnouncementDismissed(true);
+    }
+  }, [announcementText]);
+
+  const handleDismissBanner = () => {
+    setIsAnnouncementDismissed(true);
+    localStorage.setItem('announcementDismissed', announcementText);
+  };
+  
   // Client-side state for the active devotional (allows offline/favorite swaps)
   const [currentDevotional, setCurrentDevotional] = useState<Devotional>(initialDevotional);
   const [favorites, setFavorites] = useState<Devotional[]>([]);
@@ -1085,15 +1099,22 @@ export default function DevotionalClientWrapper({
       </button>
     )}
     {/* Announcement Banner */}
-    {announcementActive && announcementText && (
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#141310] border-t border-[#c9a96e]/20 text-[#e8e0d0] px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]">
-        <div className="max-w-xl mx-auto flex items-center justify-center gap-3">
-          <div className="flex items-center gap-2">
-            <Info size={16} className="text-[#c9a96e] flex-shrink-0" />
-            <p className="text-xs sm:text-sm font-sans text-center">
+    {announcementActive && announcementText && !isAnnouncementDismissed && (
+      <div className="bg-[#141310] border-t border-[#c9a96e]/20 text-[#e8e0d0] px-4 py-4 mt-auto">
+        <div className="max-w-xl mx-auto flex items-start sm:items-center justify-between gap-3 relative">
+          <div className="flex items-start sm:items-center gap-3 pr-6">
+            <Info size={16} className="text-[#c9a96e] flex-shrink-0 mt-0.5 sm:mt-0" />
+            <p className="text-xs sm:text-sm font-sans leading-relaxed text-[#d4cdbf]">
               {announcementText}
             </p>
           </div>
+          <button 
+            onClick={handleDismissBanner}
+            className="absolute right-0 top-0 sm:static p-1 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors"
+            title="Dismiss Announcement"
+          >
+            <X size={16} />
+          </button>
         </div>
       </div>
     )}

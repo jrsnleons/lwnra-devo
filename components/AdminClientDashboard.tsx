@@ -36,6 +36,12 @@ interface Devotional {
   content: string;
   prayer: string;
   reflectionQuestions: string[];
+  scriptureVerses?: {
+    id: string;
+    translation: string;
+    reference: string;
+    verseText: string;
+  }[];
 }
 
 interface AdminClientDashboardProps {
@@ -83,10 +89,12 @@ export default function AdminClientDashboard({
     content: '',
     prayer: '',
     reflectionQuestions: '',
-    createdTime: ''
+    createdTime: '',
+    scriptureVersesRecord: {} as Record<string, string>
   });
   const [isCmsSaving, setIsCmsSaving] = useState(false);
   const [cmsError, setCmsError] = useState('');
+  const [activeVerseTab, setActiveVerseTab] = useState('ESV');
 
   const [tokenLife, setTokenLife] = useState<{ text: string; status: string }>({ text: 'Loading...', status: 'loading' });
 
@@ -150,6 +158,15 @@ export default function AdminClientDashboard({
   // Open CMS edit modal
   const openEditModal = (dev: Devotional) => {
     setEditingDevotional(dev);
+    
+    // Convert array to dictionary for easy tab editing
+    const versesDict: Record<string, string> = {};
+    if (dev.scriptureVerses) {
+      dev.scriptureVerses.forEach(sv => {
+        versesDict[sv.translation] = sv.verseText;
+      });
+    }
+
     setEditForm({
       title: dev.title || '',
       scripture: dev.scripture || '',
@@ -157,7 +174,8 @@ export default function AdminClientDashboard({
       content: dev.content || '',
       prayer: dev.prayer || '',
       reflectionQuestions: dev.reflectionQuestions?.join('\n') || '',
-      createdTime: new Date(dev.createdTime).toISOString().slice(0, 16) // format for datetime-local input
+      createdTime: new Date(dev.createdTime).toISOString().slice(0, 16),
+      scriptureVersesRecord: versesDict
     });
     setCmsError('');
   };
@@ -366,35 +384,6 @@ export default function AdminClientDashboard({
                 />
               </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-[#2a2520]">
-                <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[10px]">
-                  Global Announcement Banner
-                </label>
-                <div className="flex items-start gap-3">
-                  <div className="pt-2">
-                    <label className="relative inline-flex items-center cursor-pointer group">
-                      <input 
-                        type="checkbox" 
-                        className="sr-only peer" 
-                        checked={announcementActive}
-                        onChange={(e) => setAnnouncementActive(e.target.checked)}
-                      />
-                      <div className="w-9 h-5 bg-[#2a2520] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#c9a96e]"></div>
-                      <span className="ml-2 text-[10px] font-sans text-[#8a7f72] uppercase tracking-wider group-hover:text-[#c9a96e] transition-colors">
-                        {announcementActive ? 'Visible' : 'Hidden'}
-                      </span>
-                    </label>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Enter announcement message to display to all users..."
-                    value={announcementText}
-                    onChange={(e) => setAnnouncementText(e.target.value)}
-                    className="flex-1 bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-4 py-2.5 text-[#f0e8d8] placeholder-[#4a4540] focus:outline-none focus:border-[#c9a96e]/60 transition-colors"
-                  />
-                </div>
-              </div>
-
               {settingsError && (
                 <p className="text-[#c46b6b] italic font-sans">{settingsError}</p>
               )}
@@ -454,6 +443,69 @@ export default function AdminClientDashboard({
                 Discord webhooks send alerts for failed scraper jobs. Long-lived Meta access tokens must be renewed every 60 days.
               </p>
             </div>
+          </div>
+        </section>
+
+        {/* Dedicated Announcement Section */}
+        <section className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 space-y-6">
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+          <div className="space-y-1">
+            <h3 className="text-md font-sans text-[#f0e8d8] font-normal uppercase tracking-wider flex items-center gap-2">
+              <Bell size={16} className="text-[#c9a96e]" />
+              Global Announcement Banner
+            </h3>
+            <p className="text-[11px] font-sans text-[#6b6560]">
+              Broadcast a message to all users. They can dismiss it once read.
+            </p>
+          </div>
+
+          <div className="bg-[#0f0e0c] border border-[#2a2520] rounded-sm p-5 space-y-4 font-sans text-xs">
+            <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
+              <div className="flex-1 w-full space-y-2">
+                <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[10px]">
+                  Announcement Message
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Server maintenance scheduled for tonight..."
+                  value={announcementText}
+                  onChange={(e) => setAnnouncementText(e.target.value)}
+                  className="w-full bg-[#1a1815] border border-[#2a2520] rounded-sm px-4 py-2.5 text-[#f0e8d8] placeholder-[#4a4540] focus:outline-none focus:border-[#c9a96e]/60 transition-colors resize-none"
+                />
+              </div>
+              
+              <div className="flex items-center gap-4 mt-2 md:mt-6">
+                <label className="relative inline-flex items-center cursor-pointer group">
+                  <input 
+                    type="checkbox" 
+                    className="sr-only peer" 
+                    checked={announcementActive}
+                    onChange={(e) => setAnnouncementActive(e.target.checked)}
+                  />
+                  <div className="w-9 h-5 bg-[#2a2520] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#c9a96e]"></div>
+                  <span className="ml-2 text-[10px] font-sans text-[#8a7f72] uppercase tracking-wider group-hover:text-[#c9a96e] transition-colors">
+                    {announcementActive ? 'Visible' : 'Hidden'}
+                  </span>
+                </label>
+                
+                <button
+                  onClick={handleSaveSettings}
+                  disabled={isSettingsSaving}
+                  className="px-4 py-2.5 bg-transparent hover:bg-[#c9a96e]/10 border border-[#c9a96e]/30 text-[#c9a96e] rounded-sm transition-all duration-300 font-sans tracking-widest text-[10px] uppercase cursor-pointer whitespace-nowrap"
+                >
+                  {isSettingsSaving ? 'Saving...' : 'Update Status'}
+                </button>
+              </div>
+            </div>
+            
+            {settingsError && (
+              <p className="text-[#c46b6b] italic font-sans">{settingsError}</p>
+            )}
+            {settingsSuccess && (
+              <p className="text-[#7dbf8e] font-sans flex items-center gap-1.5">
+                <Check size={14} /> Banner updated successfully!
+              </p>
+            )}
           </div>
         </section>
 
@@ -595,16 +647,43 @@ export default function AdminClientDashboard({
                 </div>
 
                 <div className="space-y-1.5 col-span-1 md:col-span-2">
-                  <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">
-                    Bible Verses (one verse per line, or combined block text)
-                  </label>
+                  <div className="flex items-center justify-between border-b border-[#2a2520] pb-2">
+                    <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">
+                      Bible Verses Database
+                    </label>
+                    <div className="flex gap-2">
+                      {['ESV', 'NIV', 'NLT', 'KJV'].map((translation) => (
+                        <button
+                          key={translation}
+                          type="button"
+                          onClick={() => setActiveVerseTab(translation)}
+                          className={`text-[9px] px-2 py-1 rounded-sm uppercase tracking-widest transition-colors ${
+                            activeVerseTab === translation
+                              ? 'bg-[#c9a96e] text-[#141310] font-bold'
+                              : 'text-[#8a7f72] hover:text-[#c9a96e] bg-[#2a2520]/50'
+                          }`}
+                        >
+                          {translation}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <textarea
                     rows={6}
-                    value={editForm.verses}
-                    onChange={(e) => setEditForm({ ...editForm, verses: e.target.value })}
-                    placeholder="e.g.&#10;16 For God so loved the world...&#10;17 For God did not send..."
+                    value={editForm.scriptureVersesRecord[activeVerseTab] || ''}
+                    onChange={(e) => 
+                      setEditForm(prev => ({
+                        ...prev,
+                        scriptureVersesRecord: {
+                          ...prev.scriptureVersesRecord,
+                          [activeVerseTab]: e.target.value
+                        }
+                      }))
+                    }
+                    placeholder={`Enter ${activeVerseTab} verses here...`}
                     className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 font-serif text-sm leading-relaxed"
                   />
+                  <p className="text-[9px] text-gray-600 font-sans italic">Note: The "Legacy Verses" field has been hidden in favor of this multi-translation editor.</p>
                 </div>
               </div>
 

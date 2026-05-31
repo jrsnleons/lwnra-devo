@@ -40,6 +40,7 @@ export default async function AdminDashboard() {
 
     devotionals = await prisma.devotional.findMany({
       orderBy: { createdTime: 'desc' },
+      include: { scriptureVerses: true },
     });
 
     const tokenMeta = await prisma.systemMeta.findUnique({
