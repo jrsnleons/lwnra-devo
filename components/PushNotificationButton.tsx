@@ -62,10 +62,23 @@ export default function PushNotificationButton() {
 
   const unsubscribeButtonOnClick = async () => {
     if (subscription) {
-      await subscription.unsubscribe();
-      setSubscription(null);
-      setIsSubscribed(false);
-      alert("Notifications disabled.");
+      try {
+        await subscription.unsubscribe();
+        
+        // Remove from server
+        await fetch('/api/subscribe', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        });
+
+        setSubscription(null);
+        setIsSubscribed(false);
+        alert("Notifications disabled.");
+      } catch (err) {
+        console.error("Failed to unsubscribe", err);
+        alert("Failed to properly disable notifications. Please try again.");
+      }
     }
   };
 

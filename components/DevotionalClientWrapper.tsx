@@ -737,7 +737,7 @@ export default function DevotionalClientWrapper({
                   <SectionLabel icon={<BookOpen size={13} />} label="Scripture" />
                 </div>
                 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                <div className="flex items-center justify-between gap-4 mb-4">
                   {/* Aligned Scripture Reference */}
                   <p className="text-base text-[#c9a96e] highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
                     {cachedTranslations.find(t => t.translation === activeTranslation)?.reference || currentDevotional.scripture}
