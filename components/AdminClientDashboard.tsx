@@ -45,6 +45,8 @@ interface AdminClientDashboardProps {
   dbStatus: string;
   totalDevotionals: number;
   configuredWebhookUrl: string | null;
+  configuredAnnouncementActive: boolean;
+  configuredAnnouncementText: string;
 }
 
 export default function AdminClientDashboard({
@@ -53,7 +55,9 @@ export default function AdminClientDashboard({
   tokenCreatedAt,
   dbStatus,
   totalDevotionals,
-  configuredWebhookUrl
+  configuredWebhookUrl,
+  configuredAnnouncementActive,
+  configuredAnnouncementText
 }: AdminClientDashboardProps) {
   const router = useRouter();
   const [devotionals, setDevotionals] = useState<Devotional[]>(initialDevotionals);
@@ -65,6 +69,10 @@ export default function AdminClientDashboard({
   const [isSettingsSaving, setIsSettingsSaving] = useState(false);
   const [settingsSuccess, setSettingsSuccess] = useState(false);
   const [settingsError, setSettingsError] = useState('');
+  
+  // Announcement states
+  const [announcementText, setAnnouncementText] = useState(configuredAnnouncementText || '');
+  const [announcementActive, setAnnouncementActive] = useState(configuredAnnouncementActive);
 
   // CMS Edit Modal states
   const [editingDevotional, setEditingDevotional] = useState<Devotional | null>(null);
@@ -118,7 +126,9 @@ export default function AdminClientDashboard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fbAccessToken: fbToken || undefined,
-          discordWebhookUrl: webhookUrl || undefined
+          discordWebhookUrl: webhookUrl || undefined,
+          announcementText: announcementText !== configuredAnnouncementText ? announcementText : undefined,
+          announcementActive: announcementActive !== configuredAnnouncementActive ? announcementActive : undefined
         }),
       });
 
@@ -356,6 +366,35 @@ export default function AdminClientDashboard({
                 />
               </div>
 
+              <div className="space-y-1.5 pt-2 border-t border-[#2a2520]">
+                <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[10px]">
+                  Global Announcement Banner
+                </label>
+                <div className="flex items-start gap-3">
+                  <div className="pt-2">
+                    <label className="relative inline-flex items-center cursor-pointer group">
+                      <input 
+                        type="checkbox" 
+                        className="sr-only peer" 
+                        checked={announcementActive}
+                        onChange={(e) => setAnnouncementActive(e.target.checked)}
+                      />
+                      <div className="w-9 h-5 bg-[#2a2520] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#c9a96e]"></div>
+                      <span className="ml-2 text-[10px] font-sans text-[#8a7f72] uppercase tracking-wider group-hover:text-[#c9a96e] transition-colors">
+                        {announcementActive ? 'Visible' : 'Hidden'}
+                      </span>
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Enter announcement message to display to all users..."
+                    value={announcementText}
+                    onChange={(e) => setAnnouncementText(e.target.value)}
+                    className="flex-1 bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-4 py-2.5 text-[#f0e8d8] placeholder-[#4a4540] focus:outline-none focus:border-[#c9a96e]/60 transition-colors"
+                  />
+                </div>
+              </div>
+
               {settingsError && (
                 <p className="text-[#c46b6b] italic font-sans">{settingsError}</p>
               )}
@@ -555,16 +594,16 @@ export default function AdminClientDashboard({
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 col-span-1 md:col-span-2">
                   <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">
-                    Bible Verses (one verse per line)
+                    Bible Verses (one verse per line, or combined block text)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={6}
                     value={editForm.verses}
                     onChange={(e) => setEditForm({ ...editForm, verses: e.target.value })}
                     placeholder="e.g.&#10;16 For God so loved the world...&#10;17 For God did not send..."
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60"
+                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 font-serif text-sm leading-relaxed"
                   />
                 </div>
               </div>
@@ -581,7 +620,7 @@ export default function AdminClientDashboard({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 col-span-1 md:col-span-2">
                   <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">
                     Reflection Questions (one question per line)
                   </label>
@@ -589,11 +628,11 @@ export default function AdminClientDashboard({
                     rows={4}
                     value={editForm.reflectionQuestions}
                     onChange={(e) => setEditForm({ ...editForm, reflectionQuestions: e.target.value })}
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60"
+                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 font-serif text-sm leading-relaxed"
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 col-span-1 md:col-span-2">
                   <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">Daily Prayer</label>
                   <textarea
                     rows={4}

@@ -27,6 +27,8 @@ export default async function AdminDashboard() {
   let devotionals: any[] = [];
   let tokenCreatedAt: string | null = null;
   let configuredWebhookUrl: string | null = null;
+  let configuredAnnouncementActive = false;
+  let configuredAnnouncementText = '';
 
   try {
     totalDevotionals = await prisma.devotional.count();
@@ -49,6 +51,12 @@ export default async function AdminDashboard() {
       where: { key: 'DISCORD_WEBHOOK_URL' }
     });
     configuredWebhookUrl = webhookMeta?.value || null;
+
+    const annActiveMeta = await prisma.systemMeta.findUnique({ where: { key: 'ANNOUNCEMENT_ACTIVE' } });
+    const annTextMeta = await prisma.systemMeta.findUnique({ where: { key: 'ANNOUNCEMENT_TEXT' } });
+    
+    configuredAnnouncementActive = annActiveMeta?.value === 'true';
+    configuredAnnouncementText = annTextMeta?.value || '';
 
   } catch (err) {
     dbStatus = "DISCONNECTED";
@@ -74,6 +82,8 @@ export default async function AdminDashboard() {
       dbStatus={dbStatus}
       totalDevotionals={totalDevotionals}
       configuredWebhookUrl={configuredWebhookUrl}
+      configuredAnnouncementActive={configuredAnnouncementActive}
+      configuredAnnouncementText={configuredAnnouncementText}
     />
   );
 }

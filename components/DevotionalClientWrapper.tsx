@@ -57,6 +57,8 @@ interface DevotionalClientWrapperProps {
   newerUrl: string | null;
   tokenStatus: string;
   scriptureTranslations?: ScriptureTranslation[];
+  announcementActive?: boolean;
+  announcementText?: string;
 }
 
 const TRANSLATION_ORDER = ['ESV', 'NIV', 'NLT'] as const;
@@ -67,7 +69,9 @@ export default function DevotionalClientWrapper({
   olderUrl,
   newerUrl,
   tokenStatus,
-  scriptureTranslations = []
+  scriptureTranslations = [],
+  announcementActive = false,
+  announcementText = ''
 }: DevotionalClientWrapperProps) {
   const router = useRouter();
   
@@ -1079,6 +1083,19 @@ export default function DevotionalClientWrapper({
         <span className="w-2.5 h-2.5 rounded-full bg-[#c9a96e]" />
         Highlight
       </button>
+    )}
+    {/* Announcement Banner */}
+    {announcementActive && announcementText && (
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#141310] border-t border-[#c9a96e]/20 text-[#e8e0d0] px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]">
+        <div className="max-w-xl mx-auto flex items-center justify-center gap-3">
+          <div className="flex items-center gap-2">
+            <Info size={16} className="text-[#c9a96e] flex-shrink-0" />
+            <p className="text-xs sm:text-sm font-sans text-center">
+              {announcementText}
+            </p>
+          </div>
+        </div>
+      </div>
     )}
     </>
   );

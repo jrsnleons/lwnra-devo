@@ -117,6 +117,16 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   });
   const tokenStatus = statusRecord?.value || 'ACTIVE';
 
+  const announcementActiveMeta = await prisma.systemMeta.findUnique({
+    where: { key: 'ANNOUNCEMENT_ACTIVE' }
+  });
+  const announcementTextMeta = await prisma.systemMeta.findUnique({
+    where: { key: 'ANNOUNCEMENT_TEXT' }
+  });
+  
+  const announcementActive = announcementActiveMeta?.value === 'true';
+  const announcementText = announcementTextMeta?.value || '';
+
   // Fetch all devotionals (lightweight select) for the Archive Explorer
   const allDevotionalsList = await prisma.devotional.findMany({
     select: {
@@ -158,6 +168,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       newerUrl={newerUrl}
       tokenStatus={tokenStatus}
       scriptureTranslations={scriptureVerses}
+      announcementActive={announcementActive}
+      announcementText={announcementText}
     />
   );
 }

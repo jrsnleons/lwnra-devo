@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
   // 2. Save settings to DB
   try {
-    const { fbAccessToken, discordWebhookUrl } = await request.json();
+    const { fbAccessToken, discordWebhookUrl, announcementText, announcementActive } = await request.json();
 
     if (fbAccessToken !== undefined) {
       await prisma.systemMeta.upsert({
@@ -41,6 +41,23 @@ export async function POST(request: NextRequest) {
         where: { key: "DISCORD_WEBHOOK_URL" },
         update: { value: discordWebhookUrl },
         create: { key: "DISCORD_WEBHOOK_URL", value: discordWebhookUrl },
+      });
+    }
+
+    if (announcementText !== undefined) {
+      await prisma.systemMeta.upsert({
+        where: { key: "ANNOUNCEMENT_TEXT" },
+        update: { value: announcementText },
+        create: { key: "ANNOUNCEMENT_TEXT", value: announcementText },
+      });
+    }
+
+    if (announcementActive !== undefined) {
+      const activeString = announcementActive ? "true" : "false";
+      await prisma.systemMeta.upsert({
+        where: { key: "ANNOUNCEMENT_ACTIVE" },
+        update: { value: activeString },
+        create: { key: "ANNOUNCEMENT_ACTIVE", value: activeString },
       });
     }
 
