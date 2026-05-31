@@ -652,7 +652,7 @@ export default function AdminClientDashboard({
                       Bible Verses Database
                     </label>
                     <div className="flex gap-2">
-                      {['ESV', 'NIV', 'NLT', 'KJV'].map((translation) => (
+                      {['ESV', 'NIV', 'NLT'].map((translation) => (
                         <button
                           key={translation}
                           type="button"

@@ -867,6 +867,26 @@ export default function DevotionalClientWrapper({
           </div>
         </article>
 
+        {/* Announcement Banner (Card Style) */}
+        {announcementActive && announcementText && !isAnnouncementDismissed && (
+          <div className="p-5 sm:p-6 border border-[#e8e3da] dark:border-[#3a3530] bg-[#fdfbf7] dark:bg-[#1a1815] shadow-sm rounded-sm flex items-start gap-4 relative animate-fade-in">
+            <Info size={18} className="text-[#c9a96e] flex-shrink-0 mt-0.5" />
+            <div className="flex-1 pr-6">
+              <p className="text-[10px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-1.5">Announcement</p>
+              <p className="text-sm font-sans leading-relaxed text-[#5a5550] dark:text-[#a49888]">
+                {announcementText}
+              </p>
+            </div>
+            <button 
+              onClick={handleDismissBanner}
+              className="absolute right-4 top-4 p-1.5 text-[#8a7f72] hover:bg-[#e8e3da] dark:hover:bg-[#2a2520] hover:text-[#c9a96e] rounded-sm transition-colors"
+              title="Dismiss Announcement"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
         {/* Footer Socials */}
         <footer className="pt-4 border-t border-[#e8e3da]/40 dark:border-[#3a3530]/40 flex flex-col items-center gap-3 text-center">
           <div className="flex items-center gap-6">
@@ -1097,26 +1117,6 @@ export default function DevotionalClientWrapper({
         <span className="w-2.5 h-2.5 rounded-full bg-[#c9a96e]" />
         Highlight
       </button>
-    )}
-    {/* Announcement Banner */}
-    {announcementActive && announcementText && !isAnnouncementDismissed && (
-      <div className="bg-[#141310] border-t border-[#c9a96e]/20 text-[#e8e0d0] px-4 py-4 mt-auto">
-        <div className="max-w-xl mx-auto flex items-start sm:items-center justify-between gap-3 relative">
-          <div className="flex items-start sm:items-center gap-3 pr-6">
-            <Info size={16} className="text-[#c9a96e] flex-shrink-0 mt-0.5 sm:mt-0" />
-            <p className="text-xs sm:text-sm font-sans leading-relaxed text-[#d4cdbf]">
-              {announcementText}
-            </p>
-          </div>
-          <button 
-            onClick={handleDismissBanner}
-            className="absolute right-0 top-0 sm:static p-1 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors"
-            title="Dismiss Announcement"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      </div>
     )}
     </>
   );
