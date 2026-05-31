@@ -13,6 +13,13 @@ interface CronLog {
 export default function ExecutionHistory({ logs }: { logs: CronLog[] }) {
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+  
+  const totalPages = Math.ceil(logs.length / itemsPerPage);
+  const paginatedLogs = logs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   useEffect(() => {
     setIsMounted(true);
@@ -31,12 +38,12 @@ export default function ExecutionHistory({ logs }: { logs: CronLog[] }) {
       </div>
 
       <div className="divide-y divide-[#1e1c18] max-h-[500px] overflow-y-auto">
-        {logs.length === 0 ? (
+        {paginatedLogs.length === 0 ? (
           <div className="px-5 py-10 text-center">
             <p className="text-[#3a3530] font-sans text-sm italic">No execution records found.</p>
           </div>
         ) : (
-          logs.map((log) => {
+          paginatedLogs.map((log) => {
             const isExpanded = expandedLogId === log.id;
             const hasError = log.status !== 'SUCCESS' && log.errorMessage;
 
@@ -101,6 +108,31 @@ export default function ExecutionHistory({ logs }: { logs: CronLog[] }) {
           })
         )}
       </div>
+      
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-5 py-3 bg-[#0f0e0c] border-t border-[#2a2520]">
+          <span className="text-[10px] font-sans text-[#5a5550]">
+            Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, logs.length)} of {logs.length}
+          </span>
+          <div className="flex gap-2">
+            <button
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              className="px-3 py-1 text-[10px] uppercase tracking-wider font-sans border border-[#2a2520] hover:border-[#c9a96e]/50 text-[#8a7f72] hover:text-[#c9a96e] disabled:opacity-50 disabled:cursor-not-allowed rounded-sm transition-colors"
+            >
+              Prev
+            </button>
+            <button
+              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              className="px-3 py-1 text-[10px] uppercase tracking-wider font-sans border border-[#2a2520] hover:border-[#c9a96e]/50 text-[#8a7f72] hover:text-[#c9a96e] disabled:opacity-50 disabled:cursor-not-allowed rounded-sm transition-colors"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

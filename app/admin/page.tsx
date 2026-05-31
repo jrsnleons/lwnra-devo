@@ -35,7 +35,7 @@ export default async function AdminDashboard() {
     
     logs = await prisma.cronLog.findMany({
       orderBy: { triggeredAt: 'desc' },
-      take: 10,
+      take: 100,
     });
 
     devotionals = await prisma.devotional.findMany({

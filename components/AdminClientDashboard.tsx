@@ -96,6 +96,13 @@ export default function AdminClientDashboard({
   const [cmsError, setCmsError] = useState('');
   const [activeVerseTab, setActiveVerseTab] = useState('ESV');
 
+  // CMS Pagination state
+  const [cmsPage, setCmsPage] = useState(1);
+  const cmsPerPage = 10;
+  
+  const totalCmsPages = Math.ceil(devotionals.length / cmsPerPage);
+  const paginatedDevotionals = devotionals.slice((cmsPage - 1) * cmsPerPage, cmsPage * cmsPerPage);
+
   const [tokenLife, setTokenLife] = useState<{ text: string; status: string }>({ text: 'Loading...', status: 'loading' });
 
   // Calculate Token Lifespan
@@ -530,12 +537,12 @@ export default function AdminClientDashboard({
             </div>
 
             <div className="divide-y divide-[#1e1c18] max-h-[400px] overflow-y-auto">
-              {devotionals.length === 0 ? (
+              {paginatedDevotionals.length === 0 ? (
                 <div className="px-5 py-8 text-center text-gray-500 italic">
                   No devotionals stored in database yet.
                 </div>
               ) : (
-                devotionals.map((dev) => {
+                paginatedDevotionals.map((dev) => {
                   const dateStr = new Date(dev.createdTime).toLocaleDateString('en-PH', {
                     month: 'short', day: '2-digit', year: 'numeric', timeZone: 'Asia/Manila'
                   });
@@ -556,6 +563,31 @@ export default function AdminClientDashboard({
                 })
               )}
             </div>
+            
+            {/* CMS Pagination Controls */}
+            {totalCmsPages > 1 && (
+              <div className="flex items-center justify-between px-5 py-3 bg-[#0f0e0c] border-t border-[#2a2520]">
+                <span className="text-[10px] font-sans text-[#5a5550]">
+                  Showing {((cmsPage - 1) * cmsPerPage) + 1} to {Math.min(cmsPage * cmsPerPage, devotionals.length)} of {devotionals.length}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    disabled={cmsPage === 1}
+                    onClick={() => setCmsPage(p => Math.max(1, p - 1))}
+                    className="px-3 py-1 text-[10px] uppercase tracking-wider font-sans border border-[#2a2520] hover:border-[#c9a96e]/50 text-[#8a7f72] hover:text-[#c9a96e] disabled:opacity-50 disabled:cursor-not-allowed rounded-sm transition-colors"
+                  >
+                    Prev
+                  </button>
+                  <button
+                    disabled={cmsPage === totalCmsPages}
+                    onClick={() => setCmsPage(p => Math.min(totalCmsPages, p + 1))}
+                    className="px-3 py-1 text-[10px] uppercase tracking-wider font-sans border border-[#2a2520] hover:border-[#c9a96e]/50 text-[#8a7f72] hover:text-[#c9a96e] disabled:opacity-50 disabled:cursor-not-allowed rounded-sm transition-colors"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
