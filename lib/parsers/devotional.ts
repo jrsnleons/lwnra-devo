@@ -32,8 +32,8 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
       const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:-\d+)?)/);
       const scripture = scriptureMatch ? scriptureMatch[1].trim() : "Scripture Reading";
 
-      // 2. Verses
-      const verses = lines.filter(line => /^\d+\s+/.test(line));
+      // 2. Verses (Disabled, fully relying on Bolls.life API instead)
+      const verses: string[] = [];
 
       // 3. Reflection Questions
       let reflectionQuestions: string[] = [];

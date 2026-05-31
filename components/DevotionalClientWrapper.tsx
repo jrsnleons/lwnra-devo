@@ -58,7 +58,7 @@ interface DevotionalClientWrapperProps {
   scriptureTranslations?: ScriptureTranslation[];
 }
 
-const TRANSLATION_ORDER = ['Original', 'ESV', 'NIV', 'NLT'] as const;
+const TRANSLATION_ORDER = ['ESV', 'NIV', 'NLT'] as const;
 
 export default function DevotionalClientWrapper({
   initialDevotional,
@@ -83,7 +83,7 @@ export default function DevotionalClientWrapper({
   // Font Size states & Streaks
   const [fontSize, setFontSize] = useState<number>(14);
   const [streak, setStreak] = useState<number>(0);
-  const [activeTranslation, setActiveTranslation] = useState<string>('Original');
+  const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
   const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
   const [isTranslationDropdownOpen, setIsTranslationDropdownOpen] = useState(false);
 
@@ -451,7 +451,7 @@ export default function DevotionalClientWrapper({
               ? 'bg-[#c9a96e] text-[#0c0b09] font-semibold' 
               : isSelectable 
                 ? 'hover:bg-[#c9a96e]/20 text-[#c9a96e] font-semibold cursor-pointer border border-[#c9a96e]/30' 
-                : 'text-gray-400 dark:text-[#3a3530]/40 opacity-45 cursor-not-allowed'
+                : 'text-gray-400 dark:text-[#c4b8a8]/40 cursor-default'
           }`}
         >
           {day}
@@ -470,7 +470,7 @@ export default function DevotionalClientWrapper({
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-sans text-[#8a7f72] dark:text-[#6b6560] font-semibold uppercase tracking-wider">
+          <h4 className="text-sm font-sans text-[#8a7f72] dark:text-[#a49888] font-semibold uppercase tracking-wider">
             {monthNames[month]} {year}
           </h4>
           <div className="flex gap-2">
@@ -541,7 +541,7 @@ export default function DevotionalClientWrapper({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main className="min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#0c0b09] text-[#1a1612] dark:text-[#e8e0d0] font-serif pb-20">
+      <main className="min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] font-serif pb-20">
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
       
       <div 
@@ -578,7 +578,7 @@ export default function DevotionalClientWrapper({
           </div>
         )}
 
-        <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#1e1c18] bg-white dark:bg-[#111009] shadow-sm">
+        <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-sm">
           {hasOlder ? (
             <Link 
               href={olderUrl || '#'} 
@@ -592,7 +592,7 @@ export default function DevotionalClientWrapper({
                   }
                 }
               }}
-              className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#6b6560]"
+              className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#a49888]"
               title="Previous (Older)"
             >
               <ChevronLeft size={20} />
@@ -611,7 +611,7 @@ export default function DevotionalClientWrapper({
               {!newerUrl && !isOffline ? "Daily Word" : "Archived Word"}
               <ChevronDown size={8} className="transition-transform group-hover:translate-y-0.5" />
             </span>
-            <span className="block text-xs font-sans text-[#8a7f72] dark:text-[#6b6560] font-medium">{formattedDate}</span>
+            <span className="block text-xs font-sans text-[#8a7f72] dark:text-[#a49888] font-medium">{formattedDate}</span>
           </button>
 
           {hasNewer ? (
@@ -627,7 +627,7 @@ export default function DevotionalClientWrapper({
                   }
                 }
               }}
-              className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#6b6560]"
+              className="p-4 rounded-sm hover:bg-[#c9a96e]/5 transition-colors text-[#8a7f72] dark:text-[#a49888]"
               title="Next (Newer)"
             >
               <ChevronRight size={20} />
@@ -640,7 +640,7 @@ export default function DevotionalClientWrapper({
         </nav>
 
         {/* ── Toolbar Option Overlay ────────────────────────────────────── */}
-        <div className="flex justify-end gap-2 border-b border-[#e8e3da]/60 dark:border-[#1e1c18]/60 pb-2">
+        <div className="flex justify-end gap-2 border-b border-[#e8e3da]/60 dark:border-[#3a3530]/60 pb-2">
           {/* Font Size Adjuster */}
           <div className="flex items-center gap-1 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-0.5 self-center">
             <button
@@ -689,17 +689,17 @@ export default function DevotionalClientWrapper({
         <article 
           onMouseUp={handleTextSelection}
           onKeyUp={handleTextSelection}
-          className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#1e1c18] bg-white dark:bg-[#111009] shadow-md relative"
+          className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-md relative"
         >
           <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
           <div className="px-6 py-8 space-y-8">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-[9px] tracking-[0.25em] uppercase text-[#c4b8a8] dark:text-[#3a3530] font-sans">Reflection</p>
+                <p className="text-[9px] tracking-[0.25em] uppercase text-[#c4b8a8] dark:text-[#c4b8a8] font-sans">Reflection</p>
                 <h2 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h2>
               </div>
               {currentDevotional.permalinkUrl && (
-                <a href={currentDevotional.permalinkUrl} target="_blank" rel="noopener noreferrer" className="p-2 border border-[#e8e3da] dark:border-[#1e1c18] text-[#c4b8a8] dark:text-[#3a3530] rounded-sm hover:bg-[#c9a96e]/5 transition-colors">
+                <a href={currentDevotional.permalinkUrl} target="_blank" rel="noopener noreferrer" className="p-2 border border-[#e8e3da] dark:border-[#3a3530] text-[#c4b8a8] dark:text-[#c4b8a8] rounded-sm hover:bg-[#c9a96e]/5 transition-colors">
                   <ExternalLink size={13} />
                 </a>
               )}
@@ -720,10 +720,7 @@ export default function DevotionalClientWrapper({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
                   {/* Aligned Scripture Reference */}
                   <p className="text-base text-[#c9a96e] highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
-                    {activeTranslation !== 'Original' 
-                      ? (cachedTranslations.find(t => t.translation === activeTranslation)?.reference || currentDevotional.scripture)
-                      : renderHighlightedText(currentDevotional.scripture)
-                    }
+                    {cachedTranslations.find(t => t.translation === activeTranslation)?.reference || currentDevotional.scripture}
                   </p>
                   
                   {/* Custom Translation Dropdown */}
@@ -731,7 +728,7 @@ export default function DevotionalClientWrapper({
                     <div className="relative">
                       <button
                         onClick={() => setIsTranslationDropdownOpen(!isTranslationDropdownOpen)}
-                        className="flex items-center justify-between w-[100px] bg-[#f5f0e8] dark:bg-[#1a1815] text-[#a49888] dark:text-[#6b6560] border border-[#e8e3da] dark:border-[#2a2620] rounded-sm py-1.5 px-3 text-xs font-sans tracking-wider transition-colors hover:text-[#c9a96e] focus:outline-none"
+                        className="flex items-center justify-between w-[100px] bg-[#f5f0e8] dark:bg-[#1a1815] text-[#a49888] dark:text-[#a49888] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm py-1.5 px-3 text-xs font-sans tracking-wider transition-colors hover:text-[#c9a96e] focus:outline-none"
                       >
                         <span>{activeTranslation}</span>
                         <ChevronDown size={14} className={`transition-transform duration-200 ${isTranslationDropdownOpen ? 'rotate-180' : ''}`} />
@@ -744,9 +741,9 @@ export default function DevotionalClientWrapper({
                             className="fixed inset-0 z-10"
                             onClick={() => setIsTranslationDropdownOpen(false)}
                           />
-                          <div className="absolute right-0 mt-1 w-[100px] bg-white dark:bg-[#111009] border border-[#e8e3da] dark:border-[#2a2620] rounded-sm shadow-lg z-20 overflow-hidden">
+                          <div className="absolute right-0 mt-1 w-[100px] bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm shadow-lg z-20 overflow-hidden">
                             {TRANSLATION_ORDER.map(t => {
-                              if (t !== 'Original' && !cachedTranslations.some(ct => ct.translation === t)) {
+                              if (!cachedTranslations.some(ct => ct.translation === t)) {
                                 return null;
                               }
                               return (
@@ -774,33 +771,30 @@ export default function DevotionalClientWrapper({
                 </div>
 
                 <div className="transition-opacity duration-300">
-
-                  {/* Verses Text */}
-                  {activeTranslation === 'Original' ? (
-                    currentDevotional.verses && currentDevotional.verses.length > 0 && (
-                      <div className="space-y-3">
-                        {currentDevotional.verses.map((v, i) => (
-                          <p key={i} 
-                             className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] highlightable-content"
-                             style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
-                          >
-                            {renderHighlightedText(v)}
-                          </p>
-                        ))}
-                      </div>
-                    )
-                  ) : (
-                    <div className="space-y-3">
-                      {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => (
-                        <p key={i} 
-                           className="leading-relaxed pl-4 italic border-l-2 border-[#c9a96e]/20 text-[#8a7f72] dark:text-[#6b6560] bg-[#f5f0e8] dark:bg-[#0f0e0b] p-3 rounded-[1px] highlightable-content"
-                           style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
-                        >
+                  {/* Verses Text - Bible Page Style */}
+                  <div 
+                    className="leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 text-[#8a7f72] dark:text-[#a49888] bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content"
+                    style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
+                  >
+                    {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => {
+                      // Extract verse number and text
+                      const match = v.match(/^(\d+)\s+(.*)$/);
+                      if (match) {
+                        const [, verseNum, verseText] = match;
+                        return (
+                          <span key={i} className="mr-1.5">
+                            <sup className="text-[#c9a96e] font-semibold mr-0.5" style={{ fontSize: '0.7em' }}>{verseNum}</sup>
+                            {renderHighlightedText(verseText)}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span key={i} className="mr-1.5">
                           {renderHighlightedText(v)}
-                        </p>
-                      ))}
-                    </div>
-                  )}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
             )}
@@ -812,7 +806,7 @@ export default function DevotionalClientWrapper({
                 <ol className="space-y-3">
                   {currentDevotional.reflectionQuestions.map((q, i) => (
                     <li key={i} 
-                        className="leading-relaxed flex gap-3 text-[#8a7f72] dark:text-[#6b6560] transition-all"
+                        className="leading-relaxed flex gap-3 text-[#8a7f72] dark:text-[#a49888] transition-all"
                         style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                     >
                       <span className="text-[10px] w-4 text-right text-[#c9a96e] font-sans opacity-70">{i + 1}.</span>
@@ -826,7 +820,7 @@ export default function DevotionalClientWrapper({
             <section>
               <SectionLabel icon={<BookText size={13} />} label="Exposition" />
               <div 
-                className="leading-[1.9] space-y-4 whitespace-pre-line text-[#8a7f72] dark:text-[#6b6560] transition-all duration-200 highlightable-content"
+                className="leading-[1.9] space-y-4 whitespace-pre-line text-[#8a7f72] dark:text-[#a49888] transition-all duration-200 highlightable-content"
                 style={{ fontSize: `${fontSize}px` }}
               >
                 {renderHighlightedText(currentDevotional.content)}
@@ -836,7 +830,7 @@ export default function DevotionalClientWrapper({
             <section>
               <SectionLabel icon={<Sparkles size={13} />} label="Prayer" />
               <blockquote 
-                className="px-5 py-4 border border-[#e8e3da] dark:border-[#1e1c18] border-l-2 border-l-[#c9a96e]/70 bg-[#fdf8ef] dark:bg-[#0f0e0b] italic text-[#8a7f72] dark:text-[#6b6560] rounded-sm transition-all duration-200"
+                className="px-5 py-4 border border-[#e8e3da] dark:border-[#3a3530] border-l-2 border-l-[#c9a96e]/70 bg-[#fdf8ef] dark:bg-[#161411] italic text-[#8a7f72] dark:text-[#a49888] rounded-sm transition-all duration-200"
                 style={{ fontSize: `${fontSize}px` }}
               >
                 "{currentDevotional.prayer}"
@@ -845,8 +839,8 @@ export default function DevotionalClientWrapper({
           </div>
 
           <div className="h-px bg-[#e8e3da] dark:bg-[#1e1c18]" />
-          <div className="px-6 py-3 flex items-center justify-between bg-[#f5f0e8] dark:bg-[#0f0e0b]">
-            <p className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#c4b8a8] dark:text-[#3a3530]">
+          <div className="px-6 py-3 flex items-center justify-between bg-[#f5f0e8] dark:bg-[#161411]">
+            <p className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#c4b8a8] dark:text-[#c4b8a8]">
               LWNRA · Daily Word {streak > 0 && `· Streak: ${streak} days`}
             </p>
             <Cross size={8} color={GOLD} opacity={0.3} />
@@ -854,7 +848,7 @@ export default function DevotionalClientWrapper({
         </article>
 
         {/* Footer Socials */}
-        <footer className="pt-4 border-t border-[#e8e3da]/40 dark:border-[#1e1c18]/40 flex flex-col items-center gap-3 text-center">
+        <footer className="pt-4 border-t border-[#e8e3da]/40 dark:border-[#3a3530]/40 flex flex-col items-center gap-3 text-center">
           <div className="flex items-center gap-6">
             <a 
               href="https://www.facebook.com/lwnra" 
@@ -883,7 +877,7 @@ export default function DevotionalClientWrapper({
               Website
             </a>
           </div>
-          <p className="text-[9px] font-sans tracking-[0.2em] uppercase text-[#c4b8a8] dark:text-[#3a3530]">
+          <p className="text-[9px] font-sans tracking-[0.2em] uppercase text-[#c4b8a8] dark:text-[#c4b8a8]">
             © {new Date().getFullYear()} Living Word NRA. All rights reserved.
           </p>
         </footer>
@@ -892,9 +886,9 @@ export default function DevotionalClientWrapper({
       {/* ── GLASSMORPHIC ARCHIVE EXPLORER MODAL ───────────────────────── */}
       {isArchiveOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-md max-h-[85vh] bg-[#faf8f4] dark:bg-[#0f0e0b] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden">
+          <div className="relative w-full max-w-md max-h-[85vh] bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden">
             
-            <header className="flex items-center justify-between px-5 py-4 border-b border-[#e8e3da] dark:border-[#1e1c18]">
+            <header className="flex items-center justify-between px-5 py-4 border-b border-[#e8e3da] dark:border-[#3a3530]">
               <div className="space-y-0.5">
                 <p className="text-[8px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans">Explorer</p>
                 <h3 className="text-lg font-normal font-sans">Devotional Archive</h3>
@@ -908,7 +902,7 @@ export default function DevotionalClientWrapper({
             </header>
 
             {/* Modal Tabs */}
-            <div className="flex border-b border-[#e8e3da] dark:border-[#1e1c18] font-sans text-xs">
+            <div className="flex border-b border-[#e8e3da] dark:border-[#3a3530] font-sans text-xs">
               <button
                 onClick={() => setArchiveTab('list')}
                 className={`flex-1 py-3 text-center border-b-2 transition-all ${
@@ -983,7 +977,7 @@ export default function DevotionalClientWrapper({
                                     : 'hover:bg-[#c9a96e]/5 cursor-pointer text-[#1a1612] dark:text-[#e8e0d0]'
                                 }`}
                               >
-                                <span className="font-sans font-semibold text-xs text-[#8a7f72] dark:text-[#6b6560] w-16 flex-shrink-0">
+                                <span className="font-sans font-semibold text-xs text-[#8a7f72] dark:text-[#a49888] w-16 flex-shrink-0">
                                   {dateStr}
                                 </span>
                                 <span className={`text-sm truncate flex-1 pl-2 font-serif transition-colors ${
@@ -1013,7 +1007,7 @@ export default function DevotionalClientWrapper({
                 <div className="space-y-2">
                   {favorites.length === 0 ? (
                     <div className="text-center py-8 space-y-2">
-                      <Bookmark size={24} className="mx-auto text-gray-300 dark:text-[#2a2520] stroke-1" />
+                      <Bookmark size={24} className="mx-auto text-gray-300 dark:text-[#6b6560] stroke-1" />
                       <p className="text-sm italic text-gray-400">No devotionals bookmarked yet.</p>
                       <p className="text-xs text-gray-400 leading-relaxed font-sans max-w-xs mx-auto">
                         Tap "Save" on your favorite devotionals to read them here offline anytime!
@@ -1033,7 +1027,7 @@ export default function DevotionalClientWrapper({
                             onClick={() => selectDevotional(fav.id)}
                             className="flex-1 text-left cursor-pointer"
                           >
-                            <span className="block text-[10px] font-sans font-semibold text-[#8a7f72] dark:text-[#6b6560] tracking-wide mb-0.5">
+                            <span className="block text-[10px] font-sans font-semibold text-[#8a7f72] dark:text-[#a49888] tracking-wide mb-0.5">
                               {dateStr}
                             </span>
                             <span className="block text-sm text-[#1a1612] dark:text-[#e8e0d0] font-serif group-hover:text-[#c9a96e] transition-colors leading-snug">
@@ -1060,8 +1054,8 @@ export default function DevotionalClientWrapper({
               )}
             </div>
 
-            <footer className="p-3 bg-[#f5f0e8] dark:bg-[#0a0a07] border-t border-[#e8e3da] dark:border-[#1e1c18] text-center">
-              <p className="text-[9px] font-sans text-[#8a7f72] dark:text-[#6b6560] tracking-wider uppercase">
+            <footer className="p-3 bg-[#f5f0e8] dark:bg-[#12110e] border-t border-[#e8e3da] dark:border-[#3a3530] text-center">
+              <p className="text-[9px] font-sans text-[#8a7f72] dark:text-[#a49888] tracking-wider uppercase">
                 LWNRA Devotionals Archive
               </p>
             </footer>
