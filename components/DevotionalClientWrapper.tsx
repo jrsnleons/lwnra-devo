@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
+import PushNotificationButton from '@/components/PushNotificationButton';
 
 const GOLD = '#c9a96e';
 
@@ -567,6 +568,7 @@ export default function DevotionalClientWrapper({
                 OFFLINE
               </span>
             )}
+            <PushNotificationButton />
             <ThemeToggle />
           </div>
         </header>

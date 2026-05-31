@@ -88,7 +88,22 @@ async function runScraperPipeline() {
     const rawPosts = data?.data || [];
     const parsedItems = parseDevotionalFeed(rawPosts);
 
+    // Track existing to identify new ones for push notifications
+    const existingIds = new Set((await prisma.devotional.findMany({ select: { id: true } })).map(d => d.id));
+
     await DevotionalService.upsertDevotionals(parsedItems);
+
+    const newItems = parsedItems.filter(item => !existingIds.has(item.id));
+    if (newItems.length > 0) {
+      // Import dynamically to avoid circular dependencies if any
+      const { sendPushNotificationToAll } = await import('@/lib/services/pushService');
+      const latestItem = newItems[0];
+      await sendPushNotificationToAll({
+        title: "New Devotional Available",
+        body: latestItem.title,
+        url: "/"
+      });
+    }
 
     // Fetch and cache multi-translation scripture verses
     for (const item of parsedItems) {

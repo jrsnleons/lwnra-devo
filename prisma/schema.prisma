@@ -46,3 +46,11 @@ model CronLog {
   postsSynced Int      @default(0)
   errorMessage String? // Stores the stack trace if the scraper crashes
 }
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
