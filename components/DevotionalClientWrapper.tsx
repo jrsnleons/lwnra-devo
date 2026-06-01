@@ -394,7 +394,7 @@ export default function DevotionalClientWrapper({
       "Ephesians", "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy",
       "Titus", "Philemon", "Hebrews", "James", "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"
     ];
-    const verseRegex = new RegExp(`(\\b(?:${books.join('|')})\\s+\\d{1,3}:\\d{1,3}(?:-\\d{1,3})?\\b)`, 'gi');
+    const verseRegex = new RegExp(`(\\b(?:${books.join('|')})\\s+\\d{1,3}(?::\\d{1,3})?(?:\\s*-\\s*\\d{1,3}(?::\\d{1,3})?)?\\b)`, 'gi');
     
     const initialParts = text.split(verseRegex);
 
