@@ -110,6 +110,10 @@ export default function DevotionalClientWrapper({
   const [highlights, setHighlights] = useState<string[]>([]);
   const [selectedText, setSelectedText] = useState('');
   const [selectionCoords, setSelectionCoords] = useState<{ top: number; left: number } | null>(null);
+
+  // Verse Popup Modal
+  const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null } | null>(null);
+
   const [siteUrl, setSiteUrl] = useState('https://lwnra-devo.vercel.app');
   
   // Check online status and load favorites
@@ -362,37 +366,88 @@ export default function DevotionalClientWrapper({
     localStorage.setItem(`lwnra_highlights_${currentDevotional.id}`, JSON.stringify(updated));
   };
 
+  // Fetch Verse on Click
+  const handleVerseClick = async (reference: string) => {
+    setActiveVerseModal({ reference, text: null });
+    try {
+      const res = await fetch(`https://bible-api.com/${encodeURIComponent(reference)}?translation=web`);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setActiveVerseModal({ reference, text: data.text });
+    } catch (e) {
+      setActiveVerseModal({ reference, text: "Could not load verse text right now. Please check your connection." });
+    }
+  };
+
+  // Process text for highlights AND bible verses
   const renderHighlightedText = (text: string) => {
-    if (!text || highlights.length === 0) return text;
+    if (!text) return text;
 
-    const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
-    const escaped = sortedHighlights
-      .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
-      .filter(Boolean);
+    // 1. First split by Bible verses
+    const books = [
+      "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
+      "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah",
+      "Esther", "Job", "Psalm", "Psalms", "Proverbs", "Ecclesiastes", "Song of Solomon", "Isaiah", "Jeremiah",
+      "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos", "Obadiah", "Jonah", "Micah", "Nahum",
+      "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi",
+      "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians", "Galatians",
+      "Ephesians", "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy",
+      "Titus", "Philemon", "Hebrews", "James", "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"
+    ];
+    const verseRegex = new RegExp(`(\\b(?:${books.join('|')})\\s+\\d{1,3}:\\d{1,3}(?:-\\d{1,3})?\\b)`, 'gi');
+    
+    const initialParts = text.split(verseRegex);
 
-    if (escaped.length === 0) return text;
-
-    const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
-    const parts = text.split(regex);
-
-    return parts.map((part, index) => {
-      const isMatched = highlights.some(h => h.toLowerCase() === part.toLowerCase());
-      if (isMatched) {
+    // 2. Map through parts and apply user highlights to non-verse strings
+    return initialParts.map((part, index) => {
+      // Is this part a bible verse?
+      if (verseRegex.test(part)) {
+        // Reset regex state since we use 'g'
+        verseRegex.lastIndex = 0;
         return (
-          <mark
-            key={index}
-            className="bg-[#c9a96e]/30 text-inherit cursor-pointer hover:bg-red-400/20 px-0.5 rounded-[2px] transition-all relative group"
-            title="Click to remove highlight"
-            onClick={(e) => {
-              e.stopPropagation();
-              removeHighlight(part);
-            }}
+          <button
+            key={`verse-${index}`}
+            onClick={() => handleVerseClick(part)}
+            className="text-[#c9a96e] hover:text-[#e8d5a5] underline decoration-[#c9a96e]/30 underline-offset-2 transition-colors cursor-pointer inline font-medium"
+            title="Read Verse"
           >
             {part}
-          </mark>
+          </button>
         );
       }
-      return part;
+
+      // If no highlights, just return text
+      if (highlights.length === 0) return part;
+
+      const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
+      const escaped = sortedHighlights
+        .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
+        .filter(Boolean);
+
+      if (escaped.length === 0) return part;
+
+      const hlRegex = new RegExp(`(${escaped.join('|')})`, 'gi');
+      const hlParts = part.split(hlRegex);
+
+      return hlParts.map((hp, hlIndex) => {
+        const isMatched = highlights.some(h => h.toLowerCase() === hp.toLowerCase());
+        if (isMatched) {
+          return (
+            <mark
+              key={`hl-${index}-${hlIndex}`}
+              className="bg-[#c9a96e]/30 text-inherit cursor-pointer hover:bg-red-400/20 px-0.5 rounded-[2px] transition-all relative group"
+              title="Click to remove highlight"
+              onClick={(e) => {
+                e.stopPropagation();
+                removeHighlight(hp);
+              }}
+            >
+              {hp}
+            </mark>
+          );
+        }
+        return hp;
+      });
     });
   };
 
@@ -1117,6 +1172,39 @@ export default function DevotionalClientWrapper({
         <span className="w-2.5 h-2.5 rounded-full bg-[#c9a96e]" />
         Highlight
       </button>
+    )}
+
+    {/* Verse Modal */}
+    {activeVerseModal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setActiveVerseModal(null)}>
+        <div 
+          className="relative w-full max-w-sm bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between px-5 py-3 border-b border-[#e8e3da] dark:border-[#3a3530] bg-[#f5f0e8] dark:bg-[#1a1815]">
+            <span className="text-[10px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans font-semibold">
+              {activeVerseModal.reference}
+            </span>
+            <button
+              onClick={() => setActiveVerseModal(null)}
+              className="p-1.5 hover:bg-[#c9a96e]/10 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors"
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <div className="p-6">
+            {!activeVerseModal.text ? (
+              <div className="flex justify-center py-6">
+                <span className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : (
+              <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf]">
+                {activeVerseModal.text.trim()}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     )}
     </>
   );
