@@ -96,6 +96,10 @@ export default function AdminClientDashboard({
   const [cmsError, setCmsError] = useState('');
   const [activeVerseTab, setActiveVerseTab] = useState('ESV');
 
+  // Test Push Notification State
+  const [isPushTesting, setIsPushTesting] = useState(false);
+  const [pushTestResult, setPushTestResult] = useState<{success?: string, error?: string} | null>(null);
+
   // CMS Pagination state
   const [cmsPage, setCmsPage] = useState(1);
   const cmsPerPage = 10;
@@ -159,6 +163,22 @@ export default function AdminClientDashboard({
       setSettingsError('Connection failed');
     } finally {
       setIsSettingsSaving(false);
+    }
+  };
+
+  // Test Push Notification
+  const handleTestPush = async () => {
+    setIsPushTesting(true);
+    setPushTestResult(null);
+    try {
+      const response = await fetch('/api/admin/test-push', { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Failed to send test push');
+      setPushTestResult({ success: `Successfully sent test notification to ${data.count} subscriber(s)!` });
+    } catch (err: any) {
+      setPushTestResult({ error: err.message });
+    } finally {
+      setIsPushTesting(false);
     }
   };
 
@@ -511,6 +531,46 @@ export default function AdminClientDashboard({
             {settingsSuccess && (
               <p className="text-[#7dbf8e] font-sans flex items-center gap-1.5">
                 <Check size={14} /> Banner updated successfully!
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Push Notification Tools */}
+        <section className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 space-y-6">
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+          <div className="space-y-1">
+            <h3 className="text-md font-sans text-[#f0e8d8] font-normal uppercase tracking-wider flex items-center gap-2">
+              <Bell size={16} className="text-[#c9a96e]" />
+              Push Notifications
+            </h3>
+            <p className="text-[11px] font-sans text-[#6b6560]">
+              Test your Web Push configuration by sending a sample notification to all active subscribers.
+            </p>
+          </div>
+
+          <div className="bg-[#0f0e0c] border border-[#2a2520] rounded-sm p-5 space-y-4 font-sans text-xs">
+            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+              <p className="text-[#8a7f72] leading-relaxed max-w-sm">
+                Clicking the button below will instantly dispatch a test notification. 
+                Ensure you are subscribed on this device to see it.
+              </p>
+              
+              <button
+                onClick={handleTestPush}
+                disabled={isPushTesting}
+                className="px-4 py-2.5 bg-[#c9a96e]/10 hover:bg-[#c9a96e]/20 border border-[#c9a96e]/30 text-[#c9a96e] rounded-sm transition-all duration-300 font-sans tracking-widest text-[10px] uppercase cursor-pointer whitespace-nowrap"
+              >
+                {isPushTesting ? 'Sending...' : 'Send Test Push'}
+              </button>
+            </div>
+            
+            {pushTestResult?.error && (
+              <p className="text-[#c46b6b] italic font-sans mt-2">{pushTestResult.error}</p>
+            )}
+            {pushTestResult?.success && (
+              <p className="text-[#7dbf8e] font-sans flex items-center gap-1.5 mt-2">
+                <Check size={14} /> {pushTestResult.success}
               </p>
             )}
           </div>
