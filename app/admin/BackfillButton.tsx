@@ -8,7 +8,7 @@ export default function BackfillButton() {
   const router = useRouter();
 
   const handleBackfill = async () => {
-    if (!confirm("Are you sure you want to backfill missing scripture translations (ESV, NIV, NLT, KJV) for all devotionals? This may take several seconds.")) {
+    if (!confirm("Are you sure you want to backfill missing scripture translations (ESV, NIV, NLT) for all devotionals? This may take several seconds.")) {
       return;
     }
 

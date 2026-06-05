@@ -1,0 +1,34 @@
+import { MetadataRoute } from 'next';
+import { prisma } from '@/lib/db';
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://lwnra-devo.vercel.app';
+
+  // Fetch devotionals to generate dynamic routes
+  let devotionals: { id: string; createdTime: Date }[] = [];
+  try {
+    devotionals = await prisma.devotional.findMany({
+      select: { id: true, createdTime: true },
+      orderBy: { createdTime: 'desc' },
+    });
+  } catch (err) {
+    console.error("Failed to fetch devotionals for sitemap:", err);
+  }
+
+  const devotionalUrls = devotionals.map((dev) => ({
+    url: `${baseUrl}/?id=${dev.id}`,
+    lastModified: new Date(dev.createdTime),
+    changeFrequency: 'monthly' as const,
+    priority: 0.8,
+  }));
+
+  return [
+    {
+      url: baseUrl,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 1.0,
+    },
+    ...devotionalUrls,
+  ];
+}

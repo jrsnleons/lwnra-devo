@@ -25,7 +25,7 @@ model Devotional {
 model ScriptureVerse {
   id            String     @id @default(uuid())
   devotionalId  String
-  translation   String     // "NIV", "NLT", "KJV", "ESV"
+  translation   String     // "NIV", "NLT", "ESV"
   reference     String     // "1 John 4:9-16"
   verseText     String     // Full passage text
   devotional    Devotional @relation(fields: [devotionalId], references: [id], onDelete: Cascade)

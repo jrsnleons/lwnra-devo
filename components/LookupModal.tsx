@@ -27,7 +27,7 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
       const savedVersion = localStorage.getItem('lwnra_lookup_version');
       if (savedVersion) {
         const upper = savedVersion.toUpperCase();
-        if (['ESV', 'NIV', 'NLT', 'KJV'].includes(upper)) {
+        if (['ESV', 'NIV', 'NLT'].includes(upper)) {
           setLookupVersion(upper);
         }
       }
@@ -116,7 +116,6 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
               <option value="ESV">ESV (English Standard)</option>
               <option value="NLT">NLT (New Living)</option>
               <option value="NIV">NIV (New International)</option>
-              <option value="KJV">KJV (King James)</option>
             </select>
             
             <button

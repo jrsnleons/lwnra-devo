@@ -4,7 +4,7 @@ import { prisma } from '../db';
 const BOLLS_BASE_URL = 'https://bolls.life';
 
 // Supported translations
-export const TRANSLATIONS = ['ESV', 'NIV', 'NLT', 'KJV'] as const;
+export const TRANSLATIONS = ['ESV', 'NIV', 'NLT'] as const;
 export type Translation = typeof TRANSLATIONS[number];
 
 // Canonical book name to Bolls.life book ID mapping (1-66)
