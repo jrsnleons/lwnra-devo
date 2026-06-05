@@ -130,7 +130,7 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
             </select>
             
             <button
-              onClick={handleLookupSearch}
+              onClick={() => handleLookupSearch()}
               className="bg-[#c9a96e] hover:bg-[#b09158] text-[#faf8f4] rounded-sm px-3.5 py-1.5 text-xs font-sans font-medium transition-colors cursor-pointer"
             >
               Search
