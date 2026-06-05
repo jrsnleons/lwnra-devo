@@ -127,6 +127,10 @@ export default function DevotionalClientWrapper({
   const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null; verses?: { verse: number; text: string }[] } | null>(null);
 
   const [siteUrl, setSiteUrl] = useState('https://lwnra-devo.vercel.app');
+
+  // Swipe gesture tracking refs
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
   
   // Check online status and load favorites
   useEffect(() => {
@@ -278,10 +282,11 @@ export default function DevotionalClientWrapper({
   // Calendar states
   const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
 
-  // Update current devotional when server prop changes (e.g., standard page navigation)
+  // Update current devotional when server prop changes + auto-scroll to top
   useEffect(() => {
     setCurrentDevotional(initialDevotional);
     setCachedTranslations(scriptureTranslations);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [initialDevotional, scriptureTranslations]);
 
   const handleTranslationChange = (translation: string) => {
@@ -348,6 +353,44 @@ export default function DevotionalClientWrapper({
     document.addEventListener('selectionchange', handleSelectionChange);
     return () => document.removeEventListener('selectionchange', handleSelectionChange);
   }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't fire when typing in an input, textarea, or contenteditable
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
+
+      switch (e.key) {
+        case 'ArrowLeft':
+          if (hasOlder && !isOffline && olderUrl) { e.preventDefault(); router.push(olderUrl); }
+          break;
+        case 'ArrowRight':
+          if (hasNewer && !isOffline && newerUrl) { e.preventDefault(); router.push(newerUrl); }
+          break;
+        case 'Escape':
+          if (isArchiveOpen) setIsArchiveOpen(false);
+          if (isLookupOpen) setIsLookupOpen(false);
+          if (activeVerseModal) setActiveVerseModal(null);
+          break;
+        case 'f':
+        case 'F':
+          if (!isArchiveOpen && !isLookupOpen && !activeVerseModal) {
+            setIsFocused(prev => !prev);
+          }
+          break;
+        case 'b':
+        case 'B':
+          if (!isArchiveOpen && !isLookupOpen && !activeVerseModal) {
+            toggleFavorite();
+          }
+          break;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasOlder, hasNewer, olderUrl, newerUrl, isOffline, isArchiveOpen, isLookupOpen, activeVerseModal]);
 
   const isSelectionInHighlightable = (selection: Selection) => {
     let anchorParent: Node | null = selection.anchorNode;
@@ -428,6 +471,25 @@ export default function DevotionalClientWrapper({
     } catch (err) {
       console.error("Failed to copy text: ", err);
     }
+  };
+
+  // Swipe gesture handlers
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const dy = e.changedTouches[0].clientY - touchStartY.current;
+    // Only register horizontal swipes (must be more horizontal than vertical)
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx < 0 && hasNewer && newerUrl && !isOffline) router.push(newerUrl);
+      if (dx > 0 && hasOlder && olderUrl && !isOffline) router.push(olderUrl);
+    }
+    touchStartX.current = null;
+    touchStartY.current = null;
   };
 
   // Fetch Verse on Click
@@ -1127,6 +1189,8 @@ export default function DevotionalClientWrapper({
         <article 
           onMouseUp={handleTextSelection}
           onKeyUp={handleTextSelection}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
           className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-md relative"
         >
           <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
@@ -1343,188 +1407,190 @@ export default function DevotionalClientWrapper({
       </div> {/* end lg:flex-1 content column */}
       </div> {/* end lg:flex two-column wrapper */}
 
-      {/* ── GLASSMORPHIC ARCHIVE EXPLORER MODAL ───────────────────────── */}
-      {isArchiveOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-md max-h-[85vh] bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden">
-            
-            <header className="flex items-center justify-between px-5 py-4 border-b border-[#e8e3da] dark:border-[#3a3530]">
-              <div className="space-y-0.5">
-                <p className="text-[8px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans">Explorer</p>
-                <h3 className="text-lg font-normal font-sans">Devotional Archive</h3>
-              </div>
-              <button
-                onClick={() => setIsArchiveOpen(false)}
-                className="p-1 hover:bg-[#c9a96e]/10 text-gray-500 rounded-sm transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </header>
-
-            {/* Modal Tabs */}
-            <div className="flex border-b border-[#e8e3da] dark:border-[#3a3530] font-sans text-xs">
-              <button
-                onClick={() => setArchiveTab('list')}
-                className={`flex-1 py-3 text-center border-b-2 transition-all ${
-                  archiveTab === 'list' 
-                    ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5' 
-                    : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                }`}
-              >
-                All Posts
-              </button>
-              <button
-                onClick={() => setArchiveTab('calendar')}
-                className={`flex-1 py-3 text-center border-b-2 transition-all ${
-                  archiveTab === 'calendar' 
-                    ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5' 
-                    : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                }`}
-              >
-                Calendar
-              </button>
-              <button
-                onClick={() => setArchiveTab('favorites')}
-                className={`flex-1 py-3 text-center border-b-2 transition-all flex items-center justify-center gap-1.5 ${
-                  archiveTab === 'favorites' 
-                    ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5' 
-                    : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                }`}
-              >
-                <Heart size={11} fill={archiveTab === 'favorites' ? GOLD : 'transparent'} />
-                Saved Offline ({favorites.length})
-              </button>
-            </div>
-
-            {/* Modal Scrollable Content */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {archiveTab === 'list' && (
-                <div className="space-y-4">
-                  {allDevotionalsList.length === 0 ? (
-                    <p className="text-sm italic text-gray-400 text-center py-8">No devotionals archived yet.</p>
-                  ) : (
-                    // Group devotionals by Month-Year
-                    Object.entries(
-                      allDevotionalsList.reduce((acc, dev) => {
-                        const date = new Date(dev.createdTime);
-                        const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
-                        if (!acc[groupKey]) acc[groupKey] = [];
-                        acc[groupKey].push(dev);
-                        return acc;
-                      }, {} as Record<string, CompactDevotional[]>)
-                    ).map(([group, list]) => (
-                      <div key={group} className="space-y-2">
-                        <h4 className="text-[10px] tracking-[0.2em] font-sans font-semibold uppercase text-[#c9a96e] border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-1">
-                          {group}
-                        </h4>
-                        <div className="space-y-1">
-                          {list.map(dev => {
-                            const dateStr = new Date(dev.createdTime).toLocaleDateString('en-PH', {
-                              day: '2-digit', weekday: 'short', timeZone: 'Asia/Manila'
-                            });
-                            
-                            const isSavedOffline = favorites.some(f => f.id === dev.id);
-                            const isDisabled = isOffline && !isSavedOffline;
-                            
-                            return (
-                              <button
-                                key={dev.id}
-                                onClick={() => !isDisabled && selectDevotional(dev.id)}
-                                disabled={isDisabled}
-                                className={`w-full text-left py-2 px-2 rounded-sm transition-colors flex items-baseline justify-between group ${
-                                  isDisabled 
-                                    ? 'opacity-40 cursor-not-allowed text-gray-400 dark:text-gray-600' 
-                                    : 'hover:bg-[#c9a96e]/5 cursor-pointer text-[#1a1612] dark:text-[#e8e0d0]'
-                                }`}
-                              >
-                                <span className="font-sans font-semibold text-xs text-[#8a7f72] dark:text-[#a49888] w-16 flex-shrink-0">
-                                  {dateStr}
-                                </span>
-                                <span className={`text-sm truncate flex-1 pl-2 font-serif transition-colors ${
-                                  isDisabled ? '' : 'group-hover:text-[#c9a96e]'
-                                }`}>
-                                  {dev.title}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              {archiveTab === 'calendar' && (
-                <div className="flex flex-col items-center py-2">
-                  <div className="w-full max-w-[280px]">
-                    {renderCalendar()}
-                  </div>
-                </div>
-              )}
-
-              {archiveTab === 'favorites' && (
-                <div className="space-y-2">
-                  {favorites.length === 0 ? (
-                    <div className="text-center py-8 space-y-2">
-                      <Bookmark size={24} className="mx-auto text-gray-300 dark:text-[#6b6560] stroke-1" />
-                      <p className="text-sm italic text-gray-400">No devotionals bookmarked yet.</p>
-                      <p className="text-xs text-gray-400 leading-relaxed font-sans max-w-xs mx-auto">
-                        Tap &ldquo;Save&rdquo; on your favorite devotionals to read them here offline anytime!
-                      </p>
-                    </div>
-                  ) : (
-                    favorites.map(fav => {
-                      const dateStr = new Date(fav.createdTime).toLocaleDateString('en-PH', {
-                        month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
-                      });
-                      return (
-                        <div
-                          key={fav.id}
-                          className="flex items-center justify-between py-2 px-2.5 hover:bg-[#c9a96e]/5 border border-[#e8e3da]/40 dark:border-[#2a2520]/40 rounded-sm group transition-all"
-                        >
-                          <button
-                            onClick={() => selectDevotional(fav.id)}
-                            className="flex-1 text-left cursor-pointer"
-                          >
-                            <span className="block text-[10px] font-sans font-semibold text-[#8a7f72] dark:text-[#a49888] tracking-wide mb-0.5">
-                              {dateStr}
-                            </span>
-                            <span className="block text-sm text-[#1a1612] dark:text-[#e8e0d0] font-serif group-hover:text-[#c9a96e] transition-colors leading-snug">
-                              {fav.title}
-                            </span>
-                          </button>
-                          
-                          <button
-                            onClick={() => {
-                              const updated = favorites.filter(f => f.id !== fav.id);
-                              setFavorites(updated);
-                              localStorage.setItem('lwnra_favorites', JSON.stringify(updated));
-                            }}
-                            className="p-1 text-gray-300 hover:text-red-400 rounded-sm ml-2 cursor-pointer transition-colors"
-                            title="Remove Favorite"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-
-            <footer className="p-3 bg-[#f5f0e8] dark:bg-[#12110e] border-t border-[#e8e3da] dark:border-[#3a3530] text-center">
-              <p className="text-[9px] font-sans text-[#8a7f72] dark:text-[#a49888] tracking-wider uppercase">
-                LWNRA Devotionals Archive
-              </p>
-            </footer>
-          </div>
-        </div>
-      )}
     </main>
 
-    {/* Floating Highlighter / Share Tooltip */}
+
+    {/* ── ARCHIVE EXPLORER — right slide panel on desktop, center modal on mobile ── */}
+    {isArchiveOpen && (
+      <>
+        {/* Backdrop */}
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+          onClick={() => setIsArchiveOpen(false)}
+        />
+        {/* Panel: slides in from right on desktop, centered modal on mobile */}
+        <div className="fixed inset-y-0 right-0 z-50 flex flex-col w-full max-w-sm sm:max-w-md lg:max-w-xs xl:max-w-sm bg-[#faf8f4] dark:bg-[#161411] border-l border-[#e8e3da] dark:border-[#2a2520] shadow-2xl">
+
+          <header className="flex items-center justify-between px-5 py-4 border-b border-[#e8e3da] dark:border-[#3a3530] shrink-0">
+            <div className="space-y-0.5">
+              <p className="text-[8px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans">Explorer</p>
+              <h3 className="text-lg font-normal font-sans">Devotional Archive</h3>
+            </div>
+            <button
+              onClick={() => setIsArchiveOpen(false)}
+              className="p-1 hover:bg-[#c9a96e]/10 text-gray-500 rounded-sm transition-colors"
+            >
+              <X size={18} />
+            </button>
+          </header>
+
+          {/* Tabs */}
+          <div className="flex border-b border-[#e8e3da] dark:border-[#3a3530] font-sans text-xs shrink-0">
+            <button
+              onClick={() => setArchiveTab('list')}
+              className={`flex-1 py-3 text-center border-b-2 transition-all ${
+                archiveTab === 'list'
+                  ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5'
+                  : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+              }`}
+            >
+              All Posts
+            </button>
+            <button
+              onClick={() => setArchiveTab('calendar')}
+              className={`flex-1 py-3 text-center border-b-2 transition-all ${
+                archiveTab === 'calendar'
+                  ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5'
+                  : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+              }`}
+            >
+              Calendar
+            </button>
+            <button
+              onClick={() => setArchiveTab('favorites')}
+              className={`flex-1 py-3 text-center border-b-2 transition-all flex items-center justify-center gap-1.5 ${
+                archiveTab === 'favorites'
+                  ? 'border-[#c9a96e] text-[#c9a96e] font-semibold bg-[#c9a96e]/5'
+                  : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+              }`}
+            >
+              <Heart size={11} fill={archiveTab === 'favorites' ? GOLD : 'transparent'} />
+              Saved ({favorites.length})
+            </button>
+          </div>
+
+          {/* Scrollable content */}
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+            {archiveTab === 'list' && (
+              <div className="space-y-4">
+                {allDevotionalsList.length === 0 ? (
+                  <p className="text-sm italic text-gray-400 text-center py-8">No devotionals archived yet.</p>
+                ) : (
+                  Object.entries(
+                    allDevotionalsList.reduce((acc, dev) => {
+                      const date = new Date(dev.createdTime);
+                      const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
+                      if (!acc[groupKey]) acc[groupKey] = [];
+                      acc[groupKey].push(dev);
+                      return acc;
+                    }, {} as Record<string, CompactDevotional[]>)
+                  ).map(([group, list]) => (
+                    <div key={group} className="space-y-2">
+                      <h4 className="text-[10px] tracking-[0.2em] font-sans font-semibold uppercase text-[#c9a96e] border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-1">
+                        {group}
+                      </h4>
+                      <div className="space-y-1">
+                        {list.map(dev => {
+                          const dateStr = new Date(dev.createdTime).toLocaleDateString('en-PH', {
+                            day: '2-digit', weekday: 'short', timeZone: 'Asia/Manila'
+                          });
+                          const isSavedOffline = favorites.some(f => f.id === dev.id);
+                          const isDisabled = isOffline && !isSavedOffline;
+                          return (
+                            <button
+                              key={dev.id}
+                              onClick={() => !isDisabled && selectDevotional(dev.id)}
+                              disabled={isDisabled}
+                              className={`w-full text-left py-2 px-2 rounded-sm transition-colors flex items-baseline justify-between group ${
+                                isDisabled
+                                  ? 'opacity-40 cursor-not-allowed text-gray-400 dark:text-gray-600'
+                                  : 'hover:bg-[#c9a96e]/5 cursor-pointer text-[#1a1612] dark:text-[#e8e0d0]'
+                              }`}
+                            >
+                              <span className="font-sans font-semibold text-xs text-[#8a7f72] dark:text-[#a49888] w-16 flex-shrink-0">
+                                {dateStr}
+                              </span>
+                              <span className={`text-sm truncate flex-1 pl-2 font-serif transition-colors ${
+                                isDisabled ? '' : 'group-hover:text-[#c9a96e]'
+                              }`}>
+                                {dev.title}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {archiveTab === 'calendar' && (
+              <div className="flex flex-col items-center py-2">
+                <div className="w-full max-w-[280px]">
+                  {renderCalendar()}
+                </div>
+              </div>
+            )}
+
+            {archiveTab === 'favorites' && (
+              <div className="space-y-2">
+                {favorites.length === 0 ? (
+                  <div className="text-center py-8 space-y-2">
+                    <Bookmark size={24} className="mx-auto text-gray-300 dark:text-[#6b6560] stroke-1" />
+                    <p className="text-sm italic text-gray-400">No devotionals bookmarked yet.</p>
+                    <p className="text-xs text-gray-400 leading-relaxed font-sans max-w-xs mx-auto">
+                      Tap &ldquo;Save&rdquo; on your favorite devotionals to read them here offline anytime!
+                    </p>
+                  </div>
+                ) : (
+                  favorites.map(fav => {
+                    const dateStr = new Date(fav.createdTime).toLocaleDateString('en-PH', {
+                      month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
+                    });
+                    return (
+                      <div
+                        key={fav.id}
+                        className="flex items-center justify-between py-2 px-2.5 hover:bg-[#c9a96e]/5 border border-[#e8e3da]/40 dark:border-[#2a2520]/40 rounded-sm group transition-all"
+                      >
+                        <button
+                          onClick={() => selectDevotional(fav.id)}
+                          className="flex-1 text-left cursor-pointer"
+                        >
+                          <span className="block text-[10px] font-sans font-semibold text-[#8a7f72] dark:text-[#a49888] tracking-wide mb-0.5">
+                            {dateStr}
+                          </span>
+                          <span className="block text-sm text-[#1a1612] dark:text-[#e8e0d0] font-serif group-hover:text-[#c9a96e] transition-colors leading-snug">
+                            {fav.title}
+                          </span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            const updated = favorites.filter(f => f.id !== fav.id);
+                            setFavorites(updated);
+                            localStorage.setItem('lwnra_favorites', JSON.stringify(updated));
+                          }}
+                          className="p-1 text-gray-300 hover:text-red-400 rounded-sm ml-2 cursor-pointer transition-colors"
+                          title="Remove Favorite"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+
+          <footer className="p-3 bg-[#f5f0e8] dark:bg-[#12110e] border-t border-[#e8e3da] dark:border-[#3a3530] text-center shrink-0">
+            <p className="text-[9px] font-sans text-[#8a7f72] dark:text-[#a49888] tracking-wider uppercase">
+              LWNRA Devotionals Archive · Press <kbd className="font-sans bg-[#e8e3da] dark:bg-[#2a2520] px-1 py-0.5 rounded text-[8px]">Esc</kbd> to close
+            </p>
+          </footer>
+        </div>
+      </>
+    )}
     {selectedText && selectionCoords && (
       <div
         className="fixed z-50 -translate-x-1/2 flex items-center bg-[#faf8f4] dark:bg-[#161411] text-[#8a7f72] dark:text-[#a49888] shadow-xl rounded-sm border border-[#e8e3da] dark:border-[#2a2520] divide-x divide-[#e8e3da] dark:divide-[#2a2520] overflow-hidden"
