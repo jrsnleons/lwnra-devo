@@ -14,6 +14,7 @@ export async function sendPushNotificationToAll(payload: { title: string; body: 
   }
 
   const subscriptions = await prisma.pushSubscription.findMany();
+  const failedIds: string[] = [];
   const payloadString = JSON.stringify(payload);
 
   const notifications = subscriptions.map(async (sub: any) => {
@@ -29,9 +30,9 @@ export async function sendPushNotificationToAll(payload: { title: string; body: 
         payloadString
       );
     } catch (error: any) {
-      // If the subscription is expired or invalid (410 or 404), delete it
+      // If the subscription is expired or invalid (410 or 404), mark it for deletion
       if (error.statusCode === 410 || error.statusCode === 404) {
-        await prisma.pushSubscription.delete({ where: { id: sub.id } });
+        failedIds.push(sub.id);
       } else {
         console.error('Failed to send push notification:', error);
       }
@@ -39,4 +40,17 @@ export async function sendPushNotificationToAll(payload: { title: string; body: 
   });
 
   await Promise.all(notifications);
+
+  if (failedIds.length > 0) {
+    try {
+      await prisma.pushSubscription.deleteMany({
+        where: {
+          id: { in: failedIds }
+        }
+      });
+      console.log(`Pruned ${failedIds.length} expired push subscriptions.`);
+    } catch (err) {
+      console.error("Failed to batch delete expired subscriptions:", err);
+    }
+  }
 }

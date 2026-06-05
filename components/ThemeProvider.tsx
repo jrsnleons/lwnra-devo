@@ -11,7 +11,6 @@ const ThemeContext = createContext<{
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("admin-theme") as Theme | null;
@@ -20,7 +19,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTheme(initialTheme);
     document.documentElement.classList.remove("light", "dark");
     document.documentElement.classList.add(initialTheme);
-    setMounted(true);
   }, []);
 
   const toggleTheme = () => {
@@ -30,17 +28,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     
     document.documentElement.classList.remove("light", "dark");
     document.documentElement.classList.add(nextTheme);
+    document.documentElement.style.setProperty('color-scheme', nextTheme);
   };
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {/* 
-          We wrap children in a div that hide content until mounted 
-          to prevent theme "flicker" on reload 
-      */}
-      <div style={{ visibility: mounted ? "visible" : "hidden" }}>
-        {children}
-      </div>
+      {children}
     </ThemeContext.Provider>
   );
 }
