@@ -200,6 +200,18 @@ export default function DevotionalClientWrapper({
     });
   };
 
+  // Lock body scroll when verse modal is open
+  useEffect(() => {
+    if (activeVerseModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [activeVerseModal]);
+
   // Update isFavorite status
   useEffect(() => {
     setIsFavorite(favorites.some(fav => fav.id === currentDevotional.id));
