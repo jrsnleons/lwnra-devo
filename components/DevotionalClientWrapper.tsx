@@ -743,7 +743,11 @@ export default function DevotionalClientWrapper({
           <ChevronRight size={12} />
         </button>
       )}
-      <aside className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-[#e8e3da] dark:lg:border-[#2a2520] lg:bg-[#fdfbf7] dark:lg:bg-[#161411] lg:overflow-y-auto lg:px-6 lg:py-8 lg:space-y-6 transition-all duration-300 ${isFocused ? 'lg:w-0 lg:px-0 lg:overflow-hidden lg:border-r-0' : 'lg:w-72 xl:w-80'}` }>
+      <aside className={isFocused
+        ? 'hidden'
+        : 'hidden lg:flex lg:flex-col lg:w-72 xl:w-80 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-[#e8e3da] dark:lg:border-[#2a2520] lg:bg-[#fdfbf7] dark:lg:bg-[#161411] lg:overflow-y-auto lg:px-6 lg:py-8 lg:space-y-6'
+      }>
+
 
         {/* Brand + Focus toggle */}
         <div className="space-y-1">
