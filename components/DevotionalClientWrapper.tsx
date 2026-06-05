@@ -713,7 +713,7 @@ export default function DevotionalClientWrapper({
         className="fixed top-0 left-0 h-[3px] bg-[#c9a96e] z-[100] transition-all duration-75 ease-out" 
         style={{ width: `${scrollProgress}%` }}
       />
-      <main className={`min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] pb-20 ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}>
+      <main className={`min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}>
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
       
       <div 
@@ -724,8 +724,202 @@ export default function DevotionalClientWrapper({
         }}
       />
 
-      <div className="max-w-xl mx-auto px-4 sm:px-5 py-8 sm:py-10 space-y-6 sm:space-y-8 relative">
-        <header className="flex items-start justify-between">
+      {/* ── DESKTOP TWO-COLUMN WRAPPER ─────────────────────────────────── */}
+      {/* Mobile: single column stack. Desktop (lg+): sidebar + content */}
+      <div className="lg:flex lg:min-h-screen lg:max-w-6xl lg:mx-auto">
+
+      {/* ══════════════════════════════════════════════════════════════════
+          LEFT SIDEBAR — desktop only (hidden on mobile)
+          Sticky so it stays in view while user scrolls the article
+      ══════════════════════════════════════════════════════════════════ */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-72 xl:w-80 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-[#e8e3da] dark:lg:border-[#2a2520] lg:bg-[#fdfbf7] dark:lg:bg-[#161411] lg:overflow-y-auto lg:px-6 lg:py-8 lg:space-y-6">
+
+        {/* Brand */}
+        <div className="space-y-1">
+          <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
+          <h1 className="text-2xl font-normal leading-tight">
+            LWNRA<br /><span className="italic text-[#c9a96e]">Devotionals</span>
+          </h1>
+          {isOffline && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 mt-1 text-[9px] font-sans font-semibold tracking-wider text-[#c9a96e] border border-[#c9a96e]/20 bg-[#c9a96e]/5 rounded-sm">
+              <span className="w-1.5 h-1.5 bg-[#c9a96e] rounded-full animate-pulse" />
+              OFFLINE
+            </span>
+          )}
+        </div>
+
+        <div className="h-px bg-gradient-to-r from-[#c9a96e]/20 to-transparent" />
+
+        {/* Date Navigation — desktop */}
+        <nav className="space-y-3">
+          <p className="text-[9px] tracking-[0.25em] uppercase text-[#8a7f72] font-sans font-semibold">Navigate</p>
+          <div className="flex items-center gap-2">
+            {hasOlder ? (
+              <Link
+                href={olderUrl || '#'}
+                prefetch={true}
+                onClick={(e) => {
+                  if (isOffline) {
+                    e.preventDefault();
+                    const currentIndex = favorites.findIndex(f => f.id === currentDevotional.id);
+                    if (currentIndex < favorites.length - 1) setCurrentDevotional(favorites[currentIndex + 1]);
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] text-[#8a7f72] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5 transition-all text-xs font-sans"
+                title="Previous (Older)"
+              >
+                <ChevronLeft size={13} /> <span>Older</span>
+              </Link>
+            ) : (
+              <span className="flex items-center gap-1.5 px-3 py-2 rounded-sm border border-[#e8e3da]/40 dark:border-[#2a2520]/40 text-[#8a7f72]/30 text-xs font-sans cursor-not-allowed">
+                <ChevronLeft size={13} /> <span>Older</span>
+              </span>
+            )}
+            {hasNewer ? (
+              <Link
+                href={newerUrl || '#'}
+                prefetch={true}
+                onClick={(e) => {
+                  if (isOffline) {
+                    e.preventDefault();
+                    const currentIndex = favorites.findIndex(f => f.id === currentDevotional.id);
+                    if (currentIndex > 0) setCurrentDevotional(favorites[currentIndex - 1]);
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] text-[#8a7f72] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5 transition-all text-xs font-sans"
+                title="Next (Newer)"
+              >
+                <span>Newer</span> <ChevronRight size={13} />
+              </Link>
+            ) : (
+              <span className="flex items-center gap-1.5 px-3 py-2 rounded-sm border border-[#e8e3da]/40 dark:border-[#2a2520]/40 text-[#8a7f72]/30 text-xs font-sans cursor-not-allowed">
+                <span>Newer</span> <ChevronRight size={13} />
+              </span>
+            )}
+          </div>
+          <button
+            onClick={() => setIsArchiveOpen(true)}
+            className="w-full flex items-center justify-between px-3 py-2.5 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5 transition-all group"
+          >
+            <div className="text-left">
+              <span className="block text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5 flex items-center gap-1">
+                {!newerUrl && !isOffline ? 'Daily Word' : 'Archived Word'}
+                <ChevronDown size={8} className="transition-transform group-hover:translate-y-0.5" />
+              </span>
+              <span className="block text-xs font-sans text-[#8a7f72] dark:text-[#a49888] font-medium">{formattedDate}</span>
+            </div>
+            <CalendarIcon size={14} className="text-[#c9a96e]/50 group-hover:text-[#c9a96e] transition-colors" />
+          </button>
+        </nav>
+
+        <div className="h-px bg-gradient-to-r from-[#c9a96e]/20 to-transparent" />
+
+        {/* Toolbar — desktop */}
+        <div className="space-y-3">
+          <p className="text-[9px] tracking-[0.25em] uppercase text-[#8a7f72] font-sans font-semibold">Tools</p>
+
+          {/* Bible Lookup */}
+          <button
+            onClick={() => setIsLookupOpen(true)}
+            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5 text-[#8a7f72] hover:text-[#c9a96e] transition-all text-xs font-sans font-medium"
+            title="Open Scripture Lookup Tool"
+          >
+            <Search size={13} className="text-[#c9a96e]" />
+            <span>Bible Lookup</span>
+          </button>
+
+          {/* Font Style + Size in one row */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                const next = fontTheme === 'sans' ? 'serif' : 'sans';
+                setFontTheme(next);
+                localStorage.setItem('lwnra_font_theme', next);
+              }}
+              className="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] hover:border-[#c9a96e]/30 hover:text-[#c9a96e] text-[#8a7f72] transition-all text-xs font-sans cursor-pointer"
+              title="Toggle Font Style"
+            >
+              <span className="text-[9px] uppercase tracking-wider text-gray-400">Font:</span>
+              <span className="font-semibold text-[9px] tracking-wider uppercase">{fontTheme === 'sans' ? 'Sans' : 'Serif'}</span>
+            </button>
+            <div className="flex items-center gap-1 px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815]">
+              <button onClick={decreaseFontSize} className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-bold transition-colors cursor-pointer px-0.5" title="Decrease text size">A-</button>
+              <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans px-1 select-none">Aa</span>
+              <button onClick={increaseFontSize} className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-bold transition-colors cursor-pointer px-0.5" title="Increase text size">A+</button>
+            </div>
+          </div>
+
+          {/* Bookmark + Share */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleFavorite}
+              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-sm border text-xs font-sans font-medium transition-all cursor-pointer ${
+                isFavorite
+                  ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
+                  : 'border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] text-[#8a7f72] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5'
+              }`}
+              title={isFavorite ? 'Saved' : 'Save'}
+            >
+              <Heart size={13} fill={isFavorite ? '#c9a96e' : 'transparent'} className={isFavorite ? 'animate-pulse' : ''} />
+              {isFavorite ? 'Saved' : 'Save'}
+            </button>
+            <button
+              onClick={handleShare}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] text-[#8a7f72] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5 text-xs font-sans font-medium transition-all cursor-pointer"
+              title="Share Devotional"
+            >
+              <Share2 size={13} /> Share
+            </button>
+          </div>
+        </div>
+
+        <div className="h-px bg-gradient-to-r from-[#c9a96e]/20 to-transparent" />
+
+        {/* Streak + Notifications + Theme */}
+        <div className="space-y-3">
+          {streak > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-sm bg-[#c9a96e]/5 border border-[#c9a96e]/15">
+              <span className="text-lg leading-none">🔥</span>
+              <div>
+                <p className="text-[10px] font-sans font-semibold text-[#c9a96e] tracking-wider">{streak}-Day Streak</p>
+                <p className="text-[9px] font-sans text-[#8a7f72] leading-tight">Keep it up!</p>
+              </div>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <div className="flex-1">
+              <PushNotificationButton />
+            </div>
+            <ThemeToggle />
+          </div>
+        </div>
+
+        {/* Spacer to push footer down */}
+        <div className="flex-1" />
+
+        {/* Sidebar Footer */}
+        <div className="space-y-3 pt-4 border-t border-[#e8e3da]/50 dark:border-[#2a2520]/50">
+          <div className="flex items-center gap-4">
+            <a href="https://www.facebook.com/lwnra" target="_blank" rel="noopener noreferrer" className="text-[10px] font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors">FB</a>
+            <a href="https://www.instagram.com/livingwordnra/" target="_blank" rel="noopener noreferrer" className="text-[10px] font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors">IG</a>
+            <a href="https://livingwordnra.com/" target="_blank" rel="noopener noreferrer" className="text-[10px] font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors">Web</a>
+          </div>
+          <p className="text-[8px] font-sans tracking-[0.15em] uppercase text-[#c4b8a8] dark:text-[#c4b8a8] leading-relaxed">
+            © {new Date().getFullYear()} Living Word NRA
+          </p>
+        </div>
+      </aside>
+
+      {/* ══════════════════════════════════════════════════════════════════
+          MAIN CONTENT COLUMN (mobile: full width, desktop: flex-1)
+      ══════════════════════════════════════════════════════════════════ */}
+      <div className="lg:flex-1 lg:min-w-0">
+
+      {/* ── MOBILE-ONLY content area (hidden on lg+, replaced by sidebar) */}
+      {/* All content below here stays as-is for mobile */}
+      <div className="max-w-xl mx-auto px-4 sm:px-5 py-8 sm:py-10 space-y-6 sm:space-y-8 relative lg:max-w-none lg:px-8 xl:px-12 lg:py-10">
+        {/* Mobile header — hidden on desktop (sidebar takes over) */}
+        <header className="flex items-start justify-between lg:hidden">
           <div className="space-y-1">
             <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
             <h1 className="text-2xl font-normal leading-tight">
@@ -751,7 +945,8 @@ export default function DevotionalClientWrapper({
           </div>
         )}
 
-        <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-sm">
+        {/* Mobile nav — hidden on desktop (sidebar replaces this) */}
+        <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-sm lg:hidden">
           {hasOlder ? (
             <Link 
               href={olderUrl || '#'} 
@@ -812,8 +1007,8 @@ export default function DevotionalClientWrapper({
           )}
         </nav>
 
-        {/* ── Custom Unified Toolbar Container ──────────────────────────── */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-[#fdfbf7] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm shadow-xs mb-4">
+        {/* ── Custom Unified Toolbar Container — Mobile only (hidden on desktop sidebar) ── */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-[#fdfbf7] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm shadow-xs mb-4 lg:hidden">
           {/* Bible Lookup Modal Button */}
           <button
             onClick={() => setIsLookupOpen(true)}
@@ -1070,8 +1265,8 @@ export default function DevotionalClientWrapper({
           </div>
         )}
 
-        {/* Footer Socials */}
-        <footer className="pt-4 border-t border-[#e8e3da]/40 dark:border-[#3a3530]/40 flex flex-col items-center gap-3 text-center">
+        {/* Footer Socials — mobile only */}
+        <footer className="pt-4 border-t border-[#e8e3da]/40 dark:border-[#3a3530]/40 flex flex-col items-center gap-3 text-center lg:hidden">
           <div className="flex items-center gap-6">
             <a 
               href="https://www.facebook.com/lwnra" 
@@ -1105,6 +1300,8 @@ export default function DevotionalClientWrapper({
           </p>
         </footer>
       </div>
+      </div> {/* end lg:flex-1 content column */}
+      </div> {/* end lg:flex two-column wrapper */}
 
       {/* ── GLASSMORPHIC ARCHIVE EXPLORER MODAL ───────────────────────── */}
       {isArchiveOpen && (
