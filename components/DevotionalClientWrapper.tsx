@@ -113,7 +113,7 @@ export default function DevotionalClientWrapper({
   // Bible Lookup States
   const [isLookupOpen, setIsLookupOpen] = useState(false);
   const [lookupQuery, setLookupQuery] = useState('');
-  const [lookupVersion, setLookupVersion] = useState('kjv');
+  const [lookupVersion, setLookupVersion] = useState('ESV');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupResult, setLookupResult] = useState<{ reference: string; text: string; verses?: { verse: number; text: string }[] } | null>(null);
@@ -166,7 +166,10 @@ export default function DevotionalClientWrapper({
     // Load preferred Bible lookup version
     const savedLookupVersion = localStorage.getItem('lwnra_lookup_version');
     if (savedLookupVersion) {
-      setLookupVersion(savedLookupVersion);
+      const upper = savedLookupVersion.toUpperCase();
+      if (['ESV', 'NIV', 'NLT', 'KJV'].includes(upper)) {
+        setLookupVersion(upper);
+      }
     }
     
     // Load preferred translation
@@ -441,7 +444,7 @@ export default function DevotionalClientWrapper({
   const handleVerseClick = async (reference: string) => {
     setActiveVerseModal({ reference, text: null });
     try {
-      const res = await fetch(`https://bible-api.com/${encodeURIComponent(reference)}?translation=web`);
+      const res = await fetch(`/api/bible?reference=${encodeURIComponent(reference)}&translation=${activeTranslation}`);
       if (!res.ok) throw new Error();
       const data = await res.json();
       setActiveVerseModal({ reference, text: data.text, verses: data.verses });
@@ -458,7 +461,7 @@ export default function DevotionalClientWrapper({
     setLookupResult(null);
     
     try {
-      const res = await fetch(`https://bible-api.com/${encodeURIComponent(lookupQuery.trim())}?translation=${lookupVersion}`);
+      const res = await fetch(`/api/bible?reference=${encodeURIComponent(lookupQuery.trim())}&translation=${lookupVersion}`);
       if (!res.ok) {
         throw new Error("Scripture passage not found. Check spelling (e.g. John 3:16).");
       }
@@ -495,15 +498,17 @@ export default function DevotionalClientWrapper({
     
     const initialParts = text.split(verseRegex);
 
-    // 2. Map through parts and apply user highlights to non-verse strings
+    // 2. Map through parts and apply user highlights
     return initialParts.map((part, index) => {
       // Is this part a bible verse?
       if (verseRegex.test(part)) {
-        // Reset regex state since we use 'g'
         verseRegex.lastIndex = 0;
-        return (
+        
+        // Check if the verse reference is highlighted (either exactly or contained in a selection)
+        const isMatched = highlights.some(h => h.toLowerCase() === part.toLowerCase() || h.toLowerCase().includes(part.toLowerCase()));
+        
+        const buttonEl = (
           <button
-            key={`verse-${index}`}
             onClick={() => handleVerseClick(part)}
             className="text-[#c9a96e] hover:text-[#e8d5a5] underline decoration-[#c9a96e]/30 underline-offset-2 transition-colors cursor-pointer inline font-medium"
             title="Read Verse"
@@ -511,6 +516,28 @@ export default function DevotionalClientWrapper({
             {part}
           </button>
         );
+
+        if (isMatched) {
+          const matchedHighlight = highlights.find(h => h.toLowerCase() === part.toLowerCase() || h.toLowerCase().includes(part.toLowerCase())) || part;
+          return (
+            <mark
+              key={`verse-hl-${index}`}
+              className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline-block"
+            >
+              {buttonEl}
+              <span 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeHighlight(matchedHighlight);
+                }}
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-red-500 hover:text-white dark:hover:bg-red-500 dark:hover:text-white transition-colors z-30 whitespace-nowrap select-none"
+              >
+                Remove
+              </span>
+            </mark>
+          );
+        }
+        return buttonEl;
       }
 
       // If no highlights, just return text
@@ -532,14 +559,18 @@ export default function DevotionalClientWrapper({
           return (
             <mark
               key={`hl-${index}-${hlIndex}`}
-              className="bg-[#c9a96e]/30 text-inherit cursor-pointer hover:bg-red-400/20 px-0.5 rounded-[2px] transition-all relative group"
-              title="Click to remove highlight"
-              onClick={(e) => {
-                e.stopPropagation();
-                removeHighlight(hp);
-              }}
+              className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline"
             >
               {hp}
+              <span 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeHighlight(hp);
+                }}
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-red-500 hover:text-white dark:hover:bg-red-500 dark:hover:text-white transition-colors z-30 whitespace-nowrap select-none"
+              >
+                Remove
+              </span>
             </mark>
           );
         }
@@ -1416,9 +1447,10 @@ export default function DevotionalClientWrapper({
                 onChange={(e) => setLookupVersion(e.target.value)}
                 className="bg-[#f5f0e8] dark:bg-[#110f0d] text-[#8a7f72] dark:text-[#a49888] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm py-1.5 px-2.5 text-xs font-sans tracking-wide focus:outline-none cursor-pointer"
               >
-                <option value="kjv">KJV (King James)</option>
-                <option value="web">WEB (World English)</option>
-                <option value="bbe">BBE (Basic English)</option>
+                <option value="ESV">ESV (English Standard)</option>
+                <option value="NLT">NLT (New Living)</option>
+                <option value="NIV">NIV (New International)</option>
+                <option value="KJV">KJV (King James)</option>
               </select>
               
               <button

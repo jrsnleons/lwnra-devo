@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { parseScriptureReference, fetchVerses, Translation } from '@/lib/services/bibleService';
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const reference = searchParams.get('reference');
+  const translation = (searchParams.get('translation')?.toUpperCase() || 'ESV') as Translation;
+
+  if (!reference) {
+    return NextResponse.json({ error: "Missing reference parameter" }, { status: 400 });
+  }
+
+  const parsed = parseScriptureReference(reference);
+  if (!parsed) {
+    return NextResponse.json({ error: `Could not parse reference: "${reference}"` }, { status: 400 });
+  }
+
+  const { bookId, chapter, startVerse, endVerse } = parsed;
+
+  try {
+    const text = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
+    
+    // Parse the output back into verse lines for the client-side UI
+    const verses = text.split('\n').map(line => {
+      const match = line.match(/^(\d+)\s+(.*)$/);
+      if (match) {
+        return {
+          verse: parseInt(match[1], 10),
+          text: match[2]
+        };
+      }
+      return {
+        verse: 0,
+        text: line
+      };
+    }).filter(v => v.text.trim() !== '');
+
+    return NextResponse.json({
+      reference,
+      translation,
+      text,
+      verses
+    });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || "Failed to fetch verses" }, { status: 500 });
+  }
+}

@@ -59,3 +59,13 @@ button:disabled {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: rgba(201, 169, 110, 0.45);
 }
+
+/* Custom Selection Highlight Style */
+::selection {
+  background-color: rgba(201, 169, 110, 0.35);
+  color: inherit;
+}
+::-moz-selection {
+  background-color: rgba(201, 169, 110, 0.35);
+  color: inherit;
+}
