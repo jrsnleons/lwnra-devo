@@ -109,6 +109,14 @@ export default function DevotionalClientWrapper({
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
+
+  // Bible Lookup States
+  const [isLookupOpen, setIsLookupOpen] = useState(false);
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupVersion, setLookupVersion] = useState('kjv');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupResult, setLookupResult] = useState<{ reference: string; text: string; verses?: { verse: number; text: string }[] } | null>(null);
   const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
   const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
   const [isTranslationDropdownOpen, setIsTranslationDropdownOpen] = useState(false);
@@ -153,6 +161,12 @@ export default function DevotionalClientWrapper({
     const savedFontTheme = localStorage.getItem('lwnra_font_theme');
     if (savedFontTheme === 'sans' || savedFontTheme === 'serif') {
       setFontTheme(savedFontTheme as any);
+    }
+
+    // Load preferred Bible lookup version
+    const savedLookupVersion = localStorage.getItem('lwnra_lookup_version');
+    if (savedLookupVersion) {
+      setLookupVersion(savedLookupVersion);
     }
     
     // Load preferred translation
@@ -213,9 +227,9 @@ export default function DevotionalClientWrapper({
     });
   };
 
-  // Lock body scroll when verse modal is open
+  // Lock body scroll when any modal is open
   useEffect(() => {
-    if (activeVerseModal) {
+    if (activeVerseModal || isLookupOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -223,7 +237,7 @@ export default function DevotionalClientWrapper({
     return () => {
       document.body.style.overflow = '';
     };
-  }, [activeVerseModal]);
+  }, [activeVerseModal, isLookupOpen]);
 
   // Update isFavorite status
   useEffect(() => {
@@ -433,6 +447,32 @@ export default function DevotionalClientWrapper({
       setActiveVerseModal({ reference, text: data.text, verses: data.verses });
     } catch (e) {
       setActiveVerseModal({ reference, text: "Could not load verse text right now. Please check your connection." });
+    }
+  };
+
+  // Search Bible Lookup
+  const handleLookupSearch = async () => {
+    if (!lookupQuery.trim()) return;
+    setLookupLoading(true);
+    setLookupError(null);
+    setLookupResult(null);
+    
+    try {
+      const res = await fetch(`https://bible-api.com/${encodeURIComponent(lookupQuery.trim())}?translation=${lookupVersion}`);
+      if (!res.ok) {
+        throw new Error("Scripture passage not found. Check spelling (e.g. John 3:16).");
+      }
+      const data = await res.json();
+      setLookupResult({
+        reference: data.reference,
+        text: data.text,
+        verses: data.verses
+      });
+      localStorage.setItem('lwnra_lookup_version', lookupVersion);
+    } catch (err: any) {
+      setLookupError(err.message || "Failed to load scripture. Please try again.");
+    } finally {
+      setLookupLoading(false);
     }
   };
 
@@ -778,24 +818,15 @@ export default function DevotionalClientWrapper({
 
         {/* ── Custom Unified Toolbar Container ──────────────────────────── */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-[#fdfbf7] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm shadow-xs mb-4">
-          {/* Lookup Input */}
-          <div className="flex items-center gap-2 bg-[#faf8f4]/60 dark:bg-[#110f0d]/60 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2.5 py-1.5 flex-1 sm:max-w-[200px] md:max-w-[240px]">
-            <Search size={12} className="text-[#c9a96e]/70 flex-shrink-0" />
-            <input 
-              type="text"
-              placeholder="Bible lookup (e.g. John 3:16)..."
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const val = e.currentTarget.value.trim();
-                  if (val) {
-                    handleVerseClick(val);
-                    e.currentTarget.value = '';
-                  }
-                }
-              }}
-              className="w-full bg-transparent border-none outline-none text-xs font-sans text-[#8a7f72] dark:text-[#a49888] placeholder-[#c4b8a8]/80 focus:ring-0 p-0"
-            />
-          </div>
+          {/* Bible Lookup Modal Button */}
+          <button
+            onClick={() => setIsLookupOpen(true)}
+            className="flex items-center justify-center gap-2 bg-[#faf8f4]/50 dark:bg-[#110f0d]/50 hover:bg-[#c9a96e]/10 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm px-3.5 py-1.5 text-xs font-sans font-semibold transition-all cursor-pointer shadow-xs self-start sm:self-center"
+            title="Open Scripture Lookup Tool"
+          >
+            <Search size={13} className="text-[#c9a96e]" />
+            <span>Bible Lookup</span>
+          </button>
 
           <div className="flex items-center justify-end gap-2 flex-wrap sm:flex-nowrap">
             {/* Typography Switcher */}
@@ -1341,6 +1372,103 @@ export default function DevotionalClientWrapper({
       >
         <ArrowUp size={15} />
       </button>
+    )}
+
+    {/* Bible Lookup Modal */}
+    {isLookupOpen && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsLookupOpen(false)}>
+        <div 
+          className="relative w-full max-w-lg bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden max-h-[85vh] md:max-h-[80vh]"
+          onClick={e => e.stopPropagation()}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 py-3 border-b border-[#e8e3da] dark:border-[#3a3530] bg-[#f5f0e8] dark:bg-[#1a1815] shrink-0">
+            <span className="text-[10px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans font-semibold">
+              Bible Lookup
+            </span>
+            <button
+              onClick={() => setIsLookupOpen(false)}
+              className="p-1.5 hover:bg-[#c9a96e]/10 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          {/* Search Controls */}
+          <div className="px-5 py-3 border-b border-[#e8e3da] dark:border-[#2a2520] flex flex-col sm:flex-row gap-2 bg-[#fdfbf7] dark:bg-[#1a1815] shrink-0">
+            <div className="flex-1 flex items-center gap-2 bg-[#faf8f4]/60 dark:bg-[#110f0d]/60 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2.5 py-1.5">
+              <Search size={12} className="text-[#c9a96e]/70 flex-shrink-0" />
+              <input 
+                type="text"
+                value={lookupQuery}
+                onChange={(e) => setLookupQuery(e.target.value)}
+                placeholder="Enter reference (e.g. John 3:16)..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleLookupSearch();
+                }}
+                className="w-full bg-transparent border-none outline-none text-xs font-sans text-[#8a7f72] dark:text-[#a49888] placeholder-[#c4b8a8]/80 focus:ring-0 p-0"
+              />
+            </div>
+            
+            <div className="flex gap-2">
+              <select
+                value={lookupVersion}
+                onChange={(e) => setLookupVersion(e.target.value)}
+                className="bg-[#f5f0e8] dark:bg-[#110f0d] text-[#8a7f72] dark:text-[#a49888] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm py-1.5 px-2.5 text-xs font-sans tracking-wide focus:outline-none cursor-pointer"
+              >
+                <option value="kjv">KJV (King James)</option>
+                <option value="web">WEB (World English)</option>
+                <option value="bbe">BBE (Basic English)</option>
+              </select>
+              
+              <button
+                onClick={handleLookupSearch}
+                className="bg-[#c9a96e] hover:bg-[#b09158] text-[#faf8f4] rounded-sm px-3.5 py-1.5 text-xs font-sans font-medium transition-colors cursor-pointer"
+              >
+                Search
+              </button>
+            </div>
+          </div>
+
+          {/* Results Area */}
+          <div className="p-6 overflow-y-auto custom-scrollbar flex-1 bg-white dark:bg-[#1a1815]">
+            {lookupLoading ? (
+              <div className="flex justify-center py-8">
+                <span className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : lookupError ? (
+              <p className="text-xs text-red-500 font-sans text-center py-4">{lookupError}</p>
+            ) : lookupResult ? (
+              <div className="animate-fade-in">
+                <p className="text-[10px] tracking-[0.2em] uppercase font-sans text-[#c9a96e] font-semibold mb-3 border-b border-[#e8e3da]/40 pb-1.5 select-none">
+                  {lookupResult.reference} ({lookupVersion.toUpperCase()})
+                </p>
+                
+                {lookupResult.verses ? (
+                  <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf]">
+                    {lookupResult.verses.map((v: any) => (
+                      <span key={v.verse} className="mr-1.5 inline">
+                        <sup className="text-[#c9a96e] font-semibold mr-0.5 select-none" style={{ fontSize: '0.75em' }}>
+                          {v.verse}
+                        </sup>
+                        {v.text.trim()}{' '}
+                      </span>
+                    ))}
+                  </p>
+                ) : (
+                  <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf] whitespace-pre-line">
+                    {lookupResult.text.trim()}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-[#a49888] font-sans text-center py-8 select-none">
+                Type a scripture passage above to start reading.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     )}
     </>
   );
