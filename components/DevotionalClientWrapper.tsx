@@ -857,16 +857,16 @@ export default function DevotionalClientWrapper({
                       if (match) {
                         const [, verseNum, verseText] = match;
                         return (
-                          <span key={i} className="mr-1.5">
+                          <span key={i} className="mr-1.5 inline">
                             <sup className="text-[#c9a96e] font-semibold mr-0.5" style={{ fontSize: '0.7em' }}>{verseNum}</sup>
                             {renderHighlightedText(verseText)}
                           </span>
                         );
                       }
                       return (
-                        <span key={i} className="mr-1.5">
+                        <div key={i} className="mt-1.5 mb-0.5 pl-3 border-l-2 border-[#c9a96e]/20 ml-1">
                           {renderHighlightedText(v)}
-                        </span>
+                        </div>
                       );
                     })}
                   </div>
@@ -1178,27 +1178,27 @@ export default function DevotionalClientWrapper({
     {activeVerseModal && (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setActiveVerseModal(null)}>
         <div 
-          className="relative w-full max-w-sm bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden"
+          className="relative w-full max-w-lg bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden max-h-[85vh] md:max-h-[80vh]"
           onClick={e => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-5 py-3 border-b border-[#e8e3da] dark:border-[#3a3530] bg-[#f5f0e8] dark:bg-[#1a1815]">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-[#e8e3da] dark:border-[#3a3530] bg-[#f5f0e8] dark:bg-[#1a1815] shrink-0">
             <span className="text-[10px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans font-semibold">
               {activeVerseModal.reference}
             </span>
             <button
               onClick={() => setActiveVerseModal(null)}
-              className="p-1.5 hover:bg-[#c9a96e]/10 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors"
+              className="p-1.5 hover:bg-[#c9a96e]/10 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors cursor-pointer"
             >
               <X size={14} />
             </button>
           </div>
-          <div className="p-6">
+          <div className="p-6 overflow-y-auto">
             {!activeVerseModal.text ? (
               <div className="flex justify-center py-6">
                 <span className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
               </div>
             ) : (
-              <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf]">
+              <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf] whitespace-pre-line">
                 {activeVerseModal.text.trim()}
               </p>
             )}

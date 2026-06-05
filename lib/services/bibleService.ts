@@ -160,8 +160,9 @@ export async function fetchVerses(
   // Format as "verseNum text" per line, matching the existing verse display style
   return filteredVerses
     .map(v => {
-      // Clean up HTML tags (<br>, <S>1234</S> strong's numbers, etc)
-      const cleanText = v.text.replace(/<[^>]+>/g, '').trim();
+      // Preserve <br> tags by converting them to \n, then clean up other HTML tags
+      let cleanText = v.text.replace(/<br\s*\/?>/gi, '\n');
+      cleanText = cleanText.replace(/<[^>]+>/g, '').trim();
       return `${v.verse} ${cleanText}`;
     })
     .join('\n');
