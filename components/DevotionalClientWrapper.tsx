@@ -1210,16 +1210,32 @@ export default function DevotionalClientWrapper({
                 <span className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
               </div>
             ) : activeVerseModal.verses ? (
-              <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf]">
-                {activeVerseModal.verses.map((v) => (
-                  <span key={v.verse} className="mr-1.5 inline">
-                    <sup className="text-[#c9a96e] font-semibold mr-0.5 select-none" style={{ fontSize: '0.75em' }}>
-                      {v.verse}
-                    </sup>
-                    {v.text.trim()}{' '}
-                  </span>
-                ))}
-              </p>
+              <div className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf] space-y-3.5">
+                {activeVerseModal.verses.map((v) => {
+                  const lines = v.text.split('\n').map(l => l.trim()).filter(Boolean);
+                  return (
+                    <div key={v.verse} className="pl-1">
+                      {lines.map((line, lineIndex) => {
+                        if (lineIndex === 0) {
+                          return (
+                            <div key={lineIndex} className="inline-block w-full">
+                              <sup className="text-[#c9a96e] font-semibold mr-1.5 select-none" style={{ fontSize: '0.75em' }}>
+                                {v.verse}
+                              </sup>
+                              {line}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div key={lineIndex} className="pl-3.5 text-[14px] text-[#8a7f72]/90 dark:text-[#a49888]/90 italic border-l-2 border-[#c9a96e]/20 mt-1 ml-1.5">
+                            {line}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf] whitespace-pre-line">
                 {activeVerseModal.text.trim()}
