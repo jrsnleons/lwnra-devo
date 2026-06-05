@@ -106,6 +106,7 @@ export default function DevotionalClientWrapper({
   // Font Size states & Streaks
   const [fontSize, setFontSize] = useState<number>(14);
   const [streak, setStreak] = useState<number>(0);
+  const [isFocused, setIsFocused] = useState(false);
   const [fontTheme, setFontTheme] = useState<'sans' | 'serif'>('serif');
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -726,20 +727,41 @@ export default function DevotionalClientWrapper({
 
       {/* ── DESKTOP TWO-COLUMN WRAPPER ─────────────────────────────────── */}
       {/* Mobile: single column stack. Desktop (lg+): sidebar + content */}
-      <div className="lg:flex lg:min-h-screen lg:max-w-6xl lg:mx-auto">
+      <div className="lg:flex lg:min-h-screen lg:max-w-6xl lg:mx-auto relative">
 
       {/* ══════════════════════════════════════════════════════════════════
           LEFT SIDEBAR — desktop only (hidden on mobile)
           Sticky so it stays in view while user scrolls the article
       ══════════════════════════════════════════════════════════════════ */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-72 xl:w-80 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-[#e8e3da] dark:lg:border-[#2a2520] lg:bg-[#fdfbf7] dark:lg:bg-[#161411] lg:overflow-y-auto lg:px-6 lg:py-8 lg:space-y-6">
+      {/* Focus-mode tab — always visible on desktop, lets user re-open sidebar */}
+      {isFocused && (
+        <button
+          onClick={() => setIsFocused(false)}
+          className="hidden lg:flex fixed left-0 top-1/2 -translate-y-1/2 z-50 flex-col items-center gap-1 px-1.5 py-3 bg-[#fdfbf7] dark:bg-[#161411] border border-l-0 border-[#e8e3da] dark:border-[#2a2520] rounded-r-sm text-[#c9a96e]/60 hover:text-[#c9a96e] transition-colors shadow-sm"
+          title="Show Sidebar"
+        >
+          <ChevronRight size={12} />
+        </button>
+      )}
+      <aside className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-[#e8e3da] dark:lg:border-[#2a2520] lg:bg-[#fdfbf7] dark:lg:bg-[#161411] lg:overflow-y-auto lg:px-6 lg:py-8 lg:space-y-6 transition-all duration-300 ${isFocused ? 'lg:w-0 lg:px-0 lg:overflow-hidden lg:border-r-0' : 'lg:w-72 xl:w-80'}` }>
 
-        {/* Brand */}
+        {/* Brand + Focus toggle */}
         <div className="space-y-1">
-          <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
-          <h1 className="text-2xl font-normal leading-tight">
-            LWNRA<br /><span className="italic text-[#c9a96e]">Devotionals</span>
-          </h1>
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
+              <h1 className="text-2xl font-normal leading-tight">
+                LWNRA<br /><span className="italic text-[#c9a96e]">Devotionals</span>
+              </h1>
+            </div>
+            <button
+              onClick={() => setIsFocused(true)}
+              className="mt-1 p-1.5 text-[#c4b8a8] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 rounded-sm transition-colors"
+              title="Focus Mode — hide sidebar"
+            >
+              <ChevronLeft size={14} />
+            </button>
+          </div>
           {isOffline && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 mt-1 text-[9px] font-sans font-semibold tracking-wider text-[#c9a96e] border border-[#c9a96e]/20 bg-[#c9a96e]/5 rounded-sm">
               <span className="w-1.5 h-1.5 bg-[#c9a96e] rounded-full animate-pulse" />
@@ -875,23 +897,36 @@ export default function DevotionalClientWrapper({
 
         <div className="h-px bg-gradient-to-r from-[#c9a96e]/20 to-transparent" />
 
-        {/* Streak + Notifications + Theme */}
+        {/* Announcement — sidebar (desktop only) */}
+        {announcementActive && announcementText && !isAnnouncementDismissed && (
+          <div className="relative p-3 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815]">
+            <p className="text-[9px] tracking-[0.2em] uppercase text-[#c9a96e] font-sans mb-1">Announcement</p>
+            <p className="text-[11px] font-sans leading-relaxed text-[#5a5550] dark:text-[#a49888] pr-4">
+              {announcementText}
+            </p>
+            <button
+              onClick={handleDismissBanner}
+              className="absolute right-2 top-2 p-1 text-[#c4b8a8] hover:text-[#c9a96e] rounded-sm transition-colors"
+              title="Dismiss"
+            >
+              <X size={11} />
+            </button>
+          </div>
+        )}
+
+        {/* Notifications + Theme + subtle streak */}
         <div className="space-y-3">
-          {streak > 0 && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-sm bg-[#c9a96e]/5 border border-[#c9a96e]/15">
-              <span className="text-lg leading-none">🔥</span>
-              <div>
-                <p className="text-[10px] font-sans font-semibold text-[#c9a96e] tracking-wider">{streak}-Day Streak</p>
-                <p className="text-[9px] font-sans text-[#8a7f72] leading-tight">Keep it up!</p>
-              </div>
-            </div>
-          )}
           <div className="flex items-center gap-2">
             <div className="flex-1">
               <PushNotificationButton />
             </div>
             <ThemeToggle />
           </div>
+          {streak > 0 && (
+            <p className="text-[9px] font-sans text-[#c4b8a8] dark:text-[#6b6560] tracking-wider">
+              {streak}-day reading streak
+            </p>
+          )}
         </div>
 
         {/* Spacer to push footer down */}
@@ -1245,9 +1280,9 @@ export default function DevotionalClientWrapper({
           </div>
         </article>
 
-        {/* Announcement Banner (Card Style) */}
+        {/* Announcement Banner — mobile only (desktop shows in sidebar) */}
         {announcementActive && announcementText && !isAnnouncementDismissed && (
-          <div className="p-5 sm:p-6 border border-[#e8e3da] dark:border-[#3a3530] bg-[#fdfbf7] dark:bg-[#1a1815] shadow-sm rounded-sm flex items-start gap-4 relative animate-fade-in">
+          <div className="lg:hidden p-5 sm:p-6 border border-[#e8e3da] dark:border-[#3a3530] bg-[#fdfbf7] dark:bg-[#1a1815] shadow-sm rounded-sm flex items-start gap-4 relative animate-fade-in">
             <Info size={18} className="text-[#c9a96e] flex-shrink-0 mt-0.5" />
             <div className="flex-1 pr-6">
               <p className="text-[10px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-1.5">Announcement</p>
@@ -1255,7 +1290,7 @@ export default function DevotionalClientWrapper({
                 {announcementText}
               </p>
             </div>
-            <button 
+            <button
               onClick={handleDismissBanner}
               className="absolute right-4 top-4 p-1.5 text-[#8a7f72] hover:bg-[#e8e3da] dark:hover:bg-[#2a2520] hover:text-[#c9a96e] rounded-sm transition-colors"
               title="Dismiss Announcement"
