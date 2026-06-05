@@ -42,30 +42,41 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
     };
   }, [isOpen]);
 
-  const handleLookupSearch = async () => {
+  const handleLookupSearch = async (versionToUse = lookupVersion) => {
     if (!lookupQuery.trim()) return;
     setLookupLoading(true);
     setLookupError(null);
-    setLookupResult(null);
     
     try {
-      const res = await fetch(`/api/bible?reference=${encodeURIComponent(lookupQuery.trim())}&translation=${lookupVersion}`);
+      const res = await fetch(`/api/bible?reference=${encodeURIComponent(lookupQuery.trim())}&translation=${versionToUse}`);
       if (!res.ok) {
-        throw new Error("Scripture passage not found. Check spelling (e.g. John 3:16).");
+        throw new Error("It seems you didn't write it properly. Check spelling (e.g. John 3:16) and try again.");
       }
       const data = await res.json();
+      if (!data.text || data.text.trim() === '' || (data.verses && data.verses.length === 0)) {
+        throw new Error("It seems you didn't write it properly. Check spelling (e.g. John 3:16) and try again.");
+      }
       setLookupResult({
         reference: data.reference,
         text: data.text,
         verses: data.verses
       });
-      localStorage.setItem('lwnra_lookup_version', lookupVersion);
+      localStorage.setItem('lwnra_lookup_version', versionToUse);
     } catch (err: any) {
       setLookupError(err.message || "Failed to load scripture. Please try again.");
+      setLookupResult(null);
     } finally {
       setLookupLoading(false);
     }
   };
+
+  // Re-run lookup when version changes if a result is already shown
+  useEffect(() => {
+    if (isOpen && lookupResult && lookupQuery.trim()) {
+      handleLookupSearch(lookupVersion);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookupVersion]);
 
   if (!isOpen) return null;
 
@@ -134,7 +145,7 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
               <span className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
             </div>
           ) : lookupError ? (
-            <p className="text-xs text-red-500 font-sans text-center py-4">{lookupError}</p>
+            <p className="text-xs text-[#b25b49] dark:text-[#d38b7c] font-sans text-center py-4">{lookupError}</p>
           ) : lookupResult ? (
             <div className="animate-fade-in">
               <p className="text-[10px] tracking-[0.2em] uppercase font-sans text-[#c9a96e] font-semibold mb-3 border-b border-[#e8e3da]/40 pb-1.5 select-none">
@@ -143,8 +154,8 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
               
               {lookupResult.verses ? (
                 <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf]">
-                  {lookupResult.verses.map((v) => (
-                    <span key={v.verse} className="mr-1.5 inline">
+                  {lookupResult.verses.map((v, i) => (
+                    <span key={`${v.verse}-${i}`} className="mr-1.5 inline">
                       <sup className="text-[#c9a96e] font-semibold mr-0.5 select-none" style={{ fontSize: '0.75em' }}>
                         {v.verse}
                       </sup>

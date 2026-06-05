@@ -128,6 +128,14 @@ export default function DevotionalClientWrapper({
 
   const [siteUrl, setSiteUrl] = useState('https://lwnra-devo.vercel.app');
 
+  // Check if we have standard page navigation available
+  const hasOlder = isOffline
+    ? favorites.findIndex(f => f.id === currentDevotional.id) < favorites.length - 1
+    : !!olderUrl;
+  const hasNewer = isOffline
+    ? favorites.findIndex(f => f.id === currentDevotional.id) > 0
+    : !!newerUrl;
+
   // Swipe gesture tracking refs
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -537,6 +545,7 @@ export default function DevotionalClientWrapper({
         
         const buttonEl = (
           <button
+            key={`verse-${index}`}
             onClick={() => handleVerseClick(part)}
             className="text-[#c9a96e] hover:text-[#e8d5a5] underline decoration-[#c9a96e]/30 underline-offset-2 transition-colors cursor-pointer inline font-medium"
             title="Read Verse"
@@ -558,7 +567,7 @@ export default function DevotionalClientWrapper({
                   e.stopPropagation();
                   removeHighlight(matchedHighlight);
                 }}
-                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-red-500 hover:text-white dark:hover:bg-red-500 dark:hover:text-white transition-colors z-30 whitespace-nowrap select-none"
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none"
               >
                 Remove
               </span>
@@ -573,37 +582,41 @@ export default function DevotionalClientWrapper({
 
       const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
       const escaped = sortedHighlights
-        .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
-        .filter(Boolean);
+          .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
+          .filter(Boolean);
 
       if (escaped.length === 0) return part;
 
       const hlRegex = new RegExp(`(${escaped.join('|')})`, 'gi');
       const hlParts = part.split(hlRegex);
 
-      return hlParts.map((hp, hlIndex) => {
-        const isMatched = highlights.some(h => h.toLowerCase() === hp.toLowerCase());
-        if (isMatched) {
-          return (
-            <mark
-              key={`hl-${index}-${hlIndex}`}
-              className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline"
-            >
-              {hp}
-              <span 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeHighlight(hp);
-                }}
-                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-red-500 hover:text-white dark:hover:bg-red-500 dark:hover:text-white transition-colors z-30 whitespace-nowrap select-none"
-              >
-                Remove
-              </span>
-            </mark>
-          );
-        }
-        return hp;
-      });
+      return (
+        <React.Fragment key={`part-hl-group-${index}`}>
+          {hlParts.map((hp, hlIndex) => {
+            const isMatched = highlights.some(h => h.toLowerCase() === hp.toLowerCase());
+            if (isMatched) {
+              return (
+                <mark
+                  key={`hl-${index}-${hlIndex}`}
+                  className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline"
+                >
+                  {hp}
+                  <span 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeHighlight(hp);
+                    }}
+                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none"
+                  >
+                    Remove
+                  </span>
+                </mark>
+              );
+            }
+            return hp;
+          })}
+        </React.Fragment>
+      );
     });
   };
 
@@ -729,14 +742,6 @@ export default function DevotionalClientWrapper({
       </div>
     );
   };
-
-  // Check if we have standard page navigation available
-  const hasOlder = isOffline
-    ? favorites.findIndex(f => f.id === currentDevotional.id) < favorites.length - 1
-    : !!olderUrl;
-  const hasNewer = isOffline
-    ? favorites.findIndex(f => f.id === currentDevotional.id) > 0
-    : !!newerUrl;
 
   // JSON-LD structured data for Google Search rich snippets
   const jsonLd = {
@@ -1041,7 +1046,7 @@ export default function DevotionalClientWrapper({
         </header>
 
         {tokenStatus === 'EXPIRED' && (
-          <div className="flex items-center gap-3 px-4 py-3 rounded-sm bg-red-900/10 border border-red-900/20 text-[#c46b6b]">
+          <div className="flex items-center gap-3 px-4 py-3 rounded-sm bg-[#b25b49]/10 border border-[#b25b49]/20 text-[#b25b49] dark:text-[#d38b7c]">
             <Info size={13} />
             <p className="text-[10px] tracking-[0.18em] uppercase font-sans">Sync Offline</p>
           </div>
@@ -1110,49 +1115,48 @@ export default function DevotionalClientWrapper({
         </nav>
 
         {/* ── Custom Unified Toolbar Container — Mobile only (hidden on desktop sidebar) ── */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-[#fdfbf7] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm shadow-xs mb-4 lg:hidden">
+        <div className="flex items-center justify-between gap-2 p-2 bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm shadow-xs mb-4 lg:hidden">
           {/* Bible Lookup Modal Button */}
           <button
             onClick={() => setIsLookupOpen(true)}
-            className="flex items-center justify-center gap-2 bg-[#faf8f4]/50 dark:bg-[#110f0d]/50 hover:bg-[#c9a96e]/10 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm px-3.5 py-1.5 text-xs font-sans font-semibold transition-all cursor-pointer shadow-xs self-start sm:self-center"
+            className="flex items-center gap-1.5 h-9 px-3 bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-xs font-sans font-semibold transition-all cursor-pointer shadow-xs active:scale-98"
             title="Open Scripture Lookup Tool"
           >
             <Search size={13} className="text-[#c9a96e]" />
-            <span>Bible Lookup</span>
+            <span className="hidden min-[375px]:inline">Lookup</span>
           </button>
 
-          <div className="flex items-center justify-end gap-2 flex-wrap sm:flex-nowrap">
+          <div className="flex items-center gap-1.5">
             {/* Typography Switcher */}
-            <div className="flex items-center border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-1 bg-[#faf8f4]/40 dark:bg-[#110f0d]/40">
-              <button
-                onClick={() => {
-                  const next = fontTheme === 'sans' ? 'serif' : 'sans';
-                  setFontTheme(next);
-                  localStorage.setItem('lwnra_font_theme', next);
-                }}
-                className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                title="Toggle Font Style"
-              >
-                <span className="text-[9px] uppercase tracking-wider text-gray-400 select-none">Font:</span>
-                <span className="font-semibold text-[9px] tracking-wider uppercase">
-                  {fontTheme === 'sans' ? 'Sans' : 'Serif'}
-                </span>
-              </button>
-            </div>
+            <button
+              onClick={() => {
+                const next = fontTheme === 'sans' ? 'serif' : 'sans';
+                setFontTheme(next);
+                localStorage.setItem('lwnra_font_theme', next);
+              }}
+              className="flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm transition-all cursor-pointer text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 active:scale-98"
+              title="Toggle Font Style"
+            >
+              <span className={`font-semibold text-xs ${fontTheme === 'sans' ? 'font-sans' : 'font-serif'}`}>Ag</span>
+            </button>
 
             {/* Font Size Adjuster */}
-            <div className="flex items-center gap-1.5 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-1 bg-[#faf8f4]/40 dark:bg-[#110f0d]/40">
+            <div className="flex items-center h-9 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm overflow-hidden">
               <button
                 onClick={decreaseFontSize}
-                className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors cursor-pointer"
+                className="h-full px-2.5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-xs font-semibold"
                 title="Decrease text size"
               >
                 A-
               </button>
-              <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans px-0.5 select-none">Size</span>
+              <div className="h-4 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
+              <span className="text-[10px] uppercase tracking-wider text-gray-400 font-sans px-2 select-none">
+                {fontSize}px
+              </span>
+              <div className="h-4 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
               <button
                 onClick={increaseFontSize}
-                className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors cursor-pointer"
+                className="h-full px-2.5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-xs font-semibold"
                 title="Increase text size"
               >
                 A+
@@ -1162,25 +1166,23 @@ export default function DevotionalClientWrapper({
             {/* Bookmark */}
             <button
               onClick={toggleFavorite}
-              className={`p-2.5 rounded-sm border transition-all flex items-center justify-center gap-1.5 text-xs font-sans uppercase tracking-wider cursor-pointer ${
+              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 ${
                 isFavorite
                   ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
-                  : 'border-transparent text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20'
+                  : 'border-[#e8e3da] dark:border-[#3a3530] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5'
               }`}
               title={isFavorite ? "Saved" : "Save"}
             >
               <Heart size={14} fill={isFavorite ? GOLD : 'transparent'} className={isFavorite ? 'animate-pulse' : ''} />
-              <span className="hidden sm:inline">{isFavorite ? 'Saved' : 'Save'}</span>
             </button>
 
             {/* Share */}
             <button
               onClick={handleShare}
-              className="p-2.5 rounded-sm text-xs font-sans uppercase tracking-wider text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 border border-transparent hover:border-[#c9a96e]/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 transition-all cursor-pointer active:scale-98"
               title="Share Devotional"
             >
               <Share2 size={14} />
-              <span className="hidden sm:inline">Share</span>
             </button>
           </div>
         </div>
@@ -1570,7 +1572,7 @@ export default function DevotionalClientWrapper({
                             setFavorites(updated);
                             localStorage.setItem('lwnra_favorites', JSON.stringify(updated));
                           }}
-                          className="p-1 text-gray-300 hover:text-red-400 rounded-sm ml-2 cursor-pointer transition-colors"
+                          className="p-1 text-gray-300 hover:text-[#b25b49] dark:hover:text-[#d38b7c] rounded-sm ml-2 cursor-pointer transition-colors"
                           title="Remove Favorite"
                         >
                           <X size={14} />
@@ -1643,8 +1645,8 @@ export default function DevotionalClientWrapper({
               </div>
             ) : activeVerseModal.verses ? (
               <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf]">
-                {activeVerseModal.verses.map((v) => (
-                  <span key={v.verse} className="mr-1.5 inline">
+                {activeVerseModal.verses.map((v, i) => (
+                  <span key={`${v.verse}-${i}`} className="mr-1.5 inline">
                     <sup className="text-[#c9a96e] font-semibold mr-0.5 select-none" style={{ fontSize: '0.75em' }}>
                       {v.verse}
                     </sup>

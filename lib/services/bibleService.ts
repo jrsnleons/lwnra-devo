@@ -79,9 +79,6 @@ const BOOK_MAP: Record<string, number> = {
   'revelation': 66, 'rev': 66, 'revelations': 66,
 };
 
-/**
- * Parse a scripture reference like "1 John 4:9-16" into structured components
- */
 export function parseScriptureReference(reference: string): {
   bookId: number;
   chapter: number;
@@ -90,17 +87,17 @@ export function parseScriptureReference(reference: string): {
 } | null {
   if (!reference || reference === 'Scripture Reading') return null;
 
-  // Match patterns like "1 John 4:9-16", "Psalm 23:1-6", "Romans 8:28"
+  // Match patterns like "1 John 4:9-16", "Psalm 23:1-6", "Romans 8:28", or just "John 3"
   const match = reference.match(
-    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+):(\d+)(?:\s*-\s*(\d+))?$/
+    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*-\s*(\d+))?)?$/
   );
 
   if (!match) return null;
 
   const bookName = match[1].trim().toLowerCase();
   const chapter = parseInt(match[2], 10);
-  const startVerse = parseInt(match[3], 10);
-  const endVerse = match[4] ? parseInt(match[4], 10) : startVerse;
+  const startVerse = match[3] ? parseInt(match[3], 10) : 1;
+  const endVerse = match[4] ? parseInt(match[4], 10) : (match[3] ? parseInt(match[3], 10) : 999);
 
   const bookId = BOOK_MAP[bookName];
   if (!bookId) return null;
