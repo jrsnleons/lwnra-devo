@@ -17,7 +17,10 @@ import {
   X,
   Bookmark,
   ChevronDown,
-  Info
+  Info,
+  Search,
+  ArrowUp,
+  Copy
 } from 'lucide-react';
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -104,6 +107,8 @@ export default function DevotionalClientWrapper({
   const [streak, setStreak] = useState<number>(0);
   const [fontTheme, setFontTheme] = useState<'sans' | 'serif'>('serif');
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(false);
   const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
   const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
   const [isTranslationDropdownOpen, setIsTranslationDropdownOpen] = useState(false);
@@ -314,6 +319,12 @@ export default function DevotionalClientWrapper({
       } else {
         setScrollProgress(0);
       }
+
+      if (window.scrollY > 300) {
+        setShowScrollTop(true);
+      } else {
+        setShowScrollTop(false);
+      }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
@@ -392,6 +403,24 @@ export default function DevotionalClientWrapper({
     const updated = highlights.filter(h => h.toLowerCase() !== text.toLowerCase());
     setHighlights(updated);
     localStorage.setItem(`lwnra_highlights_${currentDevotional.id}`, JSON.stringify(updated));
+  };
+
+  const handleQuickShare = async () => {
+    if (!selectedText || !currentDevotional) return;
+    
+    const formattedQuote = `"${selectedText}"\n— ${currentDevotional.title} | LWNRA Devotionals`;
+    
+    try {
+      await navigator.clipboard.writeText(formattedQuote);
+      setCopySuccess(true);
+      setTimeout(() => {
+        setCopySuccess(false);
+        setSelectedText('');
+        window.getSelection()?.removeAllRanges();
+      }, 1200);
+    } catch (err) {
+      console.error("Failed to copy text: ", err);
+    }
   };
 
   // Fetch Verse on Click
@@ -902,6 +931,24 @@ export default function DevotionalClientWrapper({
                     className="leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 text-[#8a7f72] dark:text-[#a49888] bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content"
                     style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                   >
+                    {/* Mini Lookup Bar */}
+                    <div className="mb-3.5 flex items-center gap-2 border-b border-[#c9a96e]/15 pb-2.5">
+                      <Search size={12} className="text-[#c9a96e]/60 flex-shrink-0" />
+                      <input 
+                        type="text"
+                        placeholder="Quick scripture lookup (e.g., John 3:16)..."
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            const val = e.currentTarget.value.trim();
+                            if (val) {
+                              handleVerseClick(val);
+                              e.currentTarget.value = '';
+                            }
+                          }
+                        }}
+                        className="w-full bg-transparent border-none outline-none text-xs font-sans text-[#8a7f72] dark:text-[#a49888] placeholder-[#c4b8a8]/70 focus:ring-0 p-0"
+                      />
+                    </div>
                     {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => {
                       // Extract verse number and text
                       const match = v.match(/^(\d+)\s+(.*)$/);
@@ -1210,19 +1257,32 @@ export default function DevotionalClientWrapper({
       )}
     </main>
 
-    {/* Floating Highlighter Tooltip */}
+    {/* Floating Highlighter / Share Tooltip */}
     {selectedText && selectionCoords && (
-      <button
-        className="fixed z-50 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a1612] dark:bg-[#e8e0d0] text-[#faf8f4] dark:text-[#0c0b09] shadow-lg text-xs font-sans font-semibold tracking-wider cursor-pointer hover:scale-105 transition-all duration-150 ease-out border border-[#c9a96e]/30"
+      <div
+        className="fixed z-50 -translate-x-1/2 flex items-center bg-[#faf8f4] dark:bg-[#161411] text-[#8a7f72] dark:text-[#a49888] shadow-xl rounded-sm border border-[#e8e3da] dark:border-[#2a2520] divide-x divide-[#e8e3da] dark:divide-[#2a2520] overflow-hidden"
         style={{ top: `${selectionCoords.top}px`, left: `${selectionCoords.left}px` }}
         onMouseDown={(e) => {
           e.preventDefault(); // Keep selection active
         }}
-        onClick={addHighlight}
       >
-        <span className="w-2.5 h-2.5 rounded-full bg-[#c9a96e]" />
-        Highlight
-      </button>
+        <button
+          onClick={addHighlight}
+          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
+          title="Highlight selected text"
+        >
+          <span className="w-2 h-2 rounded-full bg-[#c9a96e]" />
+          Highlight
+        </button>
+        <button
+          onClick={handleQuickShare}
+          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
+          title="Copy formatted quote to clipboard"
+        >
+          <Copy size={11} className="text-[#c9a96e]" />
+          {copySuccess ? 'Copied!' : 'Share'}
+        </button>
+      </div>
     )}
 
     {/* Verse Modal */}
@@ -1267,6 +1327,17 @@ export default function DevotionalClientWrapper({
           </div>
         </div>
       </div>
+    )}
+
+    {/* Scroll to Top Button */}
+    {showScrollTop && (
+      <button
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        className="fixed bottom-6 right-6 z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in"
+        title="Scroll to Top"
+      >
+        <ArrowUp size={15} />
+      </button>
     )}
     </>
   );
