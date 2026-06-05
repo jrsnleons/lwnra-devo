@@ -776,68 +776,89 @@ export default function DevotionalClientWrapper({
           )}
         </nav>
 
-        {/* ── Toolbar Option Overlay ────────────────────────────────────── */}
-        <div className="flex justify-end gap-2 border-b border-[#e8e3da]/60 dark:border-[#3a3530]/60 pb-2">
-          {/* Typography Switcher */}
-          <div className="flex items-center gap-1 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-0.5 self-center">
-            <button
-              onClick={() => {
-                const next = fontTheme === 'sans' ? 'serif' : 'sans';
-                setFontTheme(next);
-                localStorage.setItem('lwnra_font_theme', next);
+        {/* ── Custom Unified Toolbar Container ──────────────────────────── */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-[#fdfbf7] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] rounded-sm shadow-xs mb-4">
+          {/* Lookup Input */}
+          <div className="flex items-center gap-2 bg-[#faf8f4]/60 dark:bg-[#110f0d]/60 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2.5 py-1.5 flex-1 sm:max-w-[200px] md:max-w-[240px]">
+            <Search size={12} className="text-[#c9a96e]/70 flex-shrink-0" />
+            <input 
+              type="text"
+              placeholder="Bible lookup (e.g. John 3:16)..."
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const val = e.currentTarget.value.trim();
+                  if (val) {
+                    handleVerseClick(val);
+                    e.currentTarget.value = '';
+                  }
+                }
               }}
-              className="p-1 text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-              title="Toggle Font Style (Serif / Sans)"
-            >
-              <span className="text-[9px] uppercase tracking-wider text-gray-400 select-none">Font:</span>
-              <span className="font-semibold text-[9px] tracking-wider uppercase">
-                {fontTheme === 'sans' ? 'Sans' : 'Serif'}
-              </span>
-            </button>
+              className="w-full bg-transparent border-none outline-none text-xs font-sans text-[#8a7f72] dark:text-[#a49888] placeholder-[#c4b8a8]/80 focus:ring-0 p-0"
+            />
           </div>
 
-          {/* Font Size Adjuster */}
-          <div className="flex items-center gap-1 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-0.5 self-center">
+          <div className="flex items-center justify-end gap-2 flex-wrap sm:flex-nowrap">
+            {/* Typography Switcher */}
+            <div className="flex items-center border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-1 bg-[#faf8f4]/40 dark:bg-[#110f0d]/40">
+              <button
+                onClick={() => {
+                  const next = fontTheme === 'sans' ? 'serif' : 'sans';
+                  setFontTheme(next);
+                  localStorage.setItem('lwnra_font_theme', next);
+                }}
+                className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                title="Toggle Font Style"
+              >
+                <span className="text-[9px] uppercase tracking-wider text-gray-400 select-none">Font:</span>
+                <span className="font-semibold text-[9px] tracking-wider uppercase">
+                  {fontTheme === 'sans' ? 'Sans' : 'Serif'}
+                </span>
+              </button>
+            </div>
+
+            {/* Font Size Adjuster */}
+            <div className="flex items-center gap-1.5 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-1 bg-[#faf8f4]/40 dark:bg-[#110f0d]/40">
+              <button
+                onClick={decreaseFontSize}
+                className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors cursor-pointer"
+                title="Decrease text size"
+              >
+                A-
+              </button>
+              <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans px-0.5 select-none">Size</span>
+              <button
+                onClick={increaseFontSize}
+                className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors cursor-pointer"
+                title="Increase text size"
+              >
+                A+
+              </button>
+            </div>
+
+            {/* Bookmark */}
             <button
-              onClick={decreaseFontSize}
-              className="p-1 text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors"
-              title="Decrease text size"
+              onClick={toggleFavorite}
+              className={`p-2.5 rounded-sm border transition-all flex items-center justify-center gap-1.5 text-xs font-sans uppercase tracking-wider cursor-pointer ${
+                isFavorite
+                  ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
+                  : 'border-transparent text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20'
+              }`}
+              title={isFavorite ? "Saved" : "Save"}
             >
-              A-
+              <Heart size={14} fill={isFavorite ? GOLD : 'transparent'} className={isFavorite ? 'animate-pulse' : ''} />
+              <span className="hidden sm:inline">{isFavorite ? 'Saved' : 'Save'}</span>
             </button>
-            <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans px-1 select-none">Size</span>
+
+            {/* Share */}
             <button
-              onClick={increaseFontSize}
-              className="p-1 text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors"
-              title="Increase text size"
+              onClick={handleShare}
+              className="p-2.5 rounded-sm text-xs font-sans uppercase tracking-wider text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 border border-transparent hover:border-[#c9a96e]/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              title="Share Devotional"
             >
-              A+
+              <Share2 size={14} />
+              <span className="hidden sm:inline">Share</span>
             </button>
           </div>
-
-          {/* Bookmark Favoriting */}
-          <button
-            onClick={toggleFavorite}
-            className={`p-2.5 rounded-sm border transition-all flex items-center justify-center gap-1.5 text-xs font-sans uppercase tracking-widest ${
-              isFavorite
-                ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
-                : 'border-transparent text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20'
-            }`}
-            title={isFavorite ? "Remove from Saved Offline" : "Save Offline (Favorite)"}
-          >
-            <Heart size={15} fill={isFavorite ? GOLD : 'transparent'} className={isFavorite ? 'animate-pulse' : ''} />
-            <span>{isFavorite ? 'Saved' : 'Save'}</span>
-          </button>
-
-          {/* Sharing */}
-          <button
-            onClick={handleShare}
-            className="p-2.5 rounded-sm text-xs font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 border border-transparent hover:border-[#c9a96e]/20 transition-all flex items-center justify-center gap-1.5"
-            title="Share Devotional"
-          >
-            <Share2 size={15} />
-            <span>Share</span>
-          </button>
         </div>
 
         {/* ── Main Devotional Content ──────────────────────────────────── */}
@@ -931,24 +952,6 @@ export default function DevotionalClientWrapper({
                     className="leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 text-[#8a7f72] dark:text-[#a49888] bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content"
                     style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                   >
-                    {/* Mini Lookup Bar */}
-                    <div className="mb-3.5 flex items-center gap-2 border-b border-[#c9a96e]/15 pb-2.5">
-                      <Search size={12} className="text-[#c9a96e]/60 flex-shrink-0" />
-                      <input 
-                        type="text"
-                        placeholder="Quick scripture lookup (e.g., John 3:16)..."
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            const val = e.currentTarget.value.trim();
-                            if (val) {
-                              handleVerseClick(val);
-                              e.currentTarget.value = '';
-                            }
-                          }
-                        }}
-                        className="w-full bg-transparent border-none outline-none text-xs font-sans text-[#8a7f72] dark:text-[#a49888] placeholder-[#c4b8a8]/70 focus:ring-0 p-0"
-                      />
-                    </div>
                     {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => {
                       // Extract verse number and text
                       const match = v.match(/^(\d+)\s+(.*)$/);
