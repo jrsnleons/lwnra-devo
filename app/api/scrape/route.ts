@@ -4,6 +4,7 @@ import { DevotionalService } from '@/lib/services/devotionalService';
 import { fetchAndCacheScripture } from '@/lib/services/bibleService';
 import { jwtVerify } from 'jose';
 import { prisma } from '@/lib/db';
+import { revalidatePath } from 'next/cache';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 const PAGE_ID = '164421594332429';
@@ -114,9 +115,18 @@ async function runScraperPipeline() {
       }
     }
 
-    // Pruning removed to maintain archive
+    // Prune old devotionals (retaining last 180 days to stay within Neon free tier limits)
+    try {
+      await DevotionalService.pruneOldDevotionals(180);
+    } catch (pruneErr) {
+      console.error("Failed to prune old devotionals:", pruneErr);
+    }
+
     await DevotionalService.updateTokenStatus('ACTIVE');
     await DevotionalService.logCronExecution('SUCCESS', parsedItems.length);
+
+    // Revalidate landing page cache for on-demand ISR
+    revalidatePath('/');
 
     return NextResponse.json({ 
       success: true, 

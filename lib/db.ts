@@ -1,18 +1,13 @@
 import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import pg from 'pg';
+import { PrismaNeon } from '@prisma/adapter-neon';
 
 const prismaClientSingleton = () => {
-  // 1. Initialize a native connection pool to Neon
-  const pool = new pg.Pool({ 
-    connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false }
+  // Pass the connection config directly to the adapter
+  const adapter = new PrismaNeon({ 
+    connectionString: process.env.DATABASE_URL 
   });
-  
-  // 2. Wrap it with the Prisma 7 adapter layer
-  const adapter = new PrismaPg(pool);
 
-  // 3. Pass the adapter directly to the Client options
+  // Pass the adapter directly to the Client options
   return new PrismaClient({ adapter });
 };
 
