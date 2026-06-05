@@ -52,7 +52,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
       const middleBlockMatch = text.match(/REFLECT & APPLY[\s\S]*?\n\n([\s\S]*?)\n+Prayer/i);
       if (middleBlockMatch) {
         const middleBlock = middleBlockMatch[1].trim();
-        let middleLines = middleBlock.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        const middleLines = middleBlock.split('\n').map(l => l.trim()).filter(l => l.length > 0);
 
         if (middleLines.length > 0) {
           title = middleLines[0];

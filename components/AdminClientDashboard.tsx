@@ -715,7 +715,7 @@ export default function AdminClientDashboard({
                     placeholder={`Enter ${activeVerseTab} verses here...`}
                     className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 font-serif text-sm leading-relaxed"
                   />
-                  <p className="text-[9px] text-gray-600 font-sans italic">Note: The "Legacy Verses" field has been hidden in favor of this multi-translation editor.</p>
+                  <p className="text-[9px] text-gray-600 font-sans italic">Note: The &ldquo;Legacy Verses&rdquo; field has been hidden in favor of this multi-translation editor.</p>
                 </div>
               </div>
 

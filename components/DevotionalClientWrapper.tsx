@@ -1071,7 +1071,7 @@ export default function DevotionalClientWrapper({
                 className="px-5 py-4 border border-[#e8e3da] dark:border-[#3a3530] border-l-2 border-l-[#c9a96e]/70 bg-[#fdf8ef] dark:bg-[#161411] italic text-[#8a7f72] dark:text-[#a49888] rounded-sm transition-all duration-200"
                 style={{ fontSize: `${fontSize}px` }}
               >
-                "{currentDevotional.prayer}"
+                &ldquo;{currentDevotional.prayer}&rdquo;
               </blockquote>
             </section>
           </div>
@@ -1268,7 +1268,7 @@ export default function DevotionalClientWrapper({
                       <Bookmark size={24} className="mx-auto text-gray-300 dark:text-[#6b6560] stroke-1" />
                       <p className="text-sm italic text-gray-400">No devotionals bookmarked yet.</p>
                       <p className="text-xs text-gray-400 leading-relaxed font-sans max-w-xs mx-auto">
-                        Tap "Save" on your favorite devotionals to read them here offline anytime!
+                        Tap &ldquo;Save&rdquo; on your favorite devotionals to read them here offline anytime!
                       </p>
                     </div>
                   ) : (
