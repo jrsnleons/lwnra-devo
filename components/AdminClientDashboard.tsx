@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import ManualFetchButton from '@/app/admin/ManualFetchButton';
+import BackfillButton from '@/app/admin/BackfillButton';
 import LogoutButton from '@/app/admin/LogoutButton';
 import ExecutionHistory from '@/app/admin/ExecutionHistory';
 import { 
@@ -249,8 +250,9 @@ export default function AdminClientDashboard({
                 <LogoutButton />
               </div>
             </div>
-            <div className="flex-shrink-0 mt-1">
+            <div className="flex-shrink-0 mt-1 flex gap-2">
               <ManualFetchButton />
+              <BackfillButton />
             </div>
           </div>
 

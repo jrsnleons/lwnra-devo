@@ -64,7 +64,7 @@ interface DevotionalClientWrapperProps {
   announcementText?: string;
 }
 
-const TRANSLATION_ORDER = ['ESV', 'NIV', 'NLT'] as const;
+const TRANSLATION_ORDER = ['ESV', 'NIV', 'NLT', 'KJV'] as const;
 
 export default function DevotionalClientWrapper({
   initialDevotional,
