@@ -20,10 +20,7 @@ import {
   Info,
   Search,
   ArrowUp,
-  Copy,
-  Volume2,
-  VolumeX,
-  Pause
+  Copy
 } from 'lucide-react';
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -129,22 +126,6 @@ export default function DevotionalClientWrapper({
   const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null; verses?: { verse: number; text: string }[] } | null>(null);
 
   const [siteUrl, setSiteUrl] = useState('https://lwnra-devo.vercel.app');
-
-  // Text-To-Speech (SpeechSynthesis) States
-  const [isPlayingSpeech, setIsPlayingSpeech] = useState(false);
-  const [isPausedSpeech, setIsPausedSpeech] = useState(false);
-  const speechUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-
-  // Clean up active speech when navigating devotionals
-  useEffect(() => {
-    return () => {
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-        setIsPlayingSpeech(false);
-        setIsPausedSpeech(false);
-      }
-    };
-  }, [currentDevotional]);
   
   // Check online status and load favorites
   useEffect(() => {
@@ -236,79 +217,6 @@ export default function DevotionalClientWrapper({
       localStorage.setItem('lwnra_font_size', next.toString());
       return next;
     });
-  };
-
-  // Handle text-to-speech narration
-  const handleSpeechToggle = () => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) {
-      alert("Text-to-speech is not supported in this browser.");
-      return;
-    }
-
-    if (isPlayingSpeech) {
-      if (isPausedSpeech) {
-        window.speechSynthesis.resume();
-        setIsPausedSpeech(false);
-      } else {
-        window.speechSynthesis.pause();
-        setIsPausedSpeech(true);
-      }
-    } else {
-      window.speechSynthesis.cancel();
-
-      // Clean HTML tags and parse scripture and lines for clean reading
-      const cleanExposition = currentDevotional.content
-        .replace(/<[^>]+>/g, '')
-        .trim();
-        
-      const cleanPrayer = currentDevotional.prayer
-        .replace(/<[^>]+>/g, '')
-        .trim();
-
-      const textToRead = `
-        Today's Daily Word devotional is titled: ${currentDevotional.title}.
-        Scripture reading from ${currentDevotional.scripture}.
-        Exposition: ${cleanExposition}
-        Let us pray: ${cleanPrayer}
-      `;
-
-      const utterance = new SpeechSynthesisUtterance(textToRead);
-      utterance.rate = 0.95; // Clear reading pace
-      utterance.pitch = 1.0;
-
-      // Find a clean natural English voice
-      const voices = window.speechSynthesis.getVoices();
-      const preferredVoice = voices.find(v => 
-        v.lang.startsWith('en-US') && (v.name.includes('Natural') || v.name.includes('Google'))
-      ) || voices.find(v => v.lang.startsWith('en'));
-      
-      if (preferredVoice) {
-        utterance.voice = preferredVoice;
-      }
-
-      utterance.onend = () => {
-        setIsPlayingSpeech(false);
-        setIsPausedSpeech(false);
-      };
-
-      utterance.onerror = () => {
-        setIsPlayingSpeech(false);
-        setIsPausedSpeech(false);
-      };
-
-      speechUtteranceRef.current = utterance;
-      setIsPlayingSpeech(true);
-      setIsPausedSpeech(false);
-      window.speechSynthesis.speak(utterance);
-    }
-  };
-
-  const handleSpeechStop = () => {
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-      setIsPlayingSpeech(false);
-      setIsPausedSpeech(false);
-    }
   };
 
   // Lock body scroll when any modal is open
@@ -952,34 +860,6 @@ export default function DevotionalClientWrapper({
               >
                 A+
               </button>
-            </div>
-
-            {/* Audio Narration / Listen */}
-            <div className="flex items-center gap-1 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-1.5 py-0.5 bg-[#faf8f4]/40 dark:bg-[#110f0d]/40">
-              <button
-                onClick={handleSpeechToggle}
-                className="p-1.5 rounded-xs transition-colors flex items-center gap-1.5 text-[10px] font-sans font-semibold uppercase tracking-wider cursor-pointer text-[#8a7f72] hover:text-[#c9a96e]"
-                title={isPlayingSpeech ? (isPausedSpeech ? "Resume Devotional Narration" : "Pause Devotional Narration") : "Listen to Devotional"}
-              >
-                {isPlayingSpeech && !isPausedSpeech ? (
-                  <Pause size={12} className="text-[#c9a96e]" />
-                ) : (
-                  <Volume2 size={12} className={isPlayingSpeech && isPausedSpeech ? "animate-pulse text-[#c9a96e]" : "text-[#8a7f72]"} />
-                )}
-                <span className="text-[9px] uppercase tracking-wider">
-                  {isPlayingSpeech ? (isPausedSpeech ? 'Resume' : 'Pause') : 'Listen'}
-                </span>
-              </button>
-              
-              {isPlayingSpeech && (
-                <button
-                  onClick={handleSpeechStop}
-                  className="p-1.5 rounded-xs text-[#8a7f72] hover:text-red-500 hover:bg-red-500/5 transition-colors cursor-pointer animate-fade-in"
-                  title="Stop Narration"
-                >
-                  <VolumeX size={12} />
-                </button>
-              )}
             </div>
 
             {/* Bookmark */}
