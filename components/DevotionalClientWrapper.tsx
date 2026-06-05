@@ -733,20 +733,14 @@ export default function DevotionalClientWrapper({
           LEFT SIDEBAR — desktop only (hidden on mobile)
           Sticky so it stays in view while user scrolls the article
       ══════════════════════════════════════════════════════════════════ */}
-      {/* Focus-mode tab — always visible on desktop, lets user re-open sidebar */}
-      {isFocused && (
-        <button
-          onClick={() => setIsFocused(false)}
-          className="hidden lg:flex fixed left-0 top-1/2 -translate-y-1/2 z-50 flex-col items-center gap-1 px-1.5 py-3 bg-[#fdfbf7] dark:bg-[#161411] border border-l-0 border-[#e8e3da] dark:border-[#2a2520] rounded-r-sm text-[#c9a96e]/60 hover:text-[#c9a96e] transition-colors shadow-sm"
-          title="Show Sidebar"
-        >
-          <ChevronRight size={12} />
-        </button>
-      )}
-      <aside className={isFocused
-        ? 'hidden'
-        : 'hidden lg:flex lg:flex-col lg:w-72 xl:w-80 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-[#e8e3da] dark:lg:border-[#2a2520] lg:bg-[#fdfbf7] dark:lg:bg-[#161411] lg:overflow-y-auto lg:px-6 lg:py-8 lg:space-y-6'
-      }>
+      {/* Sidebar wrapper — animates width to slide in/out smoothly */}
+      {/* overflow-hidden on the wrapper clips content cleanly; aside keeps its full width */}
+      <div
+        className={`hidden lg:block lg:shrink-0 lg:sticky lg:top-0 lg:h-screen overflow-hidden transition-[width] duration-300 ease-in-out ${
+          isFocused ? 'w-0' : 'w-72 xl:w-80'
+        }`}
+      >
+      <aside className="flex flex-col w-72 xl:w-80 h-full border-r border-[#e8e3da] dark:border-[#2a2520] bg-[#fdfbf7] dark:bg-[#161411] overflow-y-auto px-6 py-8 space-y-6">
 
 
         {/* Brand + Focus toggle */}
@@ -926,11 +920,6 @@ export default function DevotionalClientWrapper({
             </div>
             <ThemeToggle />
           </div>
-          {streak > 0 && (
-            <p className="text-[9px] font-sans text-[#c4b8a8] dark:text-[#6b6560] tracking-wider">
-              {streak}-day reading streak
-            </p>
-          )}
         </div>
 
         {/* Spacer to push footer down */}
@@ -948,11 +937,23 @@ export default function DevotionalClientWrapper({
           </p>
         </div>
       </aside>
+      </div> {/* end sidebar wrapper */}
+
+      {/* Focus-mode re-open tab — slides in from left when sidebar is hidden */}
+      <button
+        onClick={() => setIsFocused(false)}
+        className={`hidden lg:flex fixed left-0 top-1/2 -translate-y-1/2 z-50 flex-col items-center gap-1 px-1.5 py-3 bg-[#fdfbf7] dark:bg-[#161411] border border-l-0 border-[#e8e3da] dark:border-[#2a2520] rounded-r-sm text-[#c9a96e]/60 hover:text-[#c9a96e] transition-all duration-200 shadow-sm ${
+          isFocused ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        title="Show Sidebar"
+      >
+        <ChevronRight size={12} />
+      </button>
 
       {/* ══════════════════════════════════════════════════════════════════
           MAIN CONTENT COLUMN (mobile: full width, desktop: flex-1)
       ══════════════════════════════════════════════════════════════════ */}
-      <div className="lg:flex-1 lg:min-w-0">
+      <div className="lg:flex-1 lg:min-w-0 transition-all duration-300">
 
       {/* ── MOBILE-ONLY content area (hidden on lg+, replaced by sidebar) */}
       {/* All content below here stays as-is for mobile */}
