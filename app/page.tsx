@@ -161,15 +161,47 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   }));
 
   return (
-    <DevotionalClientWrapper
-      initialDevotional={serializedDevotional}
-      allDevotionalsList={serializedAllDevotionals}
-      olderUrl={olderUrl}
-      newerUrl={newerUrl}
-      tokenStatus={tokenStatus}
-      scriptureTranslations={scriptureVerses}
-      announcementActive={announcementActive}
-      announcementText={announcementText}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": serializedDevotional.title || "LWNRA Daily Devotional",
+            "description": serializedDevotional.content.substring(0, 150) + "...",
+            "datePublished": serializedDevotional.createdTime,
+            "dateModified": serializedDevotional.fetchedAt,
+            "mainEntityOfPage": {
+              "@type": "WebPage",
+              "@id": `https://lwnra-devo.vercel.app/?id=${serializedDevotional.id}`
+            },
+            "author": {
+              "@type": "Organization",
+              "name": "Living Word NRA",
+              "url": "https://lwnra-devo.vercel.app"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Living Word NRA",
+              "logo": {
+                "@type": "ImageObject",
+                "url": "https://lwnra-devo.vercel.app/icon.png"
+              }
+            }
+          })
+        }}
+      />
+      <DevotionalClientWrapper
+        initialDevotional={serializedDevotional}
+        allDevotionalsList={serializedAllDevotionals}
+        olderUrl={olderUrl}
+        newerUrl={newerUrl}
+        tokenStatus={tokenStatus}
+        scriptureTranslations={scriptureVerses}
+        announcementActive={announcementActive}
+        announcementText={announcementText}
+      />
+    </>
   );
 }

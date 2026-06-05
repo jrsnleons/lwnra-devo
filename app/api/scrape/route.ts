@@ -10,6 +10,27 @@ const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 const PAGE_ID = '164421594332429';
 const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
 
+async function fetchWithRetry(url: string, options?: RequestInit, retries = 3, delay = 1000): Promise<Response> {
+  try {
+    const res = await fetch(url, options);
+    if (!res.ok && retries > 0) {
+      if (res.status === 429 || res.status >= 500) {
+        console.warn(`Fetch failed with status ${res.status}. Retrying in ${delay}ms... (${retries} retries left)`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        return fetchWithRetry(url, options, retries - 1, delay * 2);
+      }
+    }
+    return res;
+  } catch (err) {
+    if (retries > 0) {
+      console.warn(`Fetch failed with error: ${(err as Error).message}. Retrying in ${delay}ms... (${retries} retries left)`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return fetchWithRetry(url, options, retries - 1, delay * 2);
+    }
+    throw err;
+  }
+}
+
 async function sendDiscordAlert(errorMessage: string) {
   let webhookUrl = process.env.DISCORD_WEBHOOK_URL;
   try {
@@ -66,7 +87,7 @@ async function runScraperPipeline() {
     });
 
     const url = `${GRAPH_API_URL}/${PAGE_ID}/posts?${queryParams.toString()}`;
-    const response = await fetch(url);
+    const response = await fetchWithRetry(url);
 
     if (!response.ok) {
       let errorReason = `HTTP ${response.status}`;
