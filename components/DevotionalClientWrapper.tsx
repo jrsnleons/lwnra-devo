@@ -102,6 +102,8 @@ export default function DevotionalClientWrapper({
   // Font Size states & Streaks
   const [fontSize, setFontSize] = useState<number>(14);
   const [streak, setStreak] = useState<number>(0);
+  const [fontTheme, setFontTheme] = useState<'sans' | 'serif'>('serif');
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
   const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
   const [isTranslationDropdownOpen, setIsTranslationDropdownOpen] = useState(false);
@@ -140,6 +142,12 @@ export default function DevotionalClientWrapper({
     if (savedFontSize) {
       const parsed = parseInt(savedFontSize, 10);
       if (!isNaN(parsed)) setFontSize(parsed);
+    }
+
+    // Load font theme preference from localStorage
+    const savedFontTheme = localStorage.getItem('lwnra_font_theme');
+    if (savedFontTheme === 'sans' || savedFontTheme === 'serif') {
+      setFontTheme(savedFontTheme as any);
     }
     
     // Load preferred translation
@@ -294,10 +302,18 @@ export default function DevotionalClientWrapper({
     }
   }, [currentDevotional?.id]);
 
-  // Hide highlighter tooltip on scroll to keep UI clean
+  // Hide highlighter tooltip on scroll and update scroll progress to keep UI clean
   useEffect(() => {
     const handleScroll = () => {
       setSelectedText('');
+
+      const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (totalHeight > 0) {
+        const progress = (window.scrollY / totalHeight) * 100;
+        setScrollProgress(progress);
+      } else {
+        setScrollProgress(0);
+      }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
@@ -627,7 +643,12 @@ export default function DevotionalClientWrapper({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main className="min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] font-serif pb-20">
+      {/* Scroll Progress Bar */}
+      <div 
+        className="fixed top-0 left-0 h-[3px] bg-[#c9a96e] z-[100] transition-all duration-75 ease-out" 
+        style={{ width: `${scrollProgress}%` }}
+      />
+      <main className={`min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] pb-20 ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}>
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
       
       <div 
@@ -728,6 +749,24 @@ export default function DevotionalClientWrapper({
 
         {/* ── Toolbar Option Overlay ────────────────────────────────────── */}
         <div className="flex justify-end gap-2 border-b border-[#e8e3da]/60 dark:border-[#3a3530]/60 pb-2">
+          {/* Typography Switcher */}
+          <div className="flex items-center gap-1 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-0.5 self-center">
+            <button
+              onClick={() => {
+                const next = fontTheme === 'sans' ? 'serif' : 'sans';
+                setFontTheme(next);
+                localStorage.setItem('lwnra_font_theme', next);
+              }}
+              className="p-1 text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+              title="Toggle Font Style (Serif / Sans)"
+            >
+              <span className="text-[9px] uppercase tracking-wider text-gray-400 select-none">Font:</span>
+              <span className="font-semibold text-[9px] tracking-wider uppercase">
+                {fontTheme === 'sans' ? 'Sans' : 'Serif'}
+              </span>
+            </button>
+          </div>
+
           {/* Font Size Adjuster */}
           <div className="flex items-center gap-1 border border-[#e8e3da] dark:border-[#2a2520] rounded-sm px-2 py-0.5 self-center">
             <button
