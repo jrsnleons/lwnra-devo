@@ -112,7 +112,7 @@ export default function DevotionalClientWrapper({
   const [selectionCoords, setSelectionCoords] = useState<{ top: number; left: number } | null>(null);
 
   // Verse Popup Modal
-  const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null } | null>(null);
+  const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null; verses?: { verse: number; text: string }[] } | null>(null);
 
   const [siteUrl, setSiteUrl] = useState('https://lwnra-devo.vercel.app');
   
@@ -373,7 +373,7 @@ export default function DevotionalClientWrapper({
       const res = await fetch(`https://bible-api.com/${encodeURIComponent(reference)}?translation=web`);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setActiveVerseModal({ reference, text: data.text });
+      setActiveVerseModal({ reference, text: data.text, verses: data.verses });
     } catch (e) {
       setActiveVerseModal({ reference, text: "Could not load verse text right now. Please check your connection." });
     }
@@ -1192,11 +1192,22 @@ export default function DevotionalClientWrapper({
               <X size={14} />
             </button>
           </div>
-          <div className="p-6 overflow-y-auto">
+          <div className="p-6 overflow-y-auto custom-scrollbar">
             {!activeVerseModal.text ? (
               <div className="flex justify-center py-6">
                 <span className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
               </div>
+            ) : activeVerseModal.verses ? (
+              <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf]">
+                {activeVerseModal.verses.map((v) => (
+                  <span key={v.verse} className="mr-1.5 inline">
+                    <sup className="text-[#c9a96e] font-semibold mr-0.5 select-none" style={{ fontSize: '0.75em' }}>
+                      {v.verse}
+                    </sup>
+                    {v.text.trim()}{' '}
+                  </span>
+                ))}
+              </p>
             ) : (
               <p className="text-[15px] font-serif leading-relaxed text-[#5a5550] dark:text-[#d4cdbf] whitespace-pre-line">
                 {activeVerseModal.text.trim()}
