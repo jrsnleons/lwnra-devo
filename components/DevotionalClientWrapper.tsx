@@ -1191,11 +1191,12 @@ export default function DevotionalClientWrapper({
 
         {/* ── Main Devotional Content ──────────────────────────────────── */}
         <article 
+          key={currentDevotional.id}
           onMouseUp={handleTextSelection}
           onKeyUp={handleTextSelection}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-md relative"
+          className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-md relative animate-fade-in-up"
         >
           <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
           <div className="px-6 py-8 space-y-8">
@@ -1415,15 +1416,20 @@ export default function DevotionalClientWrapper({
 
 
     {/* ── ARCHIVE EXPLORER — right slide panel on desktop, center modal on mobile ── */}
-    {isArchiveOpen && (
-      <>
-        {/* Backdrop */}
-        <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-          onClick={() => setIsArchiveOpen(false)}
-        />
-        {/* Panel: slides in from right on desktop, centered modal on mobile */}
-        <div className="fixed inset-y-0 right-0 z-50 flex flex-col w-full max-w-sm sm:max-w-md lg:max-w-xs xl:max-w-sm bg-[#faf8f4] dark:bg-[#161411] border-l border-[#e8e3da] dark:border-[#2a2520] shadow-2xl">
+    <>
+      {/* Backdrop */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
+          isArchiveOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setIsArchiveOpen(false)}
+      />
+      {/* Panel: slides in from right on desktop, centered modal on mobile */}
+      <div 
+        className={`fixed inset-y-0 right-0 z-50 flex flex-col w-full max-w-sm sm:max-w-md lg:max-w-xs xl:max-w-sm bg-[#faf8f4] dark:bg-[#161411] border-l border-[#e8e3da] dark:border-[#2a2520] shadow-2xl transition-transform duration-300 ease-in-out ${
+          isArchiveOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
 
           <header className="flex items-center justify-between px-5 py-4 border-b border-[#e8e3da] dark:border-[#3a3530] shrink-0">
             <div className="space-y-0.5">
@@ -1594,7 +1600,6 @@ export default function DevotionalClientWrapper({
           </footer>
         </div>
       </>
-    )}
     {selectedText && selectionCoords && (
       <div
         className="fixed z-50 -translate-x-1/2 flex items-center bg-[#faf8f4] dark:bg-[#161411] text-[#8a7f72] dark:text-[#a49888] shadow-xl rounded-sm border border-[#e8e3da] dark:border-[#2a2520] divide-x divide-[#e8e3da] dark:divide-[#2a2520] overflow-hidden"
