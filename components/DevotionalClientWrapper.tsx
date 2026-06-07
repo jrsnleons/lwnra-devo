@@ -781,7 +781,9 @@ export default function DevotionalClientWrapper({
         className="fixed top-0 left-0 h-[3px] bg-[#c9a96e] z-[100] transition-all duration-75 ease-out" 
         style={{ width: `${scrollProgress}%` }}
       />
-      <main className={`min-h-screen transition-colors duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}>
+      <main className={`min-h-screen transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] ${
+        fontTheme === 'serif' ? 'font-serif' : 'font-sans'
+      } ${isLookupOpen ? 'lg:pr-80 xl:pr-96' : ''}`}>
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
       
       <div 
@@ -807,7 +809,7 @@ export default function DevotionalClientWrapper({
           isFocused ? 'w-0' : 'w-72 xl:w-80'
         }`}
       >
-      <aside className="flex flex-col w-72 xl:w-80 h-full border-r border-[#e8e3da] dark:border-[#2a2520] bg-[#fdfbf7] dark:bg-[#161411] overflow-y-auto px-6 py-8 space-y-6">
+      <aside className="flex flex-col w-72 xl:w-80 h-full border-r border-[#e8e3da] dark:border-[#2a2520] bg-[#fdfbf7] dark:bg-[#161411] overflow-y-auto custom-scrollbar px-6 py-8 space-y-6">
 
 
         {/* Brand + Focus toggle */}
@@ -1668,7 +1670,9 @@ export default function DevotionalClientWrapper({
     {showScrollTop && (
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className="fixed bottom-6 right-6 z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in"
+        className={`fixed bottom-6 z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in ${
+          isLookupOpen ? 'right-[344px] xl:right-[408px]' : 'right-6'
+        }`}
         title="Scroll to Top"
       >
         <ArrowUp size={15} />
