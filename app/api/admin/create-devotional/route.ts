@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { title, scripture, content, prayer, reflectionQuestions, createdTime } = body;
+    const { title, scripture, content, prayer, reflectionQuestions, createdTime, publishAt } = body;
 
     if (!title || !content || !prayer) {
       return NextResponse.json({ success: false, error: "Title, content, and prayer are required." }, { status: 400 });
@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
         title,
         content,
         prayer,
+        publishAt: publishAt ? new Date(publishAt) : undefined,
       },
     });
 

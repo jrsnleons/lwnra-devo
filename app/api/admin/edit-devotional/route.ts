@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
   // 2. Parse body and update devotional in DB
   try {
-    const { id, title, scripture, verses, content, prayer, reflectionQuestions, createdTime, scriptureVersesRecord } = await request.json();
+    const { id, title, scripture, verses, content, prayer, reflectionQuestions, createdTime, scriptureVersesRecord, publishAt } = await request.json();
 
     if (!id) {
       return NextResponse.json({ success: false, error: "Missing devotional ID" }, { status: 400 });
@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
           ? (Array.isArray(reflectionQuestions) ? reflectionQuestions : reflectionQuestions.split("\n").map((q: string) => q.trim()).filter(Boolean))
           : [],
         createdTime: new Date(createdTime),
+        ...(publishAt !== undefined ? { publishAt: publishAt ? new Date(publishAt) : null } : {}),
       },
     });
 

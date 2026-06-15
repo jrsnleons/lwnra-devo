@@ -61,6 +61,7 @@ interface Devotional {
   reflectionQuestions: string[];
   permalinkUrl?: string;
   scriptureVerses?: ScriptureVerse[];
+  publishAt?: string | null;  // ADD THIS
 }
 
 interface AdminClientDashboardProps {
@@ -368,6 +369,7 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
   const [form, setForm] = useState({
     title: '', scripture: '', content: '', prayer: '',
     reflectionQuestions: '', createdTime: '',
+    publishAt: '' as string | null,
     scriptureVersesRecord: {} as Record<string, string>,
   });
 
@@ -389,6 +391,7 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
       prayer: dev.prayer || '',
       reflectionQuestions: dev.reflectionQuestions?.join('\n') || '',
       createdTime: new Date(dev.createdTime).toISOString().slice(0, 16),
+      publishAt: dev.publishAt ? new Date(dev.publishAt).toISOString().slice(0, 16) : '',
       scriptureVersesRecord: versesDict,
     });
     setActiveVerseTab('ESV');
@@ -497,6 +500,12 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
                       <p className="text-sm font-serif text-[#d8d0c0] truncate">{dev.title}</p>
                       {dev.scripture && (
                         <p className="text-[10px] font-sans text-[#5a5550] truncate mt-0.5">{dev.scripture}</p>
+                      )}
+                      {dev.publishAt && new Date(dev.publishAt) > new Date() && (
+                        <p className="text-[9px] font-sans text-amber-500/80 mt-0.5 flex items-center gap-1">
+                          <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500/70" />
+                          Scheduled — {new Date(dev.publishAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </p>
                       )}
                     </div>
                     <div className="flex items-center gap-1 justify-end">
@@ -695,6 +704,7 @@ function CreateView({ onToast, onCreated }: {
     prayer: '',
     reflectionQuestions: '',
     createdTime: new Date().toISOString().slice(0, 16),
+    publishAt: '',  // Empty means publish immediately
   });
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -714,7 +724,7 @@ function CreateView({ onToast, onCreated }: {
       if (data.success) {
         onToast(`"${form.title}" created successfully.`, 'success');
         onCreated(data.devotional);
-        setForm({ title: '', scripture: '', content: '', prayer: '', reflectionQuestions: '', createdTime: new Date().toISOString().slice(0, 16) });
+        setForm({ title: '', scripture: '', content: '', prayer: '', reflectionQuestions: '', createdTime: new Date().toISOString().slice(0, 16), publishAt: '' });
         router.refresh();
       } else {
         onToast(data.error || 'Creation failed.', 'error');
@@ -755,6 +765,19 @@ function CreateView({ onToast, onCreated }: {
               <input type="datetime-local" value={form.createdTime} onChange={e => setForm(f => ({ ...f, createdTime: e.target.value }))}
                 className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-sans text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors" />
             </div>
+          </div>
+
+          {/* Scheduling */}
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Schedule Publish Date <span className="text-[#3a3530] normal-case tracking-normal font-normal">(optional)</span></label>
+            <p className="text-[10px] font-sans text-[#3a3530]">Leave empty to publish immediately. Set a future date to queue this devotional — it will not appear on the site until then.</p>
+            <input
+              type="datetime-local"
+              value={form.publishAt}
+              onChange={e => setForm(f => ({ ...f, publishAt: e.target.value }))}
+              min={new Date().toISOString().slice(0, 16)}
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-sans text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors"
+            />
           </div>
         </div>
 

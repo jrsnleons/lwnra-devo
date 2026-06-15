@@ -79,6 +79,31 @@ async function runScraperPipeline() {
     return NextResponse.json({ success: false, error: "Missing Facebook access token" }, { status: 500 });
   }
 
+  // Check if a devotional already exists for today (manually created or previously synced).
+  // If so, skip scraping Facebook to avoid duplicate posts and unnecessary API usage.
+  try {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const todayDevotional = await prisma.devotional.findFirst({
+      where: { createdTime: { gte: todayStart, lte: todayEnd } },
+      select: { id: true },
+    });
+    if (todayDevotional) {
+      await DevotionalService.logCronExecution('SUCCESS', 0);
+      revalidatePath('/');
+      return NextResponse.json({
+        success: true,
+        message: `Skipped Facebook scrape — devotional for today already exists (id: ${todayDevotional.id}).`,
+        skipped: true,
+      });
+    }
+  } catch (checkErr) {
+    // Non-fatal: if the check fails, continue with full scrape
+    console.warn('Could not check for today devotional, proceeding with scrape:', checkErr);
+  }
+
   try {
     const queryParams = new URLSearchParams({
       limit: '5',
@@ -141,6 +166,13 @@ async function runScraperPipeline() {
       await DevotionalService.pruneOldDevotionals(180);
     } catch (pruneErr) {
       console.error("Failed to prune old devotionals:", pruneErr);
+    }
+
+    // Prune old cron logs (retaining last 90 days)
+    try {
+      await DevotionalService.pruneOldCronLogs(90);
+    } catch (pruneErr) {
+      console.error("Failed to prune old cron logs:", pruneErr);
     }
 
     await DevotionalService.updateTokenStatus('ACTIVE');

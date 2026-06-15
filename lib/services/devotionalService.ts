@@ -58,8 +58,17 @@ export class DevotionalService {
       data: {
         status,
         postsSynced,
-        errorMessage,
+        // Truncate stack traces to avoid bloating the DB
+        errorMessage: errorMessage ? errorMessage.slice(0, 2000) : undefined,
       },
+    });
+  }
+
+  static async pruneOldCronLogs(days: number = 90) {
+    const threshold = new Date();
+    threshold.setDate(threshold.getDate() - days);
+    return prisma.cronLog.deleteMany({
+      where: { triggeredAt: { lt: threshold } },
     });
   }
 }

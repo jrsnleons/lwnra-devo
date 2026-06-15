@@ -16,7 +16,9 @@ model Devotional {
   content            String
   title              String
   prayer             String
+  publishAt          DateTime?  // Optional — if set, devotional is only shown on/after this date
   fetchedAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
   scriptureVerses    ScriptureVerse[]
   
   @@index([createdTime])
@@ -32,6 +34,7 @@ model ScriptureVerse {
 
   @@unique([devotionalId, translation])
   @@index([devotionalId])
+  @@index([translation])
 }
 
 model SystemMeta {

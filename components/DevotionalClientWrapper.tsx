@@ -148,6 +148,13 @@ export default function DevotionalClientWrapper({
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
 
+  // Reading history — tracks which devotional IDs have been read (localStorage only)
+  const [readHistory, setReadHistory] = useState<Set<string>>(new Set());
+
+  // Verse bookmarks — user's personal saved scripture collection (localStorage only)
+  const [verseBookmarks, setVerseBookmarks] = useState<Array<{reference: string; text: string; devotionalTitle: string; savedAt: string}>>([]);
+  const [showBookmarkToast, setShowBookmarkToast] = useState<string | null>(null);
+
   // Bible Lookup States
   const [isLookupOpen, setIsLookupOpen] = useState(false);
   const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
@@ -208,6 +215,22 @@ export default function DevotionalClientWrapper({
       setFontTheme(savedFontTheme as any);
     }
 
+    // Load reading history from localStorage
+    const savedHistory = localStorage.getItem('lwnra_reading_history');
+    if (savedHistory) {
+      try {
+        const arr = JSON.parse(savedHistory);
+        if (Array.isArray(arr)) setReadHistory(new Set(arr));
+      } catch (_) {}
+    }
+
+    // Load verse bookmarks
+    const savedBookmarks = localStorage.getItem('lwnra_verse_bookmarks');
+    if (savedBookmarks) {
+      try {
+        setVerseBookmarks(JSON.parse(savedBookmarks));
+      } catch (_) {}
+    }
 
     
     // Load preferred translation
@@ -301,26 +324,58 @@ export default function DevotionalClientWrapper({
 
   // Handle sharing
   const handleShare = async () => {
+    const shareUrl = window.location.origin + (currentDevotional.id ? `/?id=${currentDevotional.id}` : '');
+    const shareText = currentDevotional.scripture
+      ? `${currentDevotional.scripture} \u2014 ${currentDevotional.title}`
+      : currentDevotional.title;
     const shareData = {
       title: `LWNRA Devotional: ${currentDevotional.title}`,
-      url: window.location.origin + (currentDevotional.id ? `/?id=${currentDevotional.id}` : '')
+      text: shareText,
+      url: shareUrl,
     };
 
     if (navigator.share) {
       try {
         await navigator.share(shareData);
       } catch (err) {
-        console.log("Error sharing", err);
+        // User cancelled or share failed silently
+        if ((err as Error)?.name !== 'AbortError') {
+          console.warn('Share failed:', err);
+        }
       }
     } else {
-      // Fallback: copy link to clipboard
+      // Fallback: copy link to clipboard with a visual feedback
       try {
-        await navigator.clipboard.writeText(shareData.url);
-        alert("Devotional link copied to clipboard!");
+        await navigator.clipboard.writeText(shareUrl);
+        setCopySuccess(true);
+        setTimeout(() => setCopySuccess(false), 2000);
       } catch (err) {
-        alert("Failed to copy link.");
+        console.warn('Clipboard copy failed:', err);
       }
     }
+  };
+
+  // Bookmark a verse reference to personal collection
+  const bookmarkVerse = (reference: string, text: string) => {
+    setVerseBookmarks(prev => {
+      const alreadyBookmarked = prev.some(b => b.reference.toLowerCase() === reference.toLowerCase());
+      let updated;
+      if (alreadyBookmarked) {
+        updated = prev.filter(b => b.reference.toLowerCase() !== reference.toLowerCase());
+        setShowBookmarkToast(`Removed "${reference}" from My Verses`);
+      } else {
+        updated = [...prev, {
+          reference,
+          text: text.slice(0, 200),
+          devotionalTitle: currentDevotional.title,
+          savedAt: new Date().toISOString(),
+        }];
+        setShowBookmarkToast(`"${reference}" saved to My Verses`);
+      }
+      localStorage.setItem('lwnra_verse_bookmarks', JSON.stringify(updated));
+      setTimeout(() => setShowBookmarkToast(null), 2500);
+      return updated;
+    });
   };
 
   // Calendar states
@@ -332,6 +387,18 @@ export default function DevotionalClientWrapper({
     setCurrentDevotional(initialDevotional);
     setCachedTranslations(scriptureTranslations);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Mark this devotional as read in history
+    if (initialDevotional?.id) {
+      setReadHistory(prev => {
+        if (prev.has(initialDevotional.id)) return prev;
+        const updated = new Set(prev);
+        updated.add(initialDevotional.id);
+        // Persist to localStorage, keep last 200 entries max
+        const arr = Array.from(updated).slice(-200);
+        localStorage.setItem('lwnra_reading_history', JSON.stringify(arr));
+        return new Set(arr);
+      });
+    }
   }, [initialDevotional, scriptureTranslations]);
 
   const handleTranslationChange = (translation: string) => {
@@ -1604,7 +1671,7 @@ export default function DevotionalClientWrapper({
                               key={dev.id}
                               onClick={() => !isDisabled && selectDevotional(dev.id)}
                               disabled={isDisabled}
-                              className={`w-full text-left py-2 px-2 rounded-sm transition-colors flex items-baseline justify-between group ${
+                              className={`w-full text-left py-2 px-2 rounded-sm transition-colors flex items-center justify-between group ${
                                 isDisabled
                                   ? 'opacity-40 cursor-not-allowed text-gray-400 dark:text-gray-600'
                                   : 'hover:bg-[#c9a96e]/5 cursor-pointer text-[#1a1612] dark:text-[#e8e0d0]'
@@ -1618,6 +1685,9 @@ export default function DevotionalClientWrapper({
                               }`}>
                                 {dev.title}
                               </span>
+                              {readHistory.has(dev.id) && (
+                                <span className="ml-1.5 text-[9px] font-sans tracking-wider text-emerald-500/80 uppercase flex-shrink-0">✓ Read</span>
+                              )}
                             </button>
                           );
                         })}
@@ -1704,6 +1774,7 @@ export default function DevotionalClientWrapper({
       >
         <button
           onClick={addHighlight}
+          aria-label="Highlight in gold"
           className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
           title="Highlight selected text"
         >
@@ -1732,12 +1803,25 @@ export default function DevotionalClientWrapper({
             <span className="text-[10px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans font-semibold">
               {activeVerseModal.reference}
             </span>
-            <button
-              onClick={() => setActiveVerseModal(null)}
-              className="p-1.5 hover:bg-[#c9a96e]/10 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors cursor-pointer"
-            >
-              <X size={14} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => bookmarkVerse(activeVerseModal.reference, activeVerseModal.text || '')}
+                aria-label={verseBookmarks.some(b => b.reference === activeVerseModal.reference) ? 'Remove bookmark' : 'Bookmark this verse'}
+                className={`p-1.5 rounded transition-colors ${
+                  verseBookmarks.some(b => b.reference === activeVerseModal.reference)
+                    ? 'text-[#c9a96e]'
+                    : 'text-[#5a5550] hover:text-[#c9a96e]'
+                }`}
+              >
+                <Bookmark size={14} />
+              </button>
+              <button
+                onClick={() => setActiveVerseModal(null)}
+                className="p-1.5 hover:bg-[#c9a96e]/10 text-[#8a7f72] hover:text-[#c9a96e] rounded-sm transition-colors cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
           </div>
           <div className="p-6 overflow-y-auto custom-scrollbar">
             {!activeVerseModal.text ? (
@@ -1776,6 +1860,14 @@ export default function DevotionalClientWrapper({
       >
         <ArrowUp size={15} />
       </button>
+    )}
+
+    {/* Verse Bookmark Toast */}
+    {showBookmarkToast && (
+      <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[120] flex items-center gap-2 px-4 py-2.5 bg-[#1a1815] border border-[#c9a96e]/30 rounded-full text-[12px] font-sans text-[#c9a96e] shadow-xl animate-fade-in pointer-events-none">
+        <Bookmark size={12} />
+        {showBookmarkToast}
+      </div>
     )}
 
     {/* Bible Lookup Modal */}

@@ -18,6 +18,12 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   }
   if (!currentDevotional) {
     currentDevotional = await prisma.devotional.findFirst({
+      where: {
+        OR: [
+          { publishAt: null },
+          { publishAt: { lte: new Date() } },
+        ],
+      },
       orderBy: { createdTime: 'desc' }
     });
   }
@@ -88,6 +94,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
 
   if (!currentDevotional) {
     currentDevotional = await prisma.devotional.findFirst({
+      where: {
+        OR: [
+          { publishAt: null },
+          { publishAt: { lte: new Date() } },
+        ],
+      },
       orderBy: { createdTime: 'desc' }
     });
   }
@@ -129,6 +141,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
 
   // Fetch all devotionals (lightweight select) for the Archive Explorer
   const allDevotionalsList = await prisma.devotional.findMany({
+    where: {
+      OR: [
+        { publishAt: null },
+        { publishAt: { lte: new Date() } },
+      ],
+    },
     select: {
       id: true,
       title: true,

@@ -19,7 +19,8 @@ const eslintConfig = defineConfig([
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
-      "react-hooks/set-state-in-effect": "off"
+      "react-hooks/set-state-in-effect": "off",
+      "no-console": ["warn", { allow: ["warn", "error"] }]
     }
   }
 ]);

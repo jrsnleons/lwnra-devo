@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Daily reflection and devotionals from Living Word NRA',
     start_url: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#000000',
+    background_color: '#faf8f4',
+    theme_color: '#141310',
     icons: [
       {
         src: "/icons/icon-512.png",
@@ -64,6 +64,16 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
         purpose: "maskable"
       }
+    ],
+    screenshots: [
+      {
+        src: "/screenshots/home-mobile.png",
+        sizes: "390x844",
+        type: "image/png" as const,
+        // @ts-ignore — form_factor is newer spec not yet in all type defs
+        form_factor: "narrow",
+        label: "Daily Devotional View",
+      },
     ],
   }
 }
