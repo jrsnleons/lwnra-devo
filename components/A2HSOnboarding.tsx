@@ -101,44 +101,47 @@ export default function A2HSOnboarding() {
     localStorage.setItem('lwnra_a2hs_dismissed', 'true');
   };
 
-  if (deviceInfo.isStandalone || !showBanner) return null;
+  if (deviceInfo.isStandalone) return null;
+  if (!showBanner && !showModal) return null;
 
   return (
     <>
       {/* Floating Glassmorphic Install Banner */}
-      <div className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto animate-fade-in-up md:left-auto md:right-4 md:bottom-6">
-        <div className="relative p-4 rounded-xl border border-[#e8e3da]/80 dark:border-[#2a2520] bg-white/95 dark:bg-[#161411]/95 backdrop-blur-md shadow-2xl flex items-center gap-4 transition-all duration-300">
-          
-          <div className="w-10 h-10 rounded-lg bg-[#c9a96e]/10 flex items-center justify-center text-[#c9a96e] shrink-0">
-            <Smartphone size={20} className="animate-pulse" />
-          </div>
+      {showBanner && (
+        <div className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto animate-fade-in-up md:left-auto md:right-4 md:bottom-6">
+          <div className="relative p-4 rounded-xl border border-[#e8e3da]/80 dark:border-[#2a2520] bg-white/95 dark:bg-[#161411]/95 backdrop-blur-md shadow-2xl flex items-center gap-4 transition-all duration-300">
+            
+            <div className="w-10 h-10 rounded-lg bg-[#c9a96e]/10 flex items-center justify-center text-[#c9a96e] shrink-0">
+              <Smartphone size={20} className="animate-pulse" />
+            </div>
 
-          <div className="flex-1 pr-6">
-            <h4 className="text-xs font-semibold font-sans uppercase tracking-wider text-[#c9a96e] mb-0.5">
-              Add to Home Screen
-            </h4>
-            <p className="text-[11px] font-sans text-[#8a7f72] dark:text-[#a49888] leading-tight">
-              Install Reflections of Grace for quick, offline access & reading.
-            </p>
-          </div>
+            <div className="flex-1 pr-6">
+              <h4 className="text-xs font-semibold font-sans uppercase tracking-wider text-[#c9a96e] mb-0.5">
+                Add to Home Screen
+              </h4>
+              <p className="text-[11px] font-sans text-[#8a7f72] dark:text-[#a49888] leading-tight">
+                Install Reflections of Grace for quick, offline access & reading.
+              </p>
+            </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleInstallClick}
-              className="text-[10px] font-sans font-semibold tracking-wider uppercase bg-[#c9a96e] hover:bg-[#b09158] text-white px-3 py-1.5 rounded-md shadow-sm transition-all duration-200 cursor-pointer active:scale-95 whitespace-nowrap"
-            >
-              {deferredPrompt ? 'Install' : 'Add App'}
-            </button>
-            <button
-              onClick={handleDismiss}
-              className="p-1.5 hover:bg-[#c9a96e]/10 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-md transition-colors cursor-pointer"
-              aria-label="Dismiss"
-            >
-              <X size={15} />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleInstallClick}
+                className="text-[10px] font-sans font-semibold tracking-wider uppercase bg-[#c9a96e] hover:bg-[#b09158] text-white px-3 py-1.5 rounded-md shadow-sm transition-all duration-200 cursor-pointer active:scale-95 whitespace-nowrap"
+              >
+                {deferredPrompt ? 'Install' : 'Add App'}
+              </button>
+              <button
+                onClick={handleDismiss}
+                className="p-1.5 hover:bg-[#c9a96e]/10 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-md transition-colors cursor-pointer"
+                aria-label="Dismiss"
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Instruction Modal */}
       {showModal && (
