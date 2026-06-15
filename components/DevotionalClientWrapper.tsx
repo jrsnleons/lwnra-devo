@@ -26,6 +26,26 @@ import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
 import PushNotificationButton from '@/components/PushNotificationButton';
 import LookupModal from '@/components/LookupModal';
+import A2HSOnboarding from '@/components/A2HSOnboarding';
+
+const renderTextWithNotes = (text: string) => {
+  if (!text) return null;
+  const parts = text.split(/(\[[^\]]+\])/);
+  return parts.map((part, i) => {
+    if (part.startsWith('[') && part.endsWith(']')) {
+      return (
+        <span
+          key={i}
+          className="text-[10px] sm:text-[11px] font-sans italic opacity-60 bg-black/[0.04] dark:bg-white/[0.04] px-1 py-0.5 rounded-sm border border-black/[0.05] dark:border-white/[0.05] inline-block mx-0.5 cursor-help select-none"
+          title="Translator's note"
+        >
+          {part}
+        </span>
+      );
+    }
+    return part;
+  });
+};
 
 const GOLD = '#c9a96e';
 
@@ -98,9 +118,25 @@ export default function DevotionalClientWrapper({
   const [favorites, setFavorites] = useState<Devotional[]>([]);
   const [isFavorite, setIsFavorite] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(true);
+
+  useEffect(() => {
+    const isStandaloneMedia = window.matchMedia('(display-mode: standalone)').matches;
+    const isIOSStandalone = (window.navigator as any).standalone === true;
+    setIsStandalone(isStandaloneMedia || isIOSStandalone);
+  }, []);
+
+  const triggerInstall = () => {
+    window.dispatchEvent(new CustomEvent('lwnra-trigger-install'));
+  };
+
+  // Swipe animation direction: null = idle, 'left' = swiping to newer, 'right' = swiping to older
+  const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
   
   // Modal states
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+  const [isArchiveVisible, setIsArchiveVisible] = useState(false);
+  const archiveCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [archiveTab, setArchiveTab] = useState<'list' | 'calendar' | 'favorites'>('list');
 
   // Font Size states & Streaks
@@ -290,8 +326,9 @@ export default function DevotionalClientWrapper({
   // Calendar states
   const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
 
-  // Update current devotional when server prop changes + auto-scroll to top
+  // Update current devotional when server prop changes + auto-scroll to top + reset animation
   useEffect(() => {
+    setSwipeDir(null);
     setCurrentDevotional(initialDevotional);
     setCachedTranslations(scriptureTranslations);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -400,6 +437,17 @@ export default function DevotionalClientWrapper({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasOlder, hasNewer, olderUrl, newerUrl, isOffline, isArchiveOpen, isLookupOpen, activeVerseModal]);
 
+  // Archive open/close with animation
+  const openArchive = () => {
+    if (archiveCloseTimer.current) clearTimeout(archiveCloseTimer.current);
+    setIsArchiveOpen(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => setIsArchiveVisible(true)));
+  };
+  const closeArchive = () => {
+    setIsArchiveVisible(false);
+    archiveCloseTimer.current = setTimeout(() => setIsArchiveOpen(false), 340);
+  };
+
   const isSelectionInHighlightable = (selection: Selection) => {
     let anchorParent: Node | null = selection.anchorNode;
     while (anchorParent) {
@@ -481,7 +529,7 @@ export default function DevotionalClientWrapper({
     }
   };
 
-  // Swipe gesture handlers
+  // Swipe gesture handlers — triggers animation then navigates
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
@@ -493,8 +541,16 @@ export default function DevotionalClientWrapper({
     const dy = e.changedTouches[0].clientY - touchStartY.current;
     // Only register horizontal swipes (must be more horizontal than vertical)
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      if (dx < 0 && hasNewer && newerUrl && !isOffline) router.push(newerUrl);
-      if (dx > 0 && hasOlder && olderUrl && !isOffline) router.push(olderUrl);
+      if (dx < 0 && hasNewer && newerUrl && !isOffline) {
+        // Swipe left → go to newer (card exits left)
+        setSwipeDir('left');
+        setTimeout(() => { router.push(newerUrl); }, 280);
+      }
+      if (dx > 0 && hasOlder && olderUrl && !isOffline) {
+        // Swipe right → go to older (card exits right)
+        setSwipeDir('right');
+        setTimeout(() => { router.push(olderUrl); }, 280);
+      }
     }
     touchStartX.current = null;
     touchStartY.current = null;
@@ -530,7 +586,7 @@ export default function DevotionalClientWrapper({
       "Ephesians", "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy",
       "Titus", "Philemon", "Hebrews", "James", "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"
     ];
-    const verseRegex = new RegExp(`(\\b(?:${books.join('|')})\\s+\\d{1,3}(?::\\d{1,3})?(?:\\s*-\\s*\\d{1,3}(?::\\d{1,3})?)?\\b)`, 'gi');
+    const verseRegex = new RegExp(`(\\b(?:${books.join('|')})\\s+\\d{1,3}(?::\\d{1,3})?(?:\\s*[-–—]\\s*\\d{1,3}(?::\\d{1,3})?)?\\b)`, 'gi');
     
     const initialParts = text.split(verseRegex);
 
@@ -577,15 +633,15 @@ export default function DevotionalClientWrapper({
         return buttonEl;
       }
 
-      // If no highlights, just return text
-      if (highlights.length === 0) return part;
+      // If no highlights, just return part
+      if (highlights.length === 0) return renderTextWithNotes(part);
 
       const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
       const escaped = sortedHighlights
           .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
           .filter(Boolean);
 
-      if (escaped.length === 0) return part;
+      if (escaped.length === 0) return renderTextWithNotes(part);
 
       const hlRegex = new RegExp(`(${escaped.join('|')})`, 'gi');
       const hlParts = part.split(hlRegex);
@@ -613,7 +669,7 @@ export default function DevotionalClientWrapper({
                 </mark>
               );
             }
-            return hp;
+            return renderTextWithNotes(hp);
           })}
         </React.Fragment>
       );
@@ -812,25 +868,31 @@ export default function DevotionalClientWrapper({
       <aside className="flex flex-col w-72 xl:w-80 h-full border-r border-[#e8e3da] dark:border-[#2a2520] bg-[#fdfbf7] dark:bg-[#161411] overflow-y-auto custom-scrollbar px-6 py-8 space-y-6">
 
 
-        {/* Brand + Focus toggle */}
-        <div className="space-y-1">
-          <div className="flex items-start justify-between">
+        {/* Brand + Focus toggle + Theme/Notification controls in the header */}
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
               <h1 className="text-2xl font-normal leading-tight">
                 LWNRA<br /><span className="italic text-[#c9a96e]">Devotionals</span>
               </h1>
             </div>
-            <button
-              onClick={() => setIsFocused(true)}
-              className="mt-1 p-1.5 text-[#c4b8a8] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 rounded-sm transition-colors"
-              title="Focus Mode — hide sidebar"
-            >
-              <ChevronLeft size={14} />
-            </button>
+            <div className="flex flex-col items-end gap-1.5 mt-0.5">
+              <div className="flex items-center gap-1.5">
+                <PushNotificationButton />
+                <ThemeToggle />
+              </div>
+              <button
+                onClick={() => setIsFocused(true)}
+                className="p-1.5 text-[#c4b8a8] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 rounded-sm transition-colors"
+                title="Focus Mode — hide sidebar"
+              >
+                <ChevronLeft size={14} />
+              </button>
+            </div>
           </div>
           {isOffline && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 mt-1 text-[9px] font-sans font-semibold tracking-wider text-[#c9a96e] border border-[#c9a96e]/20 bg-[#c9a96e]/5 rounded-sm">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[9px] font-sans font-semibold tracking-wider text-[#c9a96e] border border-[#c9a96e]/20 bg-[#c9a96e]/5 rounded-sm">
               <span className="w-1.5 h-1.5 bg-[#c9a96e] rounded-full animate-pulse" />
               OFFLINE
             </span>
@@ -887,7 +949,7 @@ export default function DevotionalClientWrapper({
             )}
           </div>
           <button
-            onClick={() => setIsArchiveOpen(true)}
+            onClick={() => openArchive()}
             className="w-full flex items-center justify-between px-3 py-2.5 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5 transition-all group"
           >
             <div className="text-left">
@@ -938,7 +1000,7 @@ export default function DevotionalClientWrapper({
             </div>
           </div>
 
-          {/* Bookmark + Share */}
+          {/* Bookmark + Share — desktop sidebar */}
           <div className="flex items-center gap-2">
             <button
               onClick={toggleFavorite}
@@ -981,15 +1043,16 @@ export default function DevotionalClientWrapper({
           </div>
         )}
 
-        {/* Notifications + Theme + subtle streak */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="flex-1">
-              <PushNotificationButton />
+        {/* Streak display — desktop only (theme/notif moved to brand header) */}
+        {streak > 1 && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815]">
+            <span className="text-base">🔥</span>
+            <div>
+              <p className="text-[9px] tracking-widest uppercase font-sans text-[#c9a96e]">Reading Streak</p>
+              <p className="text-xs font-sans text-[#8a7f72] dark:text-[#a49888]">{streak} days in a row</p>
             </div>
-            <ThemeToggle />
           </div>
-        </div>
+        )}
 
         {/* Spacer to push footer down */}
         <div className="flex-1" />
@@ -1000,6 +1063,14 @@ export default function DevotionalClientWrapper({
             <a href="https://www.facebook.com/lwnra" target="_blank" rel="noopener noreferrer" className="text-[10px] font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors">FB</a>
             <a href="https://www.instagram.com/livingwordnra/" target="_blank" rel="noopener noreferrer" className="text-[10px] font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors">IG</a>
             <a href="https://livingwordnra.com/" target="_blank" rel="noopener noreferrer" className="text-[10px] font-sans uppercase tracking-widest text-[#8a7f72] hover:text-[#c9a96e] transition-colors">Web</a>
+            {!isStandalone && (
+              <button
+                onClick={triggerInstall}
+                className="text-[10px] font-sans uppercase tracking-widest text-[#c9a96e] hover:text-[#b09158] transition-colors cursor-pointer font-medium"
+              >
+                Install
+              </button>
+            )}
           </div>
           <p className="text-[8px] font-sans tracking-[0.15em] uppercase text-[#c4b8a8] dark:text-[#c4b8a8] leading-relaxed">
             © {new Date().getFullYear()} Living Word NRA
@@ -1081,7 +1152,7 @@ export default function DevotionalClientWrapper({
           )}
 
           <button
-            onClick={() => setIsArchiveOpen(true)}
+            onClick={() => openArchive()}
             className="text-center py-1 px-4 cursor-pointer hover:bg-[#c9a96e]/5 rounded-sm transition-all duration-300 group"
           >
             <span className="block text-[9px] tracking-[0.25em] uppercase text-[#c9a96e] font-sans mb-0.5 flex items-center justify-center gap-1">
@@ -1196,26 +1267,19 @@ export default function DevotionalClientWrapper({
           onKeyUp={handleTextSelection}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-md relative animate-fade-in-up"
+          className={`rounded-sm overflow-hidden border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-md relative ${
+            swipeDir === 'left'
+              ? 'animate-swipe-exit-left'
+              : swipeDir === 'right'
+              ? 'animate-swipe-exit-right'
+              : 'animate-fade-in-up'
+          }`}
         >
           <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
           <div className="px-6 py-8 space-y-8">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-[9px] tracking-[0.25em] uppercase text-[#c4b8a8] dark:text-[#c4b8a8] font-sans">Reflection</p>
-                <h2 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h2>
-              </div>
-              {currentDevotional.permalinkUrl && (
-                <a href={currentDevotional.permalinkUrl} target="_blank" rel="noopener noreferrer" className="p-2 border border-[#e8e3da] dark:border-[#3a3530] text-[#c4b8a8] dark:text-[#c4b8a8] rounded-sm hover:bg-[#c9a96e]/5 transition-colors">
-                  <ExternalLink size={13} />
-                </a>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-px bg-[#e8e3da] dark:bg-[#1e1c18]" />
-              <Cross size={8} color={GOLD} opacity={0.4} />
-              <div className="flex-1 h-px bg-[#e8e3da] dark:bg-[#1e1c18]" />
+            <div className="space-y-1.5">
+              <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e]/70 font-sans">Reflections of Grace</p>
+              <h2 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h2>
             </div>
 
             {currentDevotional.scripture && (
@@ -1350,7 +1414,21 @@ export default function DevotionalClientWrapper({
             <p className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#c4b8a8] dark:text-[#c4b8a8]">
               LWNRA · Daily Word {streak > 0 && `· Streak: ${streak} days`}
             </p>
-            <Cross size={8} color={GOLD} opacity={0.3} />
+            <div className="flex items-center gap-3">
+              {currentDevotional.permalinkUrl && (
+                <a
+                  href={currentDevotional.permalinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 text-[9px] tracking-[0.15em] uppercase font-sans text-[#c4b8a8] hover:text-[#c9a96e] transition-colors"
+                  title="Read original post on Facebook"
+                >
+                  <span className="sm:hidden">FB</span>
+                  <span className="hidden sm:inline">View on Facebook</span>
+                </a>
+              )}
+              <Cross size={8} color={GOLD} opacity={0.3} />
+            </div>
           </div>
         </article>
 
@@ -1376,7 +1454,7 @@ export default function DevotionalClientWrapper({
 
         {/* Footer Socials — mobile only */}
         <footer className="pt-4 border-t border-[#e8e3da]/40 dark:border-[#3a3530]/40 flex flex-col items-center gap-3 text-center lg:hidden">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4 sm:gap-6 flex-wrap justify-center">
             <a 
               href="https://www.facebook.com/lwnra" 
               target="_blank" 
@@ -1403,6 +1481,17 @@ export default function DevotionalClientWrapper({
             >
               Website
             </a>
+            {!isStandalone && (
+              <>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#c9a96e]/40" />
+                <button
+                  onClick={triggerInstall}
+                  className="text-xs font-sans uppercase tracking-widest text-[#c9a96e] hover:text-[#b09158] transition-colors cursor-pointer font-medium"
+                >
+                  Install App
+                </button>
+              </>
+            )}
           </div>
           <p className="text-[9px] font-sans tracking-[0.2em] uppercase text-[#c4b8a8] dark:text-[#c4b8a8]">
             © {new Date().getFullYear()} Living Word NRA. All rights reserved.
@@ -1415,21 +1504,35 @@ export default function DevotionalClientWrapper({
     </main>
 
 
-    {/* ── ARCHIVE EXPLORER — right slide panel on desktop, center modal on mobile ── */}
+    {/* ── ARCHIVE EXPLORER — slides from left on desktop, slides up on mobile ── */}
     <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
-          isArchiveOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-        onClick={() => setIsArchiveOpen(false)}
-      />
-      {/* Panel: slides in from right on desktop, centered modal on mobile */}
-      <div 
-        className={`fixed inset-y-0 right-0 z-50 flex flex-col w-full max-w-sm sm:max-w-md lg:max-w-xs xl:max-w-sm bg-[#faf8f4] dark:bg-[#161411] border-l border-[#e8e3da] dark:border-[#2a2520] shadow-2xl transition-transform duration-300 ease-in-out ${
-          isArchiveOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
-      >
+      {/* Backdrop — rendered only while mounted */}
+      {isArchiveOpen && (
+        <div
+          className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
+            isArchiveVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+          onClick={closeArchive}
+        />
+      )}
+
+      {/* Panel */}
+      {isArchiveOpen && (
+        <div
+          className={`fixed z-50 flex flex-col bg-[#faf8f4] dark:bg-[#161411] shadow-2xl
+            transition-all duration-[340ms] ease-[cubic-bezier(0.32,0.72,0,1)]
+            /* Mobile: bottom sheet — full width, slides up from bottom */
+            bottom-0 left-0 right-0 max-h-[88vh] rounded-t-xl border-t border-[#e8e3da] dark:border-[#2a2520]
+            /* Desktop override: left side panel — full height, slides in from left */
+            lg:bottom-auto lg:inset-y-0 lg:left-0 lg:right-auto lg:w-80 xl:w-96 lg:max-h-none
+            lg:rounded-none lg:border-t-0 lg:border-r lg:border-[#e8e3da] dark:lg:border-[#2a2520]
+            ${
+              isArchiveVisible
+                ? 'translate-y-0 lg:translate-y-0 lg:translate-x-0 opacity-100'
+                : 'translate-y-full lg:translate-y-0 lg:-translate-x-full opacity-0'
+            }
+          `}
+        >
 
           <header className="flex items-center justify-between px-5 py-4 border-b border-[#e8e3da] dark:border-[#3a3530] shrink-0">
             <div className="space-y-0.5">
@@ -1437,7 +1540,7 @@ export default function DevotionalClientWrapper({
               <h3 className="text-lg font-normal font-sans">Devotional Archive</h3>
             </div>
             <button
-              onClick={() => setIsArchiveOpen(false)}
+              onClick={closeArchive}
               className="p-1 hover:bg-[#c9a96e]/10 text-gray-500 rounded-sm transition-colors"
             >
               <X size={18} />
@@ -1599,7 +1702,8 @@ export default function DevotionalClientWrapper({
             </p>
           </footer>
         </div>
-      </>
+      )}
+    </>
     {selectedText && selectionCoords && (
       <div
         className="fixed z-50 -translate-x-1/2 flex items-center bg-[#faf8f4] dark:bg-[#161411] text-[#8a7f72] dark:text-[#a49888] shadow-xl rounded-sm border border-[#e8e3da] dark:border-[#2a2520] divide-x divide-[#e8e3da] dark:divide-[#2a2520] overflow-hidden"
@@ -1686,6 +1790,9 @@ export default function DevotionalClientWrapper({
 
     {/* Bible Lookup Modal */}
     <LookupModal isOpen={isLookupOpen} onClose={() => setIsLookupOpen(false)} />
+
+    {/* PWA Home Screen Onboarding */}
+    <A2HSOnboarding />
     </>
   );
 }

@@ -29,7 +29,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
       }
 
       // 1. Scripture
-      const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:-\d+)?)/);
+      const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:\s*[-–—]\s*\d+(?::\d+)?)?)/);
       const scripture = scriptureMatch ? scriptureMatch[1].trim() : "Scripture Reading";
 
       // 2. Verses (Disabled, fully relying on Bolls.life API instead)
@@ -42,7 +42,12 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
         reflectionQuestions = reflectSectionMatch[1]
           .split('\n')
           .map(q => q.trim())
-          .filter(q => q.length > 0 && q.endsWith('?') && !q.toLowerCase().startsWith('apply:'));
+          .filter(q => {
+            if (q.length === 0) return false;
+            const isQuestion = q.endsWith('?');
+            const isApplyLine = /^(?:\d+\.\s*)?apply\b/i.test(q);
+            return isQuestion || isApplyLine;
+          });
       }
 
       // 4. Title & Content

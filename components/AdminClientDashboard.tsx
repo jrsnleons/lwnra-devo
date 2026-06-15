@@ -1,31 +1,53 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import ManualFetchButton from '@/app/admin/ManualFetchButton';
-import BackfillButton from '@/app/admin/BackfillButton';
-import LogoutButton from '@/app/admin/LogoutButton';
-import ExecutionHistory from '@/app/admin/ExecutionHistory';
-import { 
-  Key, 
-  Bell, 
-  Edit2, 
-  Check, 
-  X, 
-  AlertTriangle, 
-  ShieldAlert,
-  Save, 
-  BookOpen, 
+import {
+  LayoutDashboard,
+  BookOpen,
+  Plus,
+  Settings,
+  FlaskConical,
+  History,
+  RefreshCw,
+  Database,
+  Bell,
+  Key,
+  LogOut,
+  ChevronRight,
+  X,
+  Save,
+  Trash2,
+  Edit3,
+  Check,
+  AlertCircle,
+  Eye,
+  RotateCcw,
+  ExternalLink,
+  ChevronLeft,
+  ChevronDown,
+  Loader2,
+  BookMarked,
+  Zap,
   Activity,
-  ArrowRight
+  Menu,
 } from 'lucide-react';
+
+// ─── Types ───────────────────────────────────────────────────────────────────
 
 interface CronLog {
   id: string;
   status: string;
-  triggeredAt: Date;
+  triggeredAt: string;
   postsSynced: number;
   errorMessage: string | null;
+}
+
+interface ScriptureVerse {
+  id: string;
+  translation: string;
+  reference: string;
+  verseText: string;
 }
 
 interface Devotional {
@@ -37,16 +59,12 @@ interface Devotional {
   content: string;
   prayer: string;
   reflectionQuestions: string[];
-  scriptureVerses?: {
-    id: string;
-    translation: string;
-    reference: string;
-    verseText: string;
-  }[];
+  permalinkUrl?: string;
+  scriptureVerses?: ScriptureVerse[];
 }
 
 interface AdminClientDashboardProps {
-  logs: any[];
+  logs: CronLog[];
   devotionals: Devotional[];
   tokenCreatedAt: string | null;
   dbStatus: string;
@@ -56,6 +74,1078 @@ interface AdminClientDashboardProps {
   configuredAnnouncementText: string;
 }
 
+type View = 'overview' | 'cms' | 'create' | 'settings' | 'tester' | 'logs';
+
+// ─── Notification Banner ──────────────────────────────────────────────────────
+
+function Toast({ message, type, onDismiss }: { message: string; type: 'success' | 'error' | 'info'; onDismiss: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDismiss, 5000);
+    return () => clearTimeout(t);
+  }, [onDismiss]);
+
+  const colors = {
+    success: 'bg-emerald-900/80 border-emerald-700/50 text-emerald-200',
+    error: 'bg-red-900/80 border-red-700/50 text-red-200',
+    info: 'bg-[#2a2218]/80 border-[#c9a96e]/30 text-[#c9a96e]',
+  };
+  const icons = {
+    success: <Check size={14} className="flex-shrink-0" />,
+    error: <AlertCircle size={14} className="flex-shrink-0" />,
+    info: <Bell size={14} className="flex-shrink-0" />,
+  };
+
+  return (
+    <div className={`fixed top-5 right-5 z-[200] flex items-center gap-3 px-4 py-3 rounded border backdrop-blur-sm shadow-xl text-sm font-sans max-w-sm animate-in ${colors[type]}`}>
+      {icons[type]}
+      <span className="flex-1">{message}</span>
+      <button onClick={onDismiss} className="opacity-60 hover:opacity-100 transition-opacity ml-2">
+        <X size={13} />
+      </button>
+    </div>
+  );
+}
+
+// ─── Sidebar ──────────────────────────────────────────────────────────────────
+
+const navItems: { id: View; label: string; icon: React.ReactNode; description: string }[] = [
+  { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={16} />, description: 'System health & stats' },
+  { id: 'cms', label: 'Content Manager', icon: <BookOpen size={16} />, description: 'Edit devotionals' },
+  { id: 'create', label: 'New Devotional', icon: <Plus size={16} />, description: 'Manually create entry' },
+  { id: 'tester', label: 'Parser Tester', icon: <FlaskConical size={16} />, description: 'Test scraper regex' },
+  { id: 'logs', label: 'Sync Logs', icon: <History size={16} />, description: 'Execution history' },
+  { id: 'settings', label: 'Settings', icon: <Settings size={16} />, description: 'Tokens & webhooks' },
+];
+
+function Sidebar({ activeView, setView, onLogout, isCollapsed, setIsCollapsed }: {
+  activeView: View;
+  setView: (v: View) => void;
+  onLogout: () => void;
+  isCollapsed: boolean;
+  setIsCollapsed: (v: boolean) => void;
+}) {
+  return (
+    <aside className={`flex flex-col border-r border-[#1e1c18] bg-[#0c0b09] transition-all duration-300 ${isCollapsed ? 'w-[60px]' : 'w-[220px]'} flex-shrink-0`}>
+      {/* Logo / Header */}
+      <div className={`flex items-center border-b border-[#1e1c18] h-14 px-3 gap-3 ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
+        {!isCollapsed && (
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-sm bg-[#c9a96e]/10 border border-[#c9a96e]/30 flex items-center justify-center flex-shrink-0">
+              <BookMarked size={11} className="text-[#c9a96e]" />
+            </div>
+            <span className="text-[11px] font-sans font-semibold tracking-widest uppercase text-[#c9a96e] truncate">LWNRA</span>
+          </div>
+        )}
+        <button
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          className="w-7 h-7 flex items-center justify-center rounded hover:bg-[#1e1c18] text-[#5a5550] hover:text-[#c9a96e] transition-colors flex-shrink-0"
+        >
+          <Menu size={13} />
+        </button>
+      </div>
+
+      {/* Nav Items */}
+      <nav className="flex-1 py-3 space-y-0.5 px-2 overflow-y-auto">
+        {navItems.map((item) => {
+          const isActive = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setView(item.id)}
+              title={isCollapsed ? item.label : undefined}
+              className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-sm text-left transition-all duration-150 group ${
+                isActive
+                  ? 'bg-[#c9a96e]/10 text-[#c9a96e] border border-[#c9a96e]/20'
+                  : 'text-[#5a5550] hover:text-[#a09080] hover:bg-[#1a1815] border border-transparent'
+              }`}
+            >
+              <span className={`flex-shrink-0 transition-colors ${isActive ? 'text-[#c9a96e]' : 'text-[#4a4540] group-hover:text-[#8a7f72]'}`}>
+                {item.icon}
+              </span>
+              {!isCollapsed && (
+                <span className="text-[11px] font-sans font-medium tracking-wide truncate">{item.label}</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Footer / Logout */}
+      <div className="border-t border-[#1e1c18] p-2">
+        <button
+          onClick={onLogout}
+          title={isCollapsed ? 'Sign Out' : undefined}
+          className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-sm text-[#5a5550] hover:text-red-400 hover:bg-red-900/10 transition-all duration-150 ${isCollapsed ? 'justify-center' : ''}`}
+        >
+          <LogOut size={15} className="flex-shrink-0" />
+          {!isCollapsed && <span className="text-[11px] font-sans font-medium tracking-wide">Sign Out</span>}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+// ─── Stat Card ────────────────────────────────────────────────────────────────
+
+function StatCard({ label, value, sub, status }: { label: string; value: string; sub?: string; status?: 'ok' | 'warn' | 'bad' | 'neutral' }) {
+  const dot = status === 'ok' ? 'bg-emerald-500' : status === 'warn' ? 'bg-amber-500' : status === 'bad' ? 'bg-red-500' : 'bg-[#4a4540]';
+  return (
+    <div className="relative bg-[#111009] border border-[#1e1c18] rounded p-5 overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+      <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-3">{label}</p>
+      <div className="flex items-center gap-2">
+        {status && <span className={`w-1.5 h-1.5 rounded-full ${dot} ${status === 'ok' ? 'shadow-[0_0_6px_currentColor]' : ''}`} />}
+        <span className="text-xl font-serif font-normal text-[#f0e8d8]">{value}</span>
+      </div>
+      {sub && <p className="text-[10px] font-sans text-[#3a3530] mt-1.5">{sub}</p>}
+    </div>
+  );
+}
+
+// ─── Page Header ─────────────────────────────────────────────────────────────
+
+function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 pb-6 border-b border-[#1e1c18]">
+      <div>
+        <h1 className="text-2xl font-serif font-normal text-[#f0e8d8] tracking-tight">{title}</h1>
+        {description && <p className="text-sm font-sans text-[#5a5550] mt-1">{description}</p>}
+      </div>
+      {children && <div className="flex items-center gap-2 flex-shrink-0">{children}</div>}
+    </div>
+  );
+}
+
+// ─── Overview View ────────────────────────────────────────────────────────────
+
+function OverviewView({
+  logs, devotionals, tokenCreatedAt, dbStatus, totalDevotionals, onSync, onBackfill, isSyncing, isBackfilling
+}: {
+  logs: CronLog[];
+  devotionals: Devotional[];
+  tokenCreatedAt: string | null;
+  dbStatus: string;
+  totalDevotionals: number;
+  onSync: () => void;
+  onBackfill: () => void;
+  isSyncing: boolean;
+  isBackfilling: boolean;
+}) {
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => setIsMounted(true), []);
+
+  const lastLog = logs[0];
+  const successCount = logs.filter(l => l.status === 'SUCCESS').length;
+  const failCount = logs.filter(l => l.status !== 'SUCCESS').length;
+
+  const getTokenLife = () => {
+    if (!tokenCreatedAt) return { text: 'Using .env token', status: 'neutral' as const };
+    const created = new Date(tokenCreatedAt);
+    const expiry = new Date(created.getTime() + 60 * 24 * 60 * 60 * 1000);
+    const days = Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    if (days <= 0) return { text: 'Expired', status: 'bad' as const };
+    if (days <= 7) return { text: `Expires in ${days}d`, status: 'warn' as const };
+    return { text: `${days} days remaining`, status: 'ok' as const };
+  };
+
+  const tokenLife = isMounted ? getTokenLife() : { text: 'Loading...', status: 'neutral' as const };
+
+  return (
+    <div className="space-y-8">
+      <PageHeader title="Overview" description="System health, sync status, and pipeline controls.">
+        <button
+          onClick={onBackfill}
+          disabled={isBackfilling}
+          className="flex items-center gap-2 px-3 py-2 text-[11px] font-sans uppercase tracking-wider border border-[#2a2520] text-[#8a7f72] hover:border-[#c9a96e]/40 hover:text-[#c9a96e] disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
+        >
+          {isBackfilling ? <Loader2 size={12} className="animate-spin" /> : <Database size={12} />}
+          {isBackfilling ? 'Backfilling...' : 'Backfill Scriptures'}
+        </button>
+        <button
+          onClick={onSync}
+          disabled={isSyncing}
+          className="flex items-center gap-2 px-4 py-2 text-[11px] font-sans uppercase tracking-wider bg-transparent border border-[#c9a96e]/40 text-[#c9a96e] hover:bg-[#c9a96e]/10 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-all"
+        >
+          {isSyncing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+          {isSyncing ? 'Syncing...' : 'Sync Feed'}
+        </button>
+      </PageHeader>
+
+      {/* Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Database"
+          value={dbStatus}
+          sub={`${totalDevotionals.toLocaleString()} devotionals`}
+          status={dbStatus === 'CONNECTED' ? 'ok' : 'bad'}
+        />
+        <StatCard
+          label="Last Sync"
+          value={lastLog ? lastLog.status : 'No runs'}
+          sub={lastLog && isMounted
+            ? new Date(lastLog.triggeredAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
+            : 'Nothing logged yet'}
+          status={lastLog ? (lastLog.status === 'SUCCESS' ? 'ok' : 'bad') : 'neutral'}
+        />
+        <StatCard
+          label="Success Rate"
+          value={logs.length ? `${Math.round((successCount / logs.length) * 100)}%` : '—'}
+          sub={`${successCount} passed · ${failCount} failed`}
+          status={failCount === 0 ? 'ok' : failCount > successCount ? 'bad' : 'warn'}
+        />
+        <StatCard
+          label="FB Token"
+          value={tokenLife.text}
+          sub="Long-lived page token · 60d lifespan"
+          status={tokenLife.status}
+        />
+      </div>
+
+      {/* Sync histogram */}
+      {logs.length > 0 && (
+        <div className="bg-[#111009] border border-[#1e1c18] rounded p-5">
+          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-4">Last {Math.min(logs.length, 20)} Executions</p>
+          <div className="flex items-end gap-1 h-10">
+            {logs.slice(0, 20).reverse().map((log) => (
+              <div
+                key={log.id}
+                title={`${log.status} · ${log.triggeredAt}`}
+                className={`flex-1 rounded-sm transition-opacity hover:opacity-80 cursor-default ${log.status === 'SUCCESS' ? 'bg-emerald-600/60' : 'bg-red-600/60'}`}
+                style={{ height: log.status === 'SUCCESS' ? '100%' : '40%' }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recent Log Summary */}
+      {logs.length > 0 && (
+        <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden">
+          <div className="px-5 py-3 border-b border-[#1e1c18]">
+            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540]">Recent Executions</p>
+          </div>
+          <div className="divide-y divide-[#1a1815]">
+            {logs.slice(0, 5).map((log) => (
+              <div key={log.id} className="flex items-center justify-between px-5 py-3">
+                <div className="flex items-center gap-3">
+                  <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${log.status === 'SUCCESS' ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                  <span className={`text-xs font-sans font-medium ${log.status === 'SUCCESS' ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {log.status}
+                  </span>
+                </div>
+                <span className="text-[11px] font-sans text-[#4a4540]">
+                  {isMounted ? new Date(log.triggeredAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
+                </span>
+                <span className="text-[11px] font-sans text-[#5a5550]">
+                  {log.status === 'SUCCESS' ? `+${log.postsSynced} synced` : (log.errorMessage?.slice(0, 40) ?? 'Unknown error')}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── CMS View ─────────────────────────────────────────────────────────────────
+
+function CMSView({ devotionals, setDevotionals, onToast }: {
+  devotionals: Devotional[];
+  setDevotionals: React.Dispatch<React.SetStateAction<Devotional[]>>;
+  onToast: (message: string, type: 'success' | 'error' | 'info') => void;
+}) {
+  const router = useRouter();
+  const [search, setSearch] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const perPage = 15;
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [activeVerseTab, setActiveVerseTab] = useState('ESV');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    title: '', scripture: '', content: '', prayer: '',
+    reflectionQuestions: '', createdTime: '',
+    scriptureVersesRecord: {} as Record<string, string>,
+  });
+
+  const filtered = devotionals.filter(d =>
+    d.title?.toLowerCase().includes(search.toLowerCase()) ||
+    d.scripture?.toLowerCase().includes(search.toLowerCase())
+  );
+  const totalPages = Math.ceil(filtered.length / perPage);
+  const paginated = filtered.slice((page - 1) * perPage, page * perPage);
+
+  const openEdit = (dev: Devotional) => {
+    setEditingId(dev.id);
+    const versesDict: Record<string, string> = {};
+    dev.scriptureVerses?.forEach(sv => { versesDict[sv.translation] = sv.verseText; });
+    setForm({
+      title: dev.title || '',
+      scripture: dev.scripture || '',
+      content: dev.content || '',
+      prayer: dev.prayer || '',
+      reflectionQuestions: dev.reflectionQuestions?.join('\n') || '',
+      createdTime: new Date(dev.createdTime).toISOString().slice(0, 16),
+      scriptureVersesRecord: versesDict,
+    });
+    setActiveVerseTab('ESV');
+  };
+
+  const closeEdit = () => setEditingId(null);
+
+  const handleSave = async () => {
+    if (!editingId) return;
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/admin/edit-devotional', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: editingId, ...form }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setDevotionals(prev => prev.map(d => d.id === editingId ? data.devotional : d));
+        onToast('Devotional saved successfully.', 'success');
+        setEditingId(null);
+        router.refresh();
+      } else {
+        onToast(data.error || 'Save failed.', 'error');
+      }
+    } catch {
+      onToast('Network error during save.', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setIsDeleting(true);
+    try {
+      const res = await fetch('/api/admin/delete-devotional', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setDevotionals(prev => prev.filter(d => d.id !== id));
+        onToast('Devotional deleted.', 'success');
+        setConfirmDeleteId(null);
+        if (editingId === id) setEditingId(null);
+        router.refresh();
+      } else {
+        onToast(data.error || 'Delete failed.', 'error');
+      }
+    } catch {
+      onToast('Network error during delete.', 'error');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const editingDev = devotionals.find(d => d.id === editingId);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Content Manager" description={`${devotionals.length} devotionals in database · Use the search and list below to find and edit entries.`} />
+
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_480px] gap-6">
+        {/* Left: Table */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                placeholder="Search by title or scripture..."
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1); }}
+                className="w-full bg-[#0f0e0c] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-sans text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors pr-8"
+              />
+              {search && (
+                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#4a4540] hover:text-[#8a7f72]">
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+            <span className="text-[11px] font-sans text-[#4a4540] whitespace-nowrap">{filtered.length} results</span>
+          </div>
+
+          <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden">
+            <div className="grid grid-cols-[110px_1fr_90px] gap-3 px-4 py-2.5 bg-[#0c0b09] border-b border-[#1e1c18]">
+              <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Date</span>
+              <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Title</span>
+              <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530] text-right">Actions</span>
+            </div>
+
+            <div className="divide-y divide-[#141210] max-h-[calc(100vh-320px)] overflow-y-auto">
+              {paginated.length === 0 ? (
+                <div className="px-4 py-10 text-center text-[#3a3530] font-sans text-sm italic">No devotionals found.</div>
+              ) : paginated.map((dev) => {
+                const isActive = editingId === dev.id;
+                return (
+                  <div
+                    key={dev.id}
+                    className={`grid grid-cols-[110px_1fr_90px] gap-3 px-4 py-3 items-center transition-colors ${isActive ? 'bg-[#c9a96e]/5 border-l-2 border-[#c9a96e]' : 'hover:bg-[#141210]'}`}
+                  >
+                    <span className="text-[11px] font-sans text-[#4a4540]">
+                      {new Date(dev.createdTime).toLocaleDateString('en-PH', { month: 'short', day: '2-digit', year: 'numeric' })}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-serif text-[#d8d0c0] truncate">{dev.title}</p>
+                      {dev.scripture && (
+                        <p className="text-[10px] font-sans text-[#5a5550] truncate mt-0.5">{dev.scripture}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 justify-end">
+                      <button
+                        onClick={() => isActive ? closeEdit() : openEdit(dev)}
+                        className={`p-1.5 rounded transition-colors ${isActive ? 'text-[#c9a96e] bg-[#c9a96e]/10' : 'text-[#4a4540] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5'}`}
+                        title={isActive ? 'Close editor' : 'Edit'}
+                      >
+                        {isActive ? <ChevronRight size={13} /> : <Edit3 size={13} />}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDeleteId(dev.id)}
+                        className="p-1.5 rounded text-[#4a4540] hover:text-red-400 hover:bg-red-900/10 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#0c0b09] border-t border-[#1e1c18]">
+                <span className="text-[10px] font-sans text-[#3a3530]">
+                  {(page - 1) * perPage + 1}–{Math.min(page * perPage, filtered.length)} of {filtered.length}
+                </span>
+                <div className="flex gap-1.5">
+                  <button disabled={page === 1} onClick={() => setPage(p => p - 1)}
+                    className="px-2.5 py-1 text-[10px] font-sans uppercase tracking-wider border border-[#1e1c18] text-[#5a5550] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 disabled:opacity-40 disabled:cursor-not-allowed rounded transition-colors">
+                    Prev
+                  </button>
+                  <button disabled={page === totalPages} onClick={() => setPage(p => p + 1)}
+                    className="px-2.5 py-1 text-[10px] font-sans uppercase tracking-wider border border-[#1e1c18] text-[#5a5550] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 disabled:opacity-40 disabled:cursor-not-allowed rounded transition-colors">
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Editor Panel */}
+        <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden flex flex-col">
+          {!editingDev ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[#3a3530]">
+              <Edit3 size={28} className="mb-3 opacity-30" />
+              <p className="font-sans text-sm">Select a devotional to edit</p>
+              <p className="font-sans text-[11px] mt-1 opacity-60">Click the edit icon on any row to open the editor here</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#1e1c18] bg-[#0f0e0c]">
+                <div>
+                  <p className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#c9a96e]">Editing</p>
+                  <p className="text-sm font-serif text-[#d8d0c0] mt-0.5 truncate max-w-[260px]">{editingDev.title}</p>
+                </div>
+                <button onClick={closeEdit} className="p-1.5 rounded text-[#4a4540] hover:text-[#8a7f72] hover:bg-[#1a1815] transition-colors">
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5 space-y-5">
+                {/* Title + Date */}
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Title</label>
+                    <input type="text" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                      className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-serif text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors" />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Scripture Ref</label>
+                      <input type="text" value={form.scripture} onChange={e => setForm(f => ({ ...f, scripture: e.target.value }))}
+                        placeholder="e.g. John 3:16-18"
+                        className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-sans text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Date</label>
+                      <input type="datetime-local" value={form.createdTime} onChange={e => setForm(f => ({ ...f, createdTime: e.target.value }))}
+                        className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-sans text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Scripture Verses Tabs */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Scripture Text</label>
+                    <div className="flex gap-1">
+                      {['ESV', 'NIV', 'NLT'].map(t => (
+                        <button key={t} onClick={() => setActiveVerseTab(t)}
+                          className={`text-[9px] px-2 py-1 rounded tracking-widest uppercase transition-colors ${activeVerseTab === t ? 'bg-[#c9a96e] text-[#141310] font-bold' : 'text-[#5a5550] hover:text-[#c9a96e] bg-[#1a1815]'}`}>
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <textarea rows={5} value={form.scriptureVersesRecord[activeVerseTab] || ''}
+                    onChange={e => setForm(f => ({ ...f, scriptureVersesRecord: { ...f.scriptureVersesRecord, [activeVerseTab]: e.target.value } }))}
+                    placeholder={`Paste ${activeVerseTab} translation text here...`}
+                    className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-serif text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-none leading-relaxed" />
+                </div>
+
+                {/* Content */}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Exposition</label>
+                  <textarea rows={8} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
+                    className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-serif text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-none leading-relaxed" />
+                </div>
+
+                {/* Reflection Questions */}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Reflection Questions</label>
+                  <p className="text-[10px] font-sans text-[#3a3530]">One question or Apply prompt per line.</p>
+                  <textarea rows={5} value={form.reflectionQuestions} onChange={e => setForm(f => ({ ...f, reflectionQuestions: e.target.value }))}
+                    className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-serif text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-none leading-relaxed" />
+                </div>
+
+                {/* Prayer */}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Prayer</label>
+                  <textarea rows={4} value={form.prayer} onChange={e => setForm(f => ({ ...f, prayer: e.target.value }))}
+                    className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-3 py-2.5 text-sm font-serif italic text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-none leading-relaxed" />
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#1e1c18] bg-[#0f0e0c]">
+                {editingDev.permalinkUrl && (
+                  <a href={editingDev.permalinkUrl} target="_blank" rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 text-[10px] font-sans text-[#5a5550] hover:text-[#c9a96e] transition-colors">
+                    <ExternalLink size={11} /> View on Facebook
+                  </a>
+                )}
+                {!editingDev.permalinkUrl && <div />}
+                <button onClick={handleSave} disabled={isSaving}
+                  className="flex items-center gap-2 px-4 py-2 text-[11px] font-sans uppercase tracking-wider bg-[#c9a96e] text-[#0c0b09] font-semibold rounded hover:bg-[#d4b47a] disabled:opacity-60 disabled:cursor-not-allowed transition-colors">
+                  {isSaving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+                  {isSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Delete Confirm Dialog */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+          <div className="bg-[#111009] border border-[#2a2520] rounded-lg p-6 max-w-sm w-full mx-4 shadow-2xl">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-9 h-9 rounded-full bg-red-900/30 border border-red-800/40 flex items-center justify-center">
+                <Trash2 size={16} className="text-red-400" />
+              </div>
+              <div>
+                <p className="text-sm font-sans font-semibold text-[#e0d8c8]">Delete Devotional</p>
+                <p className="text-[11px] font-sans text-[#5a5550] mt-0.5">This action cannot be undone.</p>
+              </div>
+            </div>
+            <p className="text-[12px] font-sans text-[#6a6058] mb-5 leading-relaxed">
+              Are you sure you want to permanently delete &ldquo;{devotionals.find(d => d.id === confirmDeleteId)?.title}&rdquo;?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setConfirmDeleteId(null)}
+                className="px-4 py-2 text-[11px] font-sans border border-[#2a2520] text-[#6a6058] hover:text-[#9a8f82] rounded transition-colors">
+                Cancel
+              </button>
+              <button onClick={() => handleDelete(confirmDeleteId)} disabled={isDeleting}
+                className="flex items-center gap-2 px-4 py-2 text-[11px] font-sans bg-red-700 hover:bg-red-600 text-white rounded transition-colors disabled:opacity-50">
+                {isDeleting ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Create Devotional View ───────────────────────────────────────────────────
+
+function CreateView({ onToast, onCreated }: {
+  onToast: (m: string, t: 'success' | 'error' | 'info') => void;
+  onCreated: (dev: Devotional) => void;
+}) {
+  const router = useRouter();
+  const [isSaving, setIsSaving] = useState(false);
+  const [form, setForm] = useState({
+    title: '',
+    scripture: '',
+    content: '',
+    prayer: '',
+    reflectionQuestions: '',
+    createdTime: new Date().toISOString().slice(0, 16),
+  });
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.content.trim() || !form.prayer.trim()) {
+      onToast('Title, exposition content, and prayer are required.', 'error');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/admin/create-devotional', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast(`"${form.title}" created successfully.`, 'success');
+        onCreated(data.devotional);
+        setForm({ title: '', scripture: '', content: '', prayer: '', reflectionQuestions: '', createdTime: new Date().toISOString().slice(0, 16) });
+        router.refresh();
+      } else {
+        onToast(data.error || 'Creation failed.', 'error');
+      }
+    } catch {
+      onToast('Network error during creation.', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <PageHeader title="New Devotional" description="Manually compose and publish a devotional without requiring the Facebook scraper." />
+
+      <form onSubmit={handleCreate} className="space-y-6">
+        {/* Core fields */}
+        <div className="bg-[#111009] border border-[#1e1c18] rounded p-6 space-y-5">
+          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540]">Core Details</p>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Title <span className="text-red-500">*</span></label>
+            <input type="text" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+              placeholder="e.g. Walking in Grace"
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-base font-serif text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors"
+              required />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Scripture Reference</label>
+              <input type="text" value={form.scripture} onChange={e => setForm(f => ({ ...f, scripture: e.target.value }))}
+                placeholder="e.g. John 3:16-18"
+                className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-sans text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Publication Date</label>
+              <input type="datetime-local" value={form.createdTime} onChange={e => setForm(f => ({ ...f, createdTime: e.target.value }))}
+                className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-sans text-[#e0d8c8] focus:outline-none focus:border-[#c9a96e]/50 transition-colors" />
+            </div>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="bg-[#111009] border border-[#1e1c18] rounded p-6 space-y-5">
+          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540]">Content</p>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Exposition <span className="text-red-500">*</span></label>
+            <p className="text-[10px] font-sans text-[#3a3530]">The main devotional body — multiple paragraphs are encouraged.</p>
+            <textarea rows={12} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
+              placeholder="Write or paste the devotional body text here..."
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-serif text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-y leading-relaxed"
+              required />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Reflection Questions & Apply</label>
+            <p className="text-[10px] font-sans text-[#3a3530]">One entry per line. Can be questions ending in &ldquo;?&rdquo; or apply prompts.</p>
+            <textarea rows={5} value={form.reflectionQuestions} onChange={e => setForm(f => ({ ...f, reflectionQuestions: e.target.value }))}
+              placeholder={"How does today's passage challenge you?\nApply: Choose one person to encourage today."}
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-serif text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-y leading-relaxed" />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Daily Prayer <span className="text-red-500">*</span></label>
+            <textarea rows={5} value={form.prayer} onChange={e => setForm(f => ({ ...f, prayer: e.target.value }))}
+              placeholder="Heavenly Father, ..."
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-serif italic text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-y leading-relaxed"
+              required />
+          </div>
+        </div>
+
+        {/* Submit */}
+        <div className="flex items-center justify-between">
+          <p className="text-[11px] font-sans text-[#4a4540]">
+            Scripture translations (ESV/NIV/NLT) will be auto-fetched after creation if a reference is provided.
+          </p>
+          <button type="submit" disabled={isSaving}
+            className="flex items-center gap-2 px-6 py-2.5 font-sans text-[12px] uppercase tracking-wider bg-[#c9a96e] text-[#0c0b09] font-bold rounded hover:bg-[#d4b47a] disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-lg shadow-[#c9a96e]/10">
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+            {isSaving ? 'Creating...' : 'Create Devotional'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// ─── Parser Tester View ───────────────────────────────────────────────────────
+
+function ParserTesterView({ onToast }: { onToast: (m: string, t: 'success' | 'error' | 'info') => void }) {
+  const [rawText, setRawText] = useState('');
+  const [result, setResult] = useState<any | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
+
+  const handleTest = async () => {
+    if (!rawText.trim()) return;
+    setIsTesting(true);
+    setResult(null);
+    try {
+      const res = await fetch('/api/admin/test-parser', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rawText }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setResult(data.devotional);
+        onToast('Parsing succeeded.', 'success');
+      } else {
+        onToast(data.error || 'Parsing failed.', 'error');
+      }
+    } catch {
+      onToast('Network error.', 'error');
+    } finally {
+      setIsTesting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Parser Tester"
+        description="Paste raw Facebook devotional post text and inspect how the scraper parser extracts each field. Nothing is saved."
+      />
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        {/* Input */}
+        <div className="space-y-4">
+          <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[#1e1c18] bg-[#0c0b09]">
+              <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540]">Raw Input</p>
+              {rawText && <button onClick={() => { setRawText(''); setResult(null); }} className="text-[10px] font-sans text-[#4a4540] hover:text-[#8a7f72] transition-colors">Clear</button>}
+            </div>
+            <textarea
+              rows={22}
+              value={rawText}
+              onChange={e => setRawText(e.target.value)}
+              placeholder={"Paste the full Facebook post text here...\n\nThe parser expects:\n• 'Daily Devotional' in the text\n• A 'Read [Book Chapter:Verses]' line\n• A 'REFLECT & APPLY' section\n• A 'Prayer' closing section"}
+              className="w-full bg-transparent px-4 py-3 text-xs font-mono text-[#c0b8a8] placeholder-[#3a3530] focus:outline-none resize-none leading-relaxed"
+            />
+          </div>
+          <button
+            onClick={handleTest}
+            disabled={isTesting || !rawText.trim()}
+            className="flex items-center gap-2 px-5 py-2.5 font-sans text-[11px] uppercase tracking-wider bg-[#c9a96e] text-[#0c0b09] font-semibold rounded hover:bg-[#d4b47a] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+          >
+            {isTesting ? <Loader2 size={13} className="animate-spin" /> : <FlaskConical size={13} />}
+            {isTesting ? 'Parsing...' : 'Run Parser'}
+          </button>
+        </div>
+
+        {/* Output */}
+        <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#1e1c18] bg-[#0c0b09]">
+            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540]">Parsed Output</p>
+          </div>
+          {!result ? (
+            <div className="flex flex-col items-center justify-center h-64 text-center p-8 text-[#3a3530]">
+              <FlaskConical size={28} className="mb-3 opacity-20" />
+              <p className="font-sans text-sm">Awaiting test run</p>
+            </div>
+          ) : (
+            <div className="p-5 space-y-5 overflow-y-auto max-h-[520px]">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-[9px] tracking-widest uppercase font-sans text-[#4a4540] mb-1">Title</p>
+                  <p className="text-sm font-serif text-[#e0d8c8]">{result.title || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[9px] tracking-widest uppercase font-sans text-[#4a4540] mb-1">Scripture</p>
+                  <p className="text-sm font-sans text-[#c9a96e]">{result.scripture || '—'}</p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[9px] tracking-widest uppercase font-sans text-[#4a4540] mb-2">
+                  Reflection Questions ({result.reflectionQuestions?.length || 0})
+                </p>
+                {result.reflectionQuestions?.length > 0 ? (
+                  <ol className="list-decimal list-inside space-y-1.5 font-serif text-[#c8c0b0] text-xs">
+                    {result.reflectionQuestions.map((q: string, i: number) => (
+                      <li key={i} className="leading-relaxed">{q}</li>
+                    ))}
+                  </ol>
+                ) : <p className="text-[11px] font-sans text-[#3a3530] italic">None extracted.</p>}
+              </div>
+
+              <div>
+                <p className="text-[9px] tracking-widest uppercase font-sans text-[#4a4540] mb-2">Exposition Preview</p>
+                <p className="text-xs font-serif text-[#9a9288] leading-relaxed line-clamp-6 whitespace-pre-wrap">
+                  {result.content || '—'}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[9px] tracking-widest uppercase font-sans text-[#4a4540] mb-2">Prayer</p>
+                <p className="text-xs font-serif italic text-[#9a9288] leading-relaxed whitespace-pre-wrap">
+                  {result.prayer || '—'}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Logs View ────────────────────────────────────────────────────────────────
+
+function LogsView({ logs }: { logs: CronLog[] }) {
+  const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => setIsMounted(true), []);
+
+  const perPage = 20;
+  const total = Math.ceil(logs.length / perPage);
+  const paginated = logs.slice((page - 1) * perPage, page * perPage);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Sync Logs" description={`${logs.length} execution records total.`} />
+
+      <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden">
+        <div className="grid grid-cols-[90px_1fr_180px_130px] gap-4 px-5 py-3 bg-[#0c0b09] border-b border-[#1e1c18]">
+          <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Status</span>
+          <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Detail</span>
+          <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Timestamp</span>
+          <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530] text-right">Synced</span>
+        </div>
+
+        <div className="divide-y divide-[#141210]">
+          {paginated.length === 0 ? (
+            <div className="px-5 py-10 text-center text-[#3a3530] text-sm font-sans italic">No logs yet.</div>
+          ) : paginated.map((log) => {
+            const hasError = log.status !== 'SUCCESS' && log.errorMessage;
+            const isExpanded = expanded === log.id;
+            return (
+              <div key={log.id} className="flex flex-col">
+                <div
+                  className={`grid grid-cols-[90px_1fr_180px_130px] gap-4 px-5 py-3.5 items-center transition-colors ${hasError ? 'cursor-pointer hover:bg-[#1a1210]' : 'hover:bg-[#141210]'}`}
+                  onClick={() => hasError && setExpanded(isExpanded ? null : log.id)}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`w-1.5 h-1.5 rounded-full ${log.status === 'SUCCESS' ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                    <span className={`text-[10px] font-sans font-medium ${log.status === 'SUCCESS' ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {log.status}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-sans text-[#5a5550] truncate">
+                    {log.status === 'SUCCESS' ? `${log.postsSynced} posts synced` : (log.errorMessage?.slice(0, 80) ?? 'Unknown error')}
+                  </span>
+                  <span className="text-[11px] font-sans text-[#4a4540]">
+                    {isMounted ? new Date(log.triggeredAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
+                  </span>
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="text-[11px] font-sans text-[#4a4540] text-right">{log.postsSynced}</span>
+                    {hasError && <ChevronDown size={11} className={`text-[#4a4540] transition-transform ${isExpanded ? 'rotate-180' : ''}`} />}
+                  </div>
+                </div>
+                {isExpanded && hasError && (
+                  <div className="bg-[#0c0a09] border-t border-b border-[#1e1c18] px-5 py-4 font-mono text-[11px] text-red-400/80 leading-relaxed whitespace-pre-wrap break-words">
+                    <p className="text-[9px] tracking-widest uppercase font-sans text-[#4a4540] mb-2">Error Detail</p>
+                    {log.errorMessage}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {total > 1 && (
+          <div className="flex items-center justify-between px-5 py-3 bg-[#0c0b09] border-t border-[#1e1c18]">
+            <span className="text-[10px] font-sans text-[#3a3530]">
+              {(page - 1) * perPage + 1}–{Math.min(page * perPage, logs.length)} of {logs.length}
+            </span>
+            <div className="flex gap-1.5">
+              <button disabled={page === 1} onClick={() => setPage(p => p - 1)}
+                className="px-2.5 py-1 text-[10px] font-sans uppercase tracking-wider border border-[#1e1c18] text-[#5a5550] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 disabled:opacity-40 disabled:cursor-not-allowed rounded transition-colors">
+                Prev
+              </button>
+              <button disabled={page === total} onClick={() => setPage(p => p + 1)}
+                className="px-2.5 py-1 text-[10px] font-sans uppercase tracking-wider border border-[#1e1c18] text-[#5a5550] hover:text-[#c9a96e] hover:border-[#c9a96e]/30 disabled:opacity-40 disabled:cursor-not-allowed rounded transition-colors">
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Settings View ────────────────────────────────────────────────────────────
+
+function SettingsView({
+  configuredWebhookUrl,
+  configuredAnnouncementActive,
+  configuredAnnouncementText,
+  onToast,
+}: {
+  configuredWebhookUrl: string | null;
+  configuredAnnouncementActive: boolean;
+  configuredAnnouncementText: string;
+  onToast: (m: string, t: 'success' | 'error' | 'info') => void;
+}) {
+  const router = useRouter();
+  const [fbToken, setFbToken] = useState('');
+  const [webhookUrl, setWebhookUrl] = useState(configuredWebhookUrl || '');
+  const [announcementText, setAnnouncementText] = useState(configuredAnnouncementText || '');
+  const [announcementActive, setAnnouncementActive] = useState(configuredAnnouncementActive);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/admin/update-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fbAccessToken: fbToken || undefined,
+          discordWebhookUrl: webhookUrl || undefined,
+          announcementText: announcementText !== configuredAnnouncementText ? announcementText : undefined,
+          announcementActive: announcementActive !== configuredAnnouncementActive ? announcementActive : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast('Settings saved.', 'success');
+        setFbToken('');
+        router.refresh();
+      } else {
+        onToast(data.error || 'Save failed.', 'error');
+      }
+    } catch {
+      onToast('Network error.', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <PageHeader title="Settings" description="Manage API credentials, webhooks, and site announcements." />
+
+      <form onSubmit={handleSave} className="space-y-5">
+        {/* API & Webhooks */}
+        <div className="bg-[#111009] border border-[#1e1c18] rounded p-6 space-y-5">
+          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540]">API & Webhooks</p>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">
+              Facebook Page Access Token
+            </label>
+            <p className="text-[10px] font-sans text-[#3a3530]">Paste a new token to override the current one stored in the database.</p>
+            <input
+              type="password"
+              placeholder="Paste new token to update..."
+              value={fbToken}
+              onChange={e => setFbToken(e.target.value)}
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-sans text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors"
+            />
+            <div className="flex gap-4 mt-2">
+              <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-1 text-[10px] font-sans text-[#c9a96e]/60 hover:text-[#c9a96e] transition-colors">
+                <ExternalLink size={9} /> Graph Explorer
+              </a>
+              <a href="https://developers.facebook.com/tools/debug/accesstoken" target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-1 text-[10px] font-sans text-[#c9a96e]/60 hover:text-[#c9a96e] transition-colors">
+                <ExternalLink size={9} /> Token Debugger
+              </a>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">
+              Discord Webhook URL
+            </label>
+            <p className="text-[10px] font-sans text-[#3a3530]">Receives alerts when the scraper pipeline fails.</p>
+            <input
+              type="url"
+              placeholder="https://discord.com/api/webhooks/..."
+              value={webhookUrl}
+              onChange={e => setWebhookUrl(e.target.value)}
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-sans text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Announcement Banner */}
+        <div className="bg-[#111009] border border-[#1e1c18] rounded p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540]">Global Announcement</p>
+            <label className="relative inline-flex items-center cursor-pointer gap-2">
+              <input type="checkbox" className="sr-only peer" checked={announcementActive} onChange={e => setAnnouncementActive(e.target.checked)} />
+              <div className="w-8 h-4 bg-[#2a2520] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#c9a96e] relative" />
+              <span className="text-[10px] font-sans text-[#5a5550]">{announcementActive ? 'Visible' : 'Hidden'}</span>
+            </label>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Message</label>
+            <p className="text-[10px] font-sans text-[#3a3530]">Shown as a dismissible banner to all site visitors.</p>
+            <textarea
+              rows={3}
+              value={announcementText}
+              onChange={e => setAnnouncementText(e.target.value)}
+              placeholder="e.g. Sunday service this week is at 9am..."
+              className="w-full bg-[#0c0b09] border border-[#1e1c18] rounded px-4 py-3 text-sm font-sans text-[#e0d8c8] placeholder-[#3a3530] focus:outline-none focus:border-[#c9a96e]/50 transition-colors resize-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button type="submit" disabled={isSaving}
+            className="flex items-center gap-2 px-6 py-2.5 font-sans text-[12px] uppercase tracking-wider bg-[#c9a96e] text-[#0c0b09] font-bold rounded hover:bg-[#d4b47a] disabled:opacity-60 disabled:cursor-not-allowed transition-all">
+            {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+            {isSaving ? 'Saving...' : 'Save Settings'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// ─── Root Dashboard ───────────────────────────────────────────────────────────
+
 export default function AdminClientDashboard({
   logs,
   devotionals: initialDevotionals,
@@ -64,719 +1154,139 @@ export default function AdminClientDashboard({
   totalDevotionals,
   configuredWebhookUrl,
   configuredAnnouncementActive,
-  configuredAnnouncementText
+  configuredAnnouncementText,
 }: AdminClientDashboardProps) {
   const router = useRouter();
+  const [activeView, setActiveView] = useState<View>('overview');
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const [devotionals, setDevotionals] = useState<Devotional[]>(initialDevotionals);
-  const [isMounted, setIsMounted] = useState(false);
 
-  // Form states for settings
-  const [fbToken, setFbToken] = useState('');
-  const [webhookUrl, setWebhookUrl] = useState(configuredWebhookUrl || '');
-  const [isSettingsSaving, setIsSettingsSaving] = useState(false);
-  const [settingsSuccess, setSettingsSuccess] = useState(false);
-  const [settingsError, setSettingsError] = useState('');
-  
-  // Announcement states
-  const [announcementText, setAnnouncementText] = useState(configuredAnnouncementText || '');
-  const [announcementActive, setAnnouncementActive] = useState(configuredAnnouncementActive);
+  // Toast system
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info') => {
+    setToast({ message, type });
+  }, []);
+  const dismissToast = useCallback(() => setToast(null), []);
 
-  // CMS Edit Modal states
-  const [editingDevotional, setEditingDevotional] = useState<Devotional | null>(null);
-  const [editForm, setEditForm] = useState({
-    title: '',
-    scripture: '',
-    verses: '',
-    content: '',
-    prayer: '',
-    reflectionQuestions: '',
-    createdTime: '',
-    scriptureVersesRecord: {} as Record<string, string>
-  });
-  const [isCmsSaving, setIsCmsSaving] = useState(false);
-  const [cmsError, setCmsError] = useState('');
-  const [activeVerseTab, setActiveVerseTab] = useState('ESV');
+  // Sync & Backfill actions
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isBackfilling, setIsBackfilling] = useState(false);
 
-  // CMS Pagination state
-  const [cmsPage, setCmsPage] = useState(1);
-  const cmsPerPage = 10;
-  
-  const totalCmsPages = Math.ceil(devotionals.length / cmsPerPage);
-  const paginatedDevotionals = devotionals.slice((cmsPage - 1) * cmsPerPage, cmsPage * cmsPerPage);
-
-  const [tokenLife, setTokenLife] = useState<{ text: string; status: string }>({ text: 'Loading...', status: 'loading' });
-
-  // Calculate Token Lifespan
-  const getTokenLifeMessage = () => {
-    if (!tokenCreatedAt) return { text: 'Using default .env token', status: 'default' };
-    const createdDate = new Date(tokenCreatedAt);
-    const expiryDate = new Date(createdDate.getTime() + 60 * 24 * 60 * 60 * 1000); // 60 days
-    const diffTime = expiryDate.getTime() - new Date().getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays <= 0) return { text: 'Token expired', status: 'expired' };
-    if (diffDays <= 7) return { text: `Token expiring in ${diffDays} days`, status: 'warning' };
-    return { text: `Token healthy (${diffDays} days left)`, status: 'healthy' };
-  };
-
-  useEffect(() => {
-    setIsMounted(true);
-    setTokenLife(getTokenLifeMessage());
-  }, [tokenCreatedAt]);
-
-  // Compute stats
-  const lastLog = logs[0];
-  const successCount = logs.filter(l => l.status === 'SUCCESS').length;
-  const failCount = logs.filter(l => l.status !== 'SUCCESS').length;
-
-  // Save Settings (FB Token & Webhook URL)
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSettingsSaving(true);
-    setSettingsSuccess(false);
-    setSettingsError('');
-
+  const handleSync = async () => {
+    setIsSyncing(true);
     try {
-      const response = await fetch('/api/admin/update-settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fbAccessToken: fbToken || undefined,
-          discordWebhookUrl: webhookUrl || undefined,
-          announcementText: announcementText !== configuredAnnouncementText ? announcementText : undefined,
-          announcementActive: announcementActive !== configuredAnnouncementActive ? announcementActive : undefined
-        }),
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        setSettingsSuccess(true);
-        setFbToken(''); // Clear token field for security
+      const res = await fetch('/api/scrape', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || 'Sync completed.', 'success');
         router.refresh();
       } else {
-        setSettingsError(data.error || 'Failed to update configurations');
+        showToast(data.error || 'Sync failed. Check the logs.', 'error');
       }
-    } catch (err) {
-      setSettingsError('Connection failed');
+    } catch {
+      showToast('Network error during sync.', 'error');
     } finally {
-      setIsSettingsSaving(false);
+      setIsSyncing(false);
     }
   };
 
-  // Open CMS edit modal
-  const openEditModal = (dev: Devotional) => {
-    setEditingDevotional(dev);
-    
-    // Convert array to dictionary for easy tab editing
-    const versesDict: Record<string, string> = {};
-    if (dev.scriptureVerses) {
-      dev.scriptureVerses.forEach(sv => {
-        versesDict[sv.translation] = sv.verseText;
-      });
+  const handleBackfill = async () => {
+    setIsBackfilling(true);
+    try {
+      const res = await fetch('/api/admin/backfill-scriptures', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || 'Backfill complete.', 'success');
+      } else {
+        showToast(data.error || 'Backfill failed.', 'error');
+      }
+    } catch {
+      showToast('Network error during backfill.', 'error');
+    } finally {
+      setIsBackfilling(false);
     }
-
-    setEditForm({
-      title: dev.title || '',
-      scripture: dev.scripture || '',
-      verses: dev.verses?.join('\n') || '',
-      content: dev.content || '',
-      prayer: dev.prayer || '',
-      reflectionQuestions: dev.reflectionQuestions?.join('\n') || '',
-      createdTime: new Date(dev.createdTime).toISOString().slice(0, 16),
-      scriptureVersesRecord: versesDict
-    });
-    setCmsError('');
   };
 
-  // Save edited Devotional
-  const handleSaveDevotional = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingDevotional) return;
-
-    setIsCmsSaving(true);
-    setCmsError('');
-
+  const handleLogout = async () => {
     try {
-      const response = await fetch('/api/admin/edit-devotional', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: editingDevotional.id,
-          ...editForm
-        })
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        // Update local state list
-        setDevotionals(prev =>
-          prev.map(d => (d.id === editingDevotional.id ? data.devotional : d))
-        );
-        setEditingDevotional(null);
-        router.refresh();
-      } else {
-        setCmsError(data.error || 'Failed to save devotional modifications');
-      }
-    } catch (err) {
-      setCmsError('Failed to establish connection to API');
-    } finally {
-      setIsCmsSaving(false);
+      await fetch('/api/admin/logout', { method: 'POST' });
+      window.location.href = '/admin-login';
+    } catch {
+      showToast('Logout failed.', 'error');
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0e0c] text-[#e8e0d0] pb-24" style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}>
-      <div className="fixed inset-0 pointer-events-none opacity-[0.03]"
-        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")", backgroundRepeat: 'repeat', backgroundSize: '128px' }} />
+    <div className="flex h-screen bg-[#0a0908] text-[#e8e0d0] overflow-hidden" style={{ fontFamily: "'Inter', 'system-ui', sans-serif" }}>
+      {toast && <Toast message={toast.message} type={toast.type} onDismiss={dismissToast} />}
 
-      <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e] to-transparent" />
+      <Sidebar
+        activeView={activeView}
+        setView={setActiveView}
+        onLogout={handleLogout}
+        isCollapsed={isCollapsed}
+        setIsCollapsed={setIsCollapsed}
+      />
 
-      <div className="max-w-5xl mx-auto px-6 py-12 space-y-12">
-        {/* Header */}
-        <header className="space-y-6">
-          <div className="flex items-start justify-between flex-wrap gap-4">
-            <div className="space-y-2">
-              <p className="text-[10px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">
-                System Administration
-              </p>
-              <h1 className="text-4xl font-normal text-[#f0e8d8] leading-snug tracking-tight"
-                style={{ fontFamily: "'Georgia', serif" }}>
-                Operations Dashboard
-              </h1>
-              <div className="flex items-center gap-4 mt-2">
-                <p className="text-sm text-[#6b6560] font-sans font-light">
-                  Automation status, sync history, and system health.
-                </p>
-                <LogoutButton />
-              </div>
-            </div>
-            <div className="flex-shrink-0 mt-1 flex gap-2">
-              <ManualFetchButton />
-              <BackfillButton />
-            </div>
+      {/* Main content area */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top bar */}
+        <div className="flex items-center justify-between h-14 px-6 border-b border-[#1e1c18] bg-[#0c0b09] flex-shrink-0">
+          <div className="flex items-center gap-2 text-[#5a5550]">
+            <span className="text-[10px] font-sans uppercase tracking-widest">Admin</span>
+            <ChevronRight size={11} />
+            <span className="text-[11px] font-sans text-[#9a8f82] capitalize">{navItems.find(n => n.id === activeView)?.label}</span>
           </div>
-
-          <div className="flex items-center gap-4">
-            <div className="flex-1 h-px bg-[#2a2520]" />
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="opacity-40">
-              <path d="M6 0v12M0 6h12" stroke="#c9a96e" strokeWidth="1.2"/>
-            </svg>
-            <div className="flex-1 h-px bg-[#2a2520]" />
-          </div>
-        </header>
-
-        {/* Operational Status Cards */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden group hover:border-[#3a3530] transition-colors duration-300">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
-            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Database
-            </p>
-            <div className="flex items-center gap-2 mb-3">
-              <span className={`text-xl font-normal tracking-wide ${dbStatus === 'CONNECTED' ? 'text-[#7dbf8e]' : 'text-[#c46b6b]'}`}
-                style={{ fontFamily: "'Georgia', serif" }}>
-                {dbStatus}
-              </span>
-              <span className={`w-2 h-2 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-[#7dbf8e] shadow-[0_0_8px_#7dbf8e]' : 'bg-[#c46b6b]'}`} />
-            </div>
-            <p className="text-[11px] font-sans text-[#4a4540]">
-              Neon PostgreSQL · {totalDevotionals.toLocaleString()} records
-            </p>
-          </div>
-
-          <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden hover:border-[#3a3530] transition-colors duration-300">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
-            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Last Sync
-            </p>
-            <div className="flex items-end gap-2 mb-3">
-              <span className={`text-xl font-normal tracking-wide ${lastLog?.status === 'SUCCESS' ? 'text-[#7dbf8e]' : 'text-[#c46b6b]'}`}
-                style={{ fontFamily: "'Georgia', serif" }}>
-                {lastLog ? lastLog.status : 'NO RUNS'}
-              </span>
-            </div>
-            <p className="text-[11px] font-sans text-[#4a4540]">
-              {lastLog
-                ? (isMounted 
-                    ? new Date(lastLog.triggeredAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
-                    : 'Loading...')
-                : 'No syncs logged yet'}
-            </p>
-          </div>
-
-          <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 overflow-hidden hover:border-[#3a3530] transition-colors duration-300">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
-            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550] mb-4">
-              Sync Summary (Last 10)
-            </p>
-            <div className="flex items-end gap-4 mb-3">
-              <div>
-                <span className="text-xl font-normal text-[#7dbf8e]"
-                  style={{ fontFamily: "'Georgia', serif" }}>{successCount}</span>
-                <span className="text-[10px] font-sans text-[#4a4540] ml-1">passed</span>
-              </div>
-              <div>
-                <span className="text-xl font-normal text-[#c46b6b]"
-                  style={{ fontFamily: "'Georgia', serif" }}>{failCount}</span>
-                <span className="text-[10px] font-sans text-[#4a4540] ml-1">failed</span>
-              </div>
-            </div>
-            {logs.length > 0 && (
-              <div className="flex gap-0.5 mt-1">
-                {logs.slice().reverse().map((log) => (
-                  <div key={log.id}
-                    className={`flex-1 h-1 rounded-sm ${log.status === 'SUCCESS' ? 'bg-[#7dbf8e]/60' : 'bg-[#c46b6b]/60'}`} />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Configurations & Alerts */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Settings form */}
-          <div className="lg:col-span-2 relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 space-y-6">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-            <div className="space-y-1">
-              <h3 className="text-md font-sans text-[#f0e8d8] font-normal uppercase tracking-wider flex items-center gap-2">
-                <Key size={16} className="text-[#c9a96e]" />
-                API Credentials & Webhooks
-              </h3>
-              <p className="text-[11px] font-sans text-[#6b6560]">
-                Override environment variables dynamically inside the database.
-              </p>
-            </div>
-
-            <form onSubmit={handleSaveSettings} className="space-y-4 font-sans text-xs">
-              <div className="space-y-1.5">
-                <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[10px]">
-                  Facebook Page Access Token
-                </label>
-                <input
-                  type="password"
-                  placeholder="Paste new Facebook Page Access Token..."
-                  value={fbToken}
-                  onChange={(e) => setFbToken(e.target.value)}
-                  className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-4 py-2.5 text-[#f0e8d8] placeholder-[#4a4540] focus:outline-none focus:border-[#c9a96e]/60 transition-colors"
-                />
-                <div className="flex gap-4 mt-1.5 text-[10px] text-gray-500 font-sans">
-                  <a
-                    href="https://developers.facebook.com/tools/explorer/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#c9a96e]/70 hover:text-[#c9a96e] transition-colors underline"
-                  >
-                    Create New Token (Graph Explorer)
-                  </a>
-                  <span className="text-[#2a2520] select-none">|</span>
-                  <a
-                    href="https://developers.facebook.com/tools/debug/accesstoken"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#c9a96e]/70 hover:text-[#c9a96e] transition-colors underline"
-                  >
-                    Access Token Debugger (Extend Expiration)
-                  </a>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[10px]">
-                  Discord Monitoring Webhook URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://discord.com/api/webhooks/..."
-                  value={webhookUrl}
-                  onChange={(e) => setWebhookUrl(e.target.value)}
-                  className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-4 py-2.5 text-[#f0e8d8] placeholder-[#4a4540] focus:outline-none focus:border-[#c9a96e]/60 transition-colors"
-                />
-              </div>
-
-              {settingsError && (
-                <p className="text-[#c46b6b] italic font-sans">{settingsError}</p>
-              )}
-
-              {settingsSuccess && (
-                <p className="text-[#7dbf8e] font-sans flex items-center gap-1.5">
-                  <Check size={14} /> System configuration updated successfully!
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={isSettingsSaving}
-                className="px-4 py-2 bg-transparent hover:bg-[#c9a96e]/10 border border-[#c9a96e]/30 text-[#c9a96e] rounded-sm transition-all duration-300 font-sans tracking-widest text-[10px] uppercase cursor-pointer"
-              >
-                {isSettingsSaving ? 'Saving configs...' : 'Save Settings'}
-              </button>
-            </form>
-          </div>
-
-          {/* Token monitor */}
-          <div className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 flex flex-col justify-between">
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-            <div className="space-y-4">
-              <h3 className="text-md font-sans text-[#f0e8d8] font-normal uppercase tracking-wider flex items-center gap-2">
-                <Activity size={16} className="text-[#c9a96e]" />
-                Token Health
-              </h3>
-              
-              <div className="p-4 border border-[#2a2520] rounded-sm space-y-3 bg-[#0f0e0c]/40 font-sans text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6b6560]">Status:</span>
-                  <span className={`font-semibold px-2 py-0.5 rounded-sm uppercase tracking-wider text-[9px] ${
-                    tokenLife.status === 'healthy' 
-                      ? 'bg-[#7dbf8e]/10 text-[#7dbf8e]' 
-                      : tokenLife.status === 'warning'
-                        ? 'bg-yellow-500/10 text-yellow-500'
-                        : 'bg-[#c46b6b]/10 text-[#c46b6b]'
-                  }`}>
-                    {tokenLife.status}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6b6560]">Lifecycle:</span>
-                  <span className="text-[#f0e8d8] font-medium">{tokenLife.text}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6b6560]">Type:</span>
-                  <span className="text-[#f0e8d8] font-medium">Long-Lived Page Token</span>
-                </div>
-              </div>
-            </div>
-            
-            <div className="mt-4 pt-4 border-t border-[#2a2520] flex items-start gap-2.5 text-[11px] text-[#6b6560] font-sans">
-              <Bell size={16} className="text-[#c9a96e] flex-shrink-0 mt-0.5" />
-              <p>
-                Discord webhooks send alerts for failed scraper jobs. Long-lived Meta access tokens must be renewed every 60 days.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Dedicated Announcement Section */}
-        <section className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 space-y-6">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-          <div className="space-y-1">
-            <h3 className="text-md font-sans text-[#f0e8d8] font-normal uppercase tracking-wider flex items-center gap-2">
-              <Bell size={16} className="text-[#c9a96e]" />
-              Global Announcement Banner
-            </h3>
-            <p className="text-[11px] font-sans text-[#6b6560]">
-              Broadcast a message to all users. They can dismiss it once read.
-            </p>
-          </div>
-
-          <div className="bg-[#0f0e0c] border border-[#2a2520] rounded-sm p-5 space-y-4 font-sans text-xs">
-            <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
-              <div className="flex-1 w-full space-y-2">
-                <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[10px]">
-                  Announcement Message
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Server maintenance scheduled for tonight..."
-                  value={announcementText}
-                  onChange={(e) => setAnnouncementText(e.target.value)}
-                  className="w-full bg-[#1a1815] border border-[#2a2520] rounded-sm px-4 py-2.5 text-[#f0e8d8] placeholder-[#4a4540] focus:outline-none focus:border-[#c9a96e]/60 transition-colors resize-none"
-                />
-              </div>
-              
-              <div className="flex items-center gap-4 mt-2 md:mt-6">
-                <label className="relative inline-flex items-center cursor-pointer group">
-                  <input 
-                    type="checkbox" 
-                    className="sr-only peer" 
-                    checked={announcementActive}
-                    onChange={(e) => setAnnouncementActive(e.target.checked)}
-                  />
-                  <div className="w-9 h-5 bg-[#2a2520] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#c9a96e]"></div>
-                  <span className="ml-2 text-[10px] font-sans text-[#8a7f72] uppercase tracking-wider group-hover:text-[#c9a96e] transition-colors">
-                    {announcementActive ? 'Visible' : 'Hidden'}
-                  </span>
-                </label>
-                
-                <button
-                  onClick={handleSaveSettings}
-                  disabled={isSettingsSaving}
-                  className="px-4 py-2.5 bg-transparent hover:bg-[#c9a96e]/10 border border-[#c9a96e]/30 text-[#c9a96e] rounded-sm transition-all duration-300 font-sans tracking-widest text-[10px] uppercase cursor-pointer whitespace-nowrap"
-                >
-                  {isSettingsSaving ? 'Saving...' : 'Update Status'}
-                </button>
-              </div>
-            </div>
-            
-            {settingsError && (
-              <p className="text-[#c46b6b] italic font-sans">{settingsError}</p>
-            )}
-            {settingsSuccess && (
-              <p className="text-[#7dbf8e] font-sans flex items-center gap-1.5">
-                <Check size={14} /> Banner updated successfully!
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* CMS Content Editor Panel */}
-        <section className="relative bg-[#151310] border border-[#2a2520] rounded-sm p-6 space-y-6">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-          <div className="space-y-1">
-            <h3 className="text-md font-sans text-[#f0e8d8] font-normal uppercase tracking-wider flex items-center gap-2">
-              <BookOpen size={16} className="text-[#c9a96e]" />
-              CMS Content Editor
-            </h3>
-            <p className="text-[11px] font-sans text-[#6b6560]">
-              View, edit, and correct parsed devotionals saved in your PostgreSQL database.
-            </p>
-          </div>
-
-          <div className="border border-[#2a2520] rounded-sm overflow-hidden font-sans">
-            <div className="grid grid-cols-[140px_1fr_100px] gap-4 px-5 py-3 bg-[#0f0e0c] border-b border-[#2a2520] text-[9px] tracking-[0.2em] uppercase text-[#4a4540]">
-              <span>Date</span>
-              <span>Devotional Title</span>
-              <span className="text-right">Action</span>
-            </div>
-
-            <div className="divide-y divide-[#1e1c18] max-h-[400px] overflow-y-auto">
-              {paginatedDevotionals.length === 0 ? (
-                <div className="px-5 py-8 text-center text-gray-500 italic">
-                  No devotionals stored in database yet.
-                </div>
-              ) : (
-                paginatedDevotionals.map((dev) => {
-                  const dateStr = new Date(dev.createdTime).toLocaleDateString('en-PH', {
-                    month: 'short', day: '2-digit', year: 'numeric', timeZone: 'Asia/Manila'
-                  });
-                  return (
-                    <div key={dev.id} className="grid grid-cols-[140px_1fr_100px] gap-4 px-5 py-3.5 items-center hover:bg-[#151310]/40 transition-colors">
-                      <span className="text-xs text-[#5a5550]">{dateStr}</span>
-                      <span className="text-sm font-serif text-[#f0e8d8] font-medium truncate pr-4">{dev.title}</span>
-                      <div className="text-right">
-                        <button
-                          onClick={() => openEditModal(dev)}
-                          className="px-2.5 py-1 text-[10px] border border-[#c9a96e]/20 hover:border-[#c9a96e]/60 text-[#c9a96e] rounded-sm transition-colors cursor-pointer flex items-center gap-1 ml-auto"
-                        >
-                          <Edit2 size={10} /> Edit
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-            
-            {/* CMS Pagination Controls */}
-            {totalCmsPages > 1 && (
-              <div className="flex items-center justify-between px-5 py-3 bg-[#0f0e0c] border-t border-[#2a2520]">
-                <span className="text-[10px] font-sans text-[#5a5550]">
-                  Showing {((cmsPage - 1) * cmsPerPage) + 1} to {Math.min(cmsPage * cmsPerPage, devotionals.length)} of {devotionals.length}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    disabled={cmsPage === 1}
-                    onClick={() => setCmsPage(p => Math.max(1, p - 1))}
-                    className="px-3 py-1 text-[10px] uppercase tracking-wider font-sans border border-[#2a2520] hover:border-[#c9a96e]/50 text-[#8a7f72] hover:text-[#c9a96e] disabled:opacity-50 disabled:cursor-not-allowed rounded-sm transition-colors"
-                  >
-                    Prev
-                  </button>
-                  <button
-                    disabled={cmsPage === totalCmsPages}
-                    onClick={() => setCmsPage(p => Math.min(totalCmsPages, p + 1))}
-                    className="px-3 py-1 text-[10px] uppercase tracking-wider font-sans border border-[#2a2520] hover:border-[#c9a96e]/50 text-[#8a7f72] hover:text-[#c9a96e] disabled:opacity-50 disabled:cursor-not-allowed rounded-sm transition-colors"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Sync Execution History */}
-        <section className="space-y-0">
-          <div className="flex items-center gap-4 mb-0">
-            <div>
-              <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#5a5550]">
-                Execution History
-              </p>
-            </div>
-            <div className="flex-1 h-px bg-[#2a2520]" />
-          </div>
-          <ExecutionHistory logs={logs} />
-        </section>
-
-        {/* Footer */}
-        <footer className="pt-4 border-t border-[#1e1c18] flex items-center justify-between">
-          <p className="text-[10px] tracking-[0.2em] uppercase font-sans text-[#2a2520]">
-            Daily Devotional · Admin
-          </p>
-          <p className="text-[10px] font-sans text-[#2a2520]">
-            {isMounted 
-              ? new Date().toLocaleDateString('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-              : 'Loading...'}
-          </p>
-        </footer>
-      </div>
-
-      {/* ── CMS EDIT DEVOTIONAL MODAL ────────────────────────────────────── */}
-      {editingDevotional && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs font-sans text-xs">
-          <div className="relative w-full max-w-2xl max-h-[90vh] bg-[#151310] border border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden animate-fade-in">
-            
-            <header className="flex items-center justify-between px-6 py-4 border-b border-[#2a2520]">
-              <div className="space-y-0.5">
-                <p className="text-[8px] tracking-[0.25em] uppercase text-[#c9a96e]">CMS Content Override</p>
-                <h3 className="text-md text-[#f0e8d8] font-normal uppercase tracking-wider">Modify Devotional Card</h3>
-              </div>
-              <button
-                onClick={() => setEditingDevotional(null)}
-                className="p-1 hover:bg-[#c9a96e]/10 text-gray-500 rounded-sm transition-colors cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </header>
-
-            <form onSubmit={handleSaveDevotional} className="flex-1 overflow-y-auto p-6 space-y-4">
-              {cmsError && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 text-[#c46b6b] rounded-sm italic">
-                  {cmsError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">Title</label>
-                  <input
-                    type="text"
-                    value={editForm.title}
-                    onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">Devotional Date</label>
-                  <input
-                    type="datetime-local"
-                    value={editForm.createdTime}
-                    onChange={(e) => setEditForm({ ...editForm, createdTime: e.target.value })}
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">Scripture Citation</label>
-                  <input
-                    type="text"
-                    value={editForm.scripture}
-                    onChange={(e) => setEditForm({ ...editForm, scripture: e.target.value })}
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5 col-span-1 md:col-span-2">
-                  <div className="flex items-center justify-between border-b border-[#2a2520] pb-2">
-                    <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">
-                      Bible Verses Database
-                    </label>
-                    <div className="flex gap-2">
-                      {['ESV', 'NIV', 'NLT'].map((translation) => (
-                        <button
-                          key={translation}
-                          type="button"
-                          onClick={() => setActiveVerseTab(translation)}
-                          className={`text-[9px] px-2 py-1 rounded-sm uppercase tracking-widest transition-colors ${
-                            activeVerseTab === translation
-                              ? 'bg-[#c9a96e] text-[#141310] font-bold'
-                              : 'text-[#8a7f72] hover:text-[#c9a96e] bg-[#2a2520]/50'
-                          }`}
-                        >
-                          {translation}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <textarea
-                    rows={6}
-                    value={editForm.scriptureVersesRecord[activeVerseTab] || ''}
-                    onChange={(e) => 
-                      setEditForm(prev => ({
-                        ...prev,
-                        scriptureVersesRecord: {
-                          ...prev.scriptureVersesRecord,
-                          [activeVerseTab]: e.target.value
-                        }
-                      }))
-                    }
-                    placeholder={`Enter ${activeVerseTab} verses here...`}
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 font-serif text-sm leading-relaxed"
-                  />
-                  <p className="text-[9px] text-gray-600 font-sans italic">Note: The &ldquo;Legacy Verses&rdquo; field has been hidden in favor of this multi-translation editor.</p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">Exposition Content</label>
-                <textarea
-                  rows={8}
-                  value={editForm.content}
-                  onChange={(e) => setEditForm({ ...editForm, content: e.target.value })}
-                  className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 font-serif text-sm leading-relaxed"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5 col-span-1 md:col-span-2">
-                  <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">
-                    Reflection Questions (one question per line)
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={editForm.reflectionQuestions}
-                    onChange={(e) => setEditForm({ ...editForm, reflectionQuestions: e.target.value })}
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 font-serif text-sm leading-relaxed"
-                  />
-                </div>
-
-                <div className="space-y-1.5 col-span-1 md:col-span-2">
-                  <label className="block text-[#8a7f72] font-semibold tracking-wider uppercase text-[9px]">Daily Prayer</label>
-                  <textarea
-                    rows={4}
-                    value={editForm.prayer}
-                    onChange={(e) => setEditForm({ ...editForm, prayer: e.target.value })}
-                    className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-3.5 py-2 text-[#f0e8d8] focus:outline-none focus:border-[#c9a96e]/60 italic font-serif text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <footer className="pt-4 border-t border-[#2a2520] flex justify-end gap-3 bg-transparent">
-                <button
-                  type="button"
-                  onClick={() => setEditingDevotional(null)}
-                  className="px-4 py-2 border border-[#2a2520] text-gray-500 hover:text-gray-300 rounded-sm cursor-pointer hover:bg-white/5 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCmsSaving}
-                  className="px-4 py-2 bg-transparent hover:bg-[#c9a96e]/10 border border-[#c9a96e]/30 text-[#c9a96e] rounded-sm transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <Save size={13} /> {isCmsSaving ? 'Saving edits...' : 'Save Modifications'}
-                </button>
-              </footer>
-            </form>
+          <div className="flex items-center gap-2">
+            <span className={`w-1.5 h-1.5 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-emerald-500 shadow-[0_0_5px_#22c55e]' : 'bg-red-500'}`} />
+            <span className="text-[10px] font-sans text-[#4a4540]">{dbStatus}</span>
           </div>
         </div>
-      )}
+
+        {/* Page body */}
+        <div className="flex-1 overflow-y-auto px-8 py-8">
+          {activeView === 'overview' && (
+            <OverviewView
+              logs={logs}
+              devotionals={devotionals}
+              tokenCreatedAt={tokenCreatedAt}
+              dbStatus={dbStatus}
+              totalDevotionals={totalDevotionals}
+              onSync={handleSync}
+              onBackfill={handleBackfill}
+              isSyncing={isSyncing}
+              isBackfilling={isBackfilling}
+            />
+          )}
+          {activeView === 'cms' && (
+            <CMSView
+              devotionals={devotionals}
+              setDevotionals={setDevotionals}
+              onToast={showToast}
+            />
+          )}
+          {activeView === 'create' && (
+            <CreateView
+              onToast={showToast}
+              onCreated={(dev) => setDevotionals(prev => [dev, ...prev])}
+            />
+          )}
+          {activeView === 'tester' && (
+            <ParserTesterView onToast={showToast} />
+          )}
+          {activeView === 'logs' && (
+            <LogsView logs={logs} />
+          )}
+          {activeView === 'settings' && (
+            <SettingsView
+              configuredWebhookUrl={configuredWebhookUrl}
+              configuredAnnouncementActive={configuredAnnouncementActive}
+              configuredAnnouncementText={configuredAnnouncementText}
+              onToast={showToast}
+            />
+          )}
+        </div>
+      </main>
     </div>
   );
 }

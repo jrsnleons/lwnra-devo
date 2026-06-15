@@ -89,7 +89,7 @@ export function parseScriptureReference(reference: string): {
 
   // Match patterns like "1 John 4:9-16", "Psalm 23:1-6", "Romans 8:28", or just "John 3"
   const match = reference.match(
-    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*-\s*(\d+))?)?$/
+    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?$/
   );
 
   if (!match) return null;
@@ -157,9 +157,12 @@ export async function fetchVerses(
   // Format as "verseNum text" per line, matching the existing verse display style
   return filteredVerses
     .map(v => {
-      // Preserve <br> tags by converting them to \n, then clean up other HTML tags
-      let cleanText = v.text.replace(/<br\s*\/?>/gi, '\n');
+      // Replace <br> tags and any inline newlines with a single space
+      let cleanText = v.text.replace(/<br\s*\/?>/gi, ' ');
+      cleanText = cleanText.replace(/[\r\n]+/g, ' ');
       cleanText = cleanText.replace(/<[^>]+>/g, '').trim();
+      // Normalize multiple consecutive spaces to a single space
+      cleanText = cleanText.replace(/\s+/g, ' ');
       return `${v.verse} ${cleanText}`;
     })
     .join('\n');
