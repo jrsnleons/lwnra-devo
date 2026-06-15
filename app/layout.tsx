@@ -42,9 +42,18 @@ export const metadata: Metadata = {
     locale: "en_PH",
     url: "https://lwnra-devo.vercel.app",
     siteName: "LWNRA Devotionals",
+    images: [
+      {
+        url: "/api/og",
+        width: 1200,
+        height: 630,
+        alt: "LWNRA Devotionals",
+      }
+    ],
   },
   twitter: {
     card: "summary_large_image",
+    images: ["/api/og"],
   },
   icons: {
     icon: [

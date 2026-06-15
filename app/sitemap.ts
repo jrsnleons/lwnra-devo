@@ -8,6 +8,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let devotionals: { id: string; createdTime: Date }[] = [];
   try {
     devotionals = await prisma.devotional.findMany({
+      where: {
+        OR: [
+          { publishAt: null },
+          { publishAt: { lte: new Date() } },
+        ],
+      },
       select: { id: true, createdTime: true },
       orderBy: { createdTime: 'desc' },
     });

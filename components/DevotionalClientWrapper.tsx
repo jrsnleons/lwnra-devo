@@ -940,9 +940,9 @@ export default function DevotionalClientWrapper({
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
-              <h1 className="text-2xl font-normal leading-tight">
+              <div className="text-2xl font-normal leading-tight">
                 LWNRA<br /><span className="italic text-[#c9a96e]">Devotionals</span>
-              </h1>
+              </div>
             </div>
             <div className="flex flex-col items-end gap-1.5 mt-0.5">
               <div className="flex items-center gap-1.5">
@@ -1159,9 +1159,9 @@ export default function DevotionalClientWrapper({
         <header className="flex items-start justify-between lg:hidden">
           <div className="space-y-1">
             <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">Daily Word</p>
-            <h1 className="text-2xl font-normal leading-tight">
+            <div className="text-2xl font-normal leading-tight">
               LWNRA<br /><span className="italic text-[#c9a96e]">Devotionals</span>
-            </h1>
+            </div>
           </div>
           <div className="flex items-center gap-3 mt-1">
             {isOffline && (
@@ -1336,7 +1336,7 @@ export default function DevotionalClientWrapper({
           <div className="px-6 py-8 space-y-8">
             <div className="space-y-1.5">
               <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e]/70 font-sans">Reflections of Grace</p>
-              <h2 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h2>
+              <h1 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h1>
             </div>
 
             {currentDevotional.scripture && (
