@@ -1043,16 +1043,6 @@ export default function DevotionalClientWrapper({
           </div>
         )}
 
-        {/* Streak display — desktop only (theme/notif moved to brand header) */}
-        {streak > 1 && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815]">
-            <span className="text-base">🔥</span>
-            <div>
-              <p className="text-[9px] tracking-widest uppercase font-sans text-[#c9a96e]">Reading Streak</p>
-              <p className="text-xs font-sans text-[#8a7f72] dark:text-[#a49888]">{streak} days in a row</p>
-            </div>
-          </div>
-        )}
 
         {/* Spacer to push footer down */}
         <div className="flex-1" />
