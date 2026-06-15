@@ -15,7 +15,9 @@ const withPWA = withPWAInit({
 });
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Explicitly declare Turbopack as the bundler to suppress the
+  // webpack-config conflict warning from @ducanh2912/next-pwa
+  turbopack: {},
 };
 
 export default withPWA(nextConfig);
