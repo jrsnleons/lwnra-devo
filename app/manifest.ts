@@ -70,7 +70,6 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/screenshots/home-mobile.png",
         sizes: "390x844",
         type: "image/png" as const,
-        // @ts-ignore — form_factor is newer spec not yet in all type defs
         form_factor: "narrow",
         label: "Daily Devotional View",
       },

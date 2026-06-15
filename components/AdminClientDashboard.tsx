@@ -233,23 +233,28 @@ function OverviewView({
   isBackfilling: boolean;
 }) {
   const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => setIsMounted(true), []);
+  const [mountedAt, setMountedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    setIsMounted(true);
+    setMountedAt(Date.now());
+  }, []);
 
   const lastLog = logs[0];
   const successCount = logs.filter(l => l.status === 'SUCCESS').length;
   const failCount = logs.filter(l => l.status !== 'SUCCESS').length;
 
-  const getTokenLife = () => {
+  const getTokenLife = (currentTime: number) => {
     if (!tokenCreatedAt) return { text: 'Using .env token', status: 'neutral' as const };
     const created = new Date(tokenCreatedAt);
     const expiry = new Date(created.getTime() + 60 * 24 * 60 * 60 * 1000);
-    const days = Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    const days = Math.ceil((expiry.getTime() - currentTime) / (1000 * 60 * 60 * 24));
     if (days <= 0) return { text: 'Expired', status: 'bad' as const };
     if (days <= 7) return { text: `Expires in ${days}d`, status: 'warn' as const };
     return { text: `${days} days remaining`, status: 'ok' as const };
   };
 
-  const tokenLife = isMounted ? getTokenLife() : { text: 'Loading...', status: 'neutral' as const };
+  const tokenLife = (isMounted && mountedAt) ? getTokenLife(mountedAt) : { text: 'Loading...', status: 'neutral' as const };
 
   return (
     <div className="space-y-8">

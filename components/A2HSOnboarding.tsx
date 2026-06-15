@@ -184,7 +184,7 @@ export default function A2HSOnboarding() {
                       1
                     </div>
                     <p className="text-xs font-sans text-[#5a5550] dark:text-[#d4cdbf] leading-relaxed">
-                      Tap the <strong className="font-semibold text-[#c9a96e] inline-flex items-center gap-1">Share <ArrowUpFromLine size={13} className="inline inline-block" /></strong> button in Safari's bottom browser bar.
+                      Tap the <strong className="font-semibold text-[#c9a96e] inline-flex items-center gap-1">Share <ArrowUpFromLine size={13} className="inline inline-block" /></strong> button in Safari&apos;s bottom browser bar.
                     </p>
                   </div>
                   <div className="flex items-start gap-3.5">
