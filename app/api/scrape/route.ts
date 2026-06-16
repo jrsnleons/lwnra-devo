@@ -79,13 +79,19 @@ async function runScraperPipeline() {
     return NextResponse.json({ success: false, error: "Missing Facebook access token" }, { status: 500 });
   }
 
-  // Check if a devotional already exists for today (manually created or previously synced).
+  // Check if a devotional already exists for today in Manila timezone (manually created or previously synced).
   // If so, skip scraping Facebook to avoid duplicate posts and unnecessary API usage.
   try {
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const manilaDateStr = formatter.format(new Date());
+    const todayStart = new Date(`${manilaDateStr}T00:00:00+08:00`);
+    const todayEnd = new Date(`${manilaDateStr}T23:59:59.999+08:00`);
+
     const todayDevotional = await prisma.devotional.findFirst({
       where: { createdTime: { gte: todayStart, lte: todayEnd } },
       select: { id: true },
@@ -95,7 +101,7 @@ async function runScraperPipeline() {
       revalidatePath('/');
       return NextResponse.json({
         success: true,
-        message: `Skipped Facebook scrape — devotional for today already exists (id: ${todayDevotional.id}).`,
+        message: `Skipped Facebook scrape — devotional for today (Manila date: ${manilaDateStr}) already exists (id: ${todayDevotional.id}).`,
         skipped: true,
       });
     }
