@@ -157,6 +157,7 @@ export default function DevotionalClientWrapper({
 
   // Bible Lookup States
   const [isLookupOpen, setIsLookupOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
   const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
   const [isTranslationDropdownOpen, setIsTranslationDropdownOpen] = useState(false);
@@ -326,15 +327,31 @@ export default function DevotionalClientWrapper({
   };
 
   // Handle sharing
-  const handleShare = async () => {
+  const handleShare = () => {
+    setIsShareModalOpen(true);
+  };
+
+  const shareDevotional = async () => {
+    setIsShareModalOpen(false);
     const shareUrl = window.location.origin + (currentDevotional.id ? `/?id=${currentDevotional.id}` : '');
     const shareText = currentDevotional.scripture
       ? `${currentDevotional.scripture} \u2014 ${currentDevotional.title}`
       : currentDevotional.title;
+    await performShare(`LWNRA Devotional: ${currentDevotional.title}`, shareText, shareUrl);
+  };
+
+  const shareMainLink = async () => {
+    setIsShareModalOpen(false);
+    const shareUrl = window.location.origin;
+    const shareText = "Daily reflection and devotionals from Living Word NRA";
+    await performShare("LWNRA Devotionals", shareText, shareUrl);
+  };
+
+  const performShare = async (title: string, text: string, url: string) => {
     const shareData = {
-      title: `LWNRA Devotional: ${currentDevotional.title}`,
-      text: shareText,
-      url: shareUrl,
+      title,
+      text,
+      url,
     };
 
     if (navigator.share) {
@@ -349,7 +366,7 @@ export default function DevotionalClientWrapper({
     } else {
       // Fallback: copy link to clipboard with a visual feedback
       try {
-        await navigator.clipboard.writeText(shareUrl);
+        await navigator.clipboard.writeText(url);
         setCopySuccess(true);
         setTimeout(() => setCopySuccess(false), 2000);
       } catch (err) {
@@ -1870,6 +1887,69 @@ export default function DevotionalClientWrapper({
       <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[120] flex items-center gap-2 px-4 py-2.5 bg-[#1a1815] border border-[#c9a96e]/30 rounded-full text-[12px] font-sans text-[#c9a96e] shadow-xl animate-fade-in pointer-events-none">
         <Bookmark size={12} />
         {showBookmarkToast}
+      </div>
+    )}
+
+    {/* Share Options Modal */}
+    {isShareModalOpen && (
+      <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
+        {/* Backdrop */}
+        <div 
+          onClick={() => setIsShareModalOpen(false)}
+          className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+        />
+        
+        {/* Content Container */}
+        <div className="relative w-full max-w-sm bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl rounded-sm p-5 animate-fade-in-up">
+          <div className="flex items-center justify-between border-b border-[#e8e3da]/60 dark:border-[#2a2520]/60 pb-3 mb-4">
+            <h3 className="text-sm font-sans font-semibold tracking-wider uppercase text-[#c9a96e]">Share Options</h3>
+            <button 
+              onClick={() => setIsShareModalOpen(false)}
+              className="text-[#8a7f72] hover:text-[#c9a96e] p-1 transition-colors cursor-pointer"
+              aria-label="Close share options"
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {/* Share Devotional Option */}
+            <button
+              onClick={shareDevotional}
+              className="w-full flex items-start gap-3.5 p-3 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] text-left hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 transition-all group cursor-pointer"
+            >
+              <div className="p-2 rounded-sm bg-[#c9a96e]/10 text-[#c9a96e] mt-0.5 animate-pulse-slow">
+                <BookOpen size={16} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-sans font-semibold text-[#3a3530] dark:text-[#f0e8d8] group-hover:text-[#c9a96e] transition-colors">
+                  Share This Devotional
+                </p>
+                <p className="text-[10px] font-sans text-[#8a7f72] mt-0.5 leading-relaxed truncate">
+                  Includes "{currentDevotional.title}" and reference.
+                </p>
+              </div>
+            </button>
+
+            {/* Share Website Option */}
+            <button
+              onClick={shareMainLink}
+              className="w-full flex items-start gap-3.5 p-3 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] text-left hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 transition-all group cursor-pointer"
+            >
+              <div className="p-2 rounded-sm bg-[#c9a96e]/10 text-[#c9a96e] mt-0.5">
+                <ExternalLink size={16} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-sans font-semibold text-[#3a3530] dark:text-[#f0e8d8] group-hover:text-[#c9a96e] transition-colors">
+                  Share App Main Link
+                </p>
+                <p className="text-[10px] font-sans text-[#8a7f72] mt-0.5 leading-relaxed">
+                  Shares the direct domain (devo.livingwordnra.com).
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
       </div>
     )}
 
