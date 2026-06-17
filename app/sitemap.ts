@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next';
 import { prisma } from '@/lib/db';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://lwnra-devo.vercel.app';
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
 
   // Fetch devotionals to generate dynamic routes
   let devotionals: { id: string; createdTime: Date }[] = [];

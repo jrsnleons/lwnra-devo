@@ -16,32 +16,62 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       where: { id }
     });
   }
-  if (!currentDevotional) {
-    currentDevotional = await prisma.devotional.findFirst({
-      where: {
-        OR: [
-          { publishAt: null },
-          { publishAt: { lte: new Date() } },
-        ],
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
+
+  if (!id || !currentDevotional) {
+    // Sharing the website homepage only
+    const title = "LWNRA Devotionals";
+    const desc = "Daily reflection and devotionals from Living Word NRA";
+    const ogImageUrl = "/screenshots/home-desktop.jpg";
+
+    return {
+      title,
+      description: desc,
+      category: 'Devotional',
+      creator: 'Living Word NRA',
+      publisher: 'Living Word NRA',
+      alternates: {
+        canonical: siteUrl,
       },
-      orderBy: { createdTime: 'desc' }
-    });
+      openGraph: {
+        title,
+        description: desc,
+        url: siteUrl,
+        type: 'website',
+        siteName: 'LWNRA Devotionals',
+        locale: 'en_PH',
+        images: [
+          {
+            url: ogImageUrl,
+            width: 1200,
+            height: 675,
+            alt: "LWNRA Devotionals Main Page",
+          }
+        ]
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title,
+        description: desc,
+        images: [ogImageUrl],
+      }
+    };
   }
 
-  const title = currentDevotional?.title ? `${currentDevotional.title} - LWNRA Devotionals` : "LWNRA Devotionals";
-  const desc = currentDevotional?.content 
+  // Sharing a specific devotional by ID
+  const title = `${currentDevotional.title} - LWNRA Devotionals`;
+  const desc = currentDevotional.content 
     ? `${currentDevotional.content.substring(0, 150)}...` 
     : "Daily reflection and devotionals from Living Word NRA";
   
   const ogSearchParams = new URLSearchParams();
-  if (currentDevotional) {
-    ogSearchParams.set('title', currentDevotional.title);
-    if (currentDevotional.scripture) ogSearchParams.set('scripture', currentDevotional.scripture);
-    const dateFormatted = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
-      month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
-    });
-    ogSearchParams.set('date', dateFormatted);
-  }
+  ogSearchParams.set('title', currentDevotional.title);
+  if (currentDevotional.scripture) ogSearchParams.set('scripture', currentDevotional.scripture);
+  const dateFormatted = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
+  });
+  ogSearchParams.set('date', dateFormatted);
   
   const ogImageUrl = `/api/og?${ogSearchParams.toString()}`;
 
@@ -52,16 +82,16 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     creator: 'Living Word NRA',
     publisher: 'Living Word NRA',
     alternates: {
-      canonical: currentDevotional ? `/?id=${currentDevotional.id}` : '/',
+      canonical: `${siteUrl}/?id=${currentDevotional.id}`,
     },
     openGraph: {
       title,
       description: desc,
-      url: currentDevotional ? `/?id=${currentDevotional.id}` : '/',
+      url: `${siteUrl}/?id=${currentDevotional.id}`,
       type: 'article',
       siteName: 'LWNRA Devotionals',
       locale: 'en_PH',
-      publishedTime: currentDevotional ? new Date(currentDevotional.createdTime).toISOString() : undefined,
+      publishedTime: new Date(currentDevotional.createdTime).toISOString(),
       authors: ['Living Word NRA'],
       tags: ['Devotional', 'Christian', 'Daily Word', 'Living Word NRA'],
       images: [
@@ -69,7 +99,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
           url: ogImageUrl,
           width: 1200,
           height: 630,
-          alt: currentDevotional?.title || "LWNRA Devotionals",
+          alt: currentDevotional.title,
         }
       ]
     },
@@ -178,6 +208,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     createdTime: dev.createdTime.toISOString(),
   }));
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
+
   return (
     <>
       <script
@@ -192,19 +224,19 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             "dateModified": serializedDevotional.fetchedAt,
             "mainEntityOfPage": {
               "@type": "WebPage",
-              "@id": `https://lwnra-devo.vercel.app/?id=${serializedDevotional.id}`
+              "@id": `${siteUrl}/?id=${serializedDevotional.id}`
             },
             "author": {
               "@type": "Organization",
               "name": "Living Word NRA",
-              "url": "https://lwnra-devo.vercel.app"
+              "url": siteUrl
             },
             "publisher": {
               "@type": "Organization",
               "name": "Living Word NRA",
               "logo": {
                 "@type": "ImageObject",
-                "url": "https://lwnra-devo.vercel.app/icon.png"
+                "url": `${siteUrl}/icon.png`
               }
             }
           })

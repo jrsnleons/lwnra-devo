@@ -169,7 +169,7 @@ export default function DevotionalClientWrapper({
   // Verse Popup Modal
   const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null; verses?: { verse: number; text: string }[] } | null>(null);
 
-  const [siteUrl, setSiteUrl] = useState('https://lwnra-devo.vercel.app');
+  const [siteUrl, setSiteUrl] = useState('https://devo.livingwordnra.com');
 
   // Check if we have standard page navigation available
   const hasOlder = isOffline
@@ -185,6 +185,9 @@ export default function DevotionalClientWrapper({
   
   // Check online status and load favorites
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setSiteUrl(window.location.origin);
+    }
     setIsOffline(!navigator.onLine);
     
     const handleOnline = () => setIsOffline(false);

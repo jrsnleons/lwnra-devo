@@ -3,6 +3,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import ThemeScript from "@/components/ThemeScript";
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -24,7 +25,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://lwnra-devo.vercel.app'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com'),
   title: "LWNRA Devotionals",
   description: "Daily reflection and devotionals from Living Word NRA",
   applicationName: "LWNRA Devotionals",
@@ -40,20 +41,20 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_PH",
-    url: "https://lwnra-devo.vercel.app",
+    url: "https://devo.livingwordnra.com",
     siteName: "LWNRA Devotionals",
     images: [
       {
-        url: "/api/og",
+        url: "/screenshots/home-desktop.jpg",
         width: 1200,
-        height: 630,
+        height: 675,
         alt: "LWNRA Devotionals",
       }
     ],
   },
   twitter: {
     card: "summary_large_image",
-    images: ["/api/og"],
+    images: ["/screenshots/home-desktop.jpg"],
   },
   icons: {
     icon: [
@@ -79,6 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           {children}
           <Analytics />
+          <SpeedInsights />
         </ThemeProvider>
       </body>
     </html>
