@@ -26,6 +26,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTheme(nextTheme);
     localStorage.setItem("admin-theme", nextTheme);
     
+    document.documentElement.classList.add("theme-transition");
     document.documentElement.classList.remove("light", "dark");
     document.documentElement.classList.add(nextTheme);
     document.documentElement.style.setProperty('color-scheme', nextTheme);

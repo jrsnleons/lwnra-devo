@@ -3,6 +3,28 @@ import { NextRequest } from 'next/server';
 
 export const runtime = 'nodejs';
 
+function formatColor(colorStr: string | null, defaultColor: string): string {
+  if (!colorStr) return defaultColor;
+  let clean = colorStr.trim();
+  if (clean.startsWith('#')) return clean;
+  if (/^[0-9A-Fa-f]{3,8}$/.test(clean)) {
+    return `#${clean}`;
+  }
+  return clean;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  if (!hex.startsWith('#')) return hex;
+  let c = hex.substring(1);
+  if (c.length === 3) {
+    c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+  }
+  const r = parseInt(c.substring(0, 2), 16);
+  const g = parseInt(c.substring(2, 4), 16);
+  const b = parseInt(c.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -11,6 +33,13 @@ export async function GET(request: NextRequest) {
     const title = searchParams.get('title') || 'Daily Devotional';
     const scripture = searchParams.get('scripture') || '';
     const date = searchParams.get('date') || '';
+
+    // Get color parameters
+    const rawTextColor = searchParams.get('textColor') || searchParams.get('color');
+    const rawAccentColor = searchParams.get('accentColor') || searchParams.get('accent');
+
+    const textColor = formatColor(rawTextColor, '#f0e8d8');
+    const accentColor = formatColor(rawAccentColor, '#c9a96e');
 
     return new ImageResponse(
       (
@@ -38,7 +67,7 @@ export async function GET(request: NextRequest) {
               left: '20px',
               right: '20px',
               bottom: '20px',
-              border: '1px solid rgba(201, 169, 110, 0.15)',
+              border: `1px solid ${hexToRgba(accentColor, 0.15)}`,
               pointerEvents: 'none',
             }}
           />
@@ -56,7 +85,7 @@ export async function GET(request: NextRequest) {
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" style={{ marginBottom: '12px' }}>
               <path
                 d="M12 2v20M7 8h10"
-                stroke="#c9a96e"
+                stroke={accentColor}
                 strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -69,7 +98,7 @@ export async function GET(request: NextRequest) {
                 fontWeight: '600',
                 textTransform: 'uppercase',
                 letterSpacing: '0.4em',
-                color: '#c9a96e',
+                color: accentColor,
               }}
             >
               LWNRA Devotionals
@@ -92,7 +121,7 @@ export async function GET(request: NextRequest) {
                 fontSize: '52px',
                 fontWeight: 'normal',
                 fontStyle: 'italic',
-                color: '#f0e8d8',
+                color: textColor,
                 lineHeight: '1.2',
                 margin: 0,
               }}
@@ -115,7 +144,7 @@ export async function GET(request: NextRequest) {
                 style={{
                   fontFamily: 'Georgia, serif',
                   fontSize: '22px',
-                  color: '#c9a96e',
+                  color: accentColor,
                   opacity: 0.9,
                 }}
               >
@@ -132,7 +161,7 @@ export async function GET(request: NextRequest) {
               alignItems: 'center',
               width: '100%',
               marginTop: 'auto',
-              borderTop: '1px solid rgba(201, 169, 110, 0.1)',
+              borderTop: `1px solid ${hexToRgba(accentColor, 0.1)}`,
               paddingTop: '20px',
             }}
           >
@@ -142,7 +171,7 @@ export async function GET(request: NextRequest) {
                 fontSize: '10px',
                 textTransform: 'uppercase',
                 letterSpacing: '0.2em',
-                color: '#6b6560',
+                color: hexToRgba(textColor, 0.45),
               }}
             >
               Living Word NRA · Daily Word
@@ -154,7 +183,7 @@ export async function GET(request: NextRequest) {
                   fontSize: '10px',
                   textTransform: 'uppercase',
                   letterSpacing: '0.15em',
-                  color: '#8a7f72',
+                  color: hexToRgba(textColor, 0.6),
                 }}
               >
                 {date}

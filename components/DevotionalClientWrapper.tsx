@@ -25,8 +25,10 @@ import {
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
 import PushNotificationButton from '@/components/PushNotificationButton';
-import LookupModal from '@/components/LookupModal';
-import A2HSOnboarding from '@/components/A2HSOnboarding';
+import dynamic from 'next/dynamic';
+
+const LookupModal = dynamic(() => import('@/components/LookupModal'), { ssr: false });
+const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
 
 const renderTextWithNotes = (text: string) => {
   if (!text) return null;
@@ -76,7 +78,7 @@ interface ScriptureTranslation {
 
 interface DevotionalClientWrapperProps {
   initialDevotional: Devotional;
-  allDevotionalsList: CompactDevotional[];
+  allDevotionalsList?: CompactDevotional[];
   olderUrl: string | null;
   newerUrl: string | null;
   tokenStatus: string;
@@ -136,6 +138,23 @@ export default function DevotionalClientWrapper({
   // Modal states
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   const [isArchiveVisible, setIsArchiveVisible] = useState(false);
+  const [devotionalsList, setDevotionalsList] = useState<CompactDevotional[]>(allDevotionalsList || []);
+  const [isLoadingArchive, setIsLoadingArchive] = useState(false);
+
+  useEffect(() => {
+    if (isArchiveOpen && devotionalsList.length === 0) {
+      setIsLoadingArchive(true);
+      fetch('/api/archive')
+        .then(res => res.json())
+        .then(data => {
+          if (Array.isArray(data)) {
+            setDevotionalsList(data);
+          }
+        })
+        .catch(err => console.error('Failed to load archive:', err))
+        .finally(() => setIsLoadingArchive(false));
+    }
+  }, [isArchiveOpen, devotionalsList]);
   const archiveCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [archiveTab, setArchiveTab] = useState<'list' | 'calendar' | 'favorites'>('list');
 
@@ -808,7 +827,7 @@ export default function DevotionalClientWrapper({
     
     // Create mapping of devotionals for the current month/year
     const devotionalDateMap = new Map<string, string>();
-    allDevotionalsList.forEach(dev => {
+    devotionalsList.forEach(dev => {
       const d = new Date(dev.createdTime);
       if (d.getFullYear() === year && d.getMonth() === month) {
         devotionalDateMap.set(d.getDate().toString(), dev.id);
@@ -1663,11 +1682,16 @@ export default function DevotionalClientWrapper({
           <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
             {archiveTab === 'list' && (
               <div className="space-y-4">
-                {allDevotionalsList.length === 0 ? (
+                {isLoadingArchive ? (
+                  <div className="flex flex-col items-center justify-center py-12 space-y-3">
+                    <div className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
+                    <p className="text-xs text-gray-400 italic">Loading archive...</p>
+                  </div>
+                ) : devotionalsList.length === 0 ? (
                   <p className="text-sm italic text-gray-400 text-center py-8">No devotionals archived yet.</p>
                 ) : (
                   Object.entries(
-                    allDevotionalsList.reduce((acc, dev) => {
+                    devotionalsList.reduce((acc, dev) => {
                       const date = new Date(dev.createdTime);
                       const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
                       if (!acc[groupKey]) acc[groupKey] = [];
@@ -1721,7 +1745,14 @@ export default function DevotionalClientWrapper({
             {archiveTab === 'calendar' && (
               <div className="flex flex-col items-center py-2">
                 <div className="w-full max-w-[280px]">
-                  {renderCalendar()}
+                  {isLoadingArchive ? (
+                    <div className="flex flex-col items-center justify-center py-12 space-y-3">
+                      <div className="w-6 h-6 border-2 border-[#c9a96e] border-t-transparent rounded-full animate-spin" />
+                      <p className="text-xs text-gray-400 italic">Loading calendar...</p>
+                    </div>
+                  ) : (
+                    renderCalendar()
+                  )}
                 </div>
               </div>
             )}
