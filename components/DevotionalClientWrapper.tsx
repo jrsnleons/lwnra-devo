@@ -25,6 +25,7 @@ import {
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
 import PushNotificationButton from '@/components/PushNotificationButton';
+import { useTheme } from '@/components/ThemeProvider';
 import dynamic from 'next/dynamic';
 
 const LookupModal = dynamic(() => import('@/components/LookupModal'), { ssr: false });
@@ -50,6 +51,25 @@ const renderTextWithNotes = (text: string) => {
 };
 
 const GOLD = '#c9a96e';
+
+const TEXT_COLORS = {
+  default: {
+    light: 'text-[#8a7f72]',
+    dark: 'dark:text-[#a49888]'
+  },
+  ebony: {
+    light: 'text-[#1a1612]',
+    dark: 'dark:text-[#f8f5ee]'
+  },
+  brown: {
+    light: 'text-[#614124]',
+    dark: 'dark:text-[#dfc8b3]'
+  },
+  green: {
+    light: 'text-[#224732]',
+    dark: 'dark:text-[#b8c6be]'
+  }
+};
 
 interface Devotional {
   id: string;
@@ -100,6 +120,8 @@ export default function DevotionalClientWrapper({
   announcementText = ''
 }: DevotionalClientWrapperProps) {
   const router = useRouter();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   
   const [isAnnouncementDismissed, setIsAnnouncementDismissed] = useState(false);
   
@@ -157,9 +179,11 @@ export default function DevotionalClientWrapper({
   }, [isArchiveOpen, devotionalsList]);
   const archiveCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [archiveTab, setArchiveTab] = useState<'list' | 'calendar' | 'favorites'>('list');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // Font Size states & Streaks
   const [fontSize, setFontSize] = useState<number>(14);
+  const [textColorOption, setTextColorOption] = useState<'default' | 'ebony' | 'brown' | 'green'>('default');
   const [streak, setStreak] = useState<number>(0);
   const [isFocused, setIsFocused] = useState(false);
   const [fontTheme, setFontTheme] = useState<'sans' | 'serif'>('serif');
@@ -230,6 +254,12 @@ export default function DevotionalClientWrapper({
     if (savedFontSize) {
       const parsed = parseInt(savedFontSize, 10);
       if (!isNaN(parsed)) setFontSize(parsed);
+    }
+
+    // Load text color preference from localStorage
+    const savedTextColor = localStorage.getItem('lwnra_text_color_option');
+    if (savedTextColor === 'default' || savedTextColor === 'ebony' || savedTextColor === 'brown' || savedTextColor === 'green') {
+      setTextColorOption(savedTextColor as any);
     }
 
     // Load font theme preference from localStorage
@@ -312,6 +342,11 @@ export default function DevotionalClientWrapper({
       localStorage.setItem('lwnra_font_size', next.toString());
       return next;
     });
+  };
+
+  const handleTextColorChange = (option: 'default' | 'ebony' | 'brown' | 'green') => {
+    setTextColorOption(option);
+    localStorage.setItem('lwnra_text_color_option', option);
   };
 
   // Lock body scroll when any modal is open
@@ -1085,25 +1120,110 @@ export default function DevotionalClientWrapper({
             <span>Bible Lookup</span>
           </button>
 
-          {/* Font Style + Size in one row */}
-          <div className="flex items-center gap-2">
+          {/* Appearance Settings Button & Popover */}
+          <div className="relative">
             <button
-              onClick={() => {
-                const next = fontTheme === 'sans' ? 'serif' : 'sans';
-                setFontTheme(next);
-                localStorage.setItem('lwnra_font_theme', next);
-              }}
-              className="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] hover:border-[#c9a96e]/30 hover:text-[#c9a96e] text-[#8a7f72] transition-all text-xs font-sans cursor-pointer"
-              title="Toggle Font Style"
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/5 text-[#8a7f72] hover:text-[#c9a96e] transition-all text-xs font-sans font-medium cursor-pointer shadow-xs active:scale-98"
+              title="Open Reading Settings"
             >
-              <span className="text-[9px] uppercase tracking-wider text-gray-400">Font:</span>
-              <span className="font-semibold text-[9px] tracking-wider uppercase">{fontTheme === 'sans' ? 'Sans' : 'Serif'}</span>
+              <span className="font-serif font-bold text-sm leading-none mr-0.5">Aa</span>
+              <span>Appearance</span>
+              <ChevronDown size={12} className={`transition-transform duration-200 ${isSettingsOpen ? 'rotate-180' : ''}`} />
             </button>
-            <div className="flex items-center gap-1 px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815]">
-              <button onClick={decreaseFontSize} className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-bold transition-colors cursor-pointer px-0.5" title="Decrease text size">A-</button>
-              <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans px-1 select-none">Aa</span>
-              <button onClick={increaseFontSize} className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-bold transition-colors cursor-pointer px-0.5" title="Increase text size">A+</button>
-            </div>
+
+            {isSettingsOpen && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setIsSettingsOpen(false)} />
+                <div className="absolute left-0 bottom-full mb-2 w-64 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#2a2520] p-4 rounded-sm shadow-xl z-30 space-y-4 animate-fade-in">
+                  <h3 className="text-[10px] tracking-[0.15em] font-sans font-bold uppercase text-[#c9a96e] border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-1.5">
+                    Reading Settings
+                  </h3>
+
+                  {/* Typography Font */}
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans block">Typography:</span>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => {
+                          setFontTheme('serif');
+                          localStorage.setItem('lwnra_font_theme', 'serif');
+                        }}
+                        className={`flex-1 py-1.5 text-xs font-serif rounded-sm border transition-all cursor-pointer ${
+                          fontTheme === 'serif'
+                            ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
+                            : 'border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] text-[#8a7f72] hover:text-[#c9a96e]'
+                        }`}
+                      >
+                        Serif
+                      </button>
+                      <button
+                        onClick={() => {
+                          setFontTheme('sans');
+                          localStorage.setItem('lwnra_font_theme', 'sans');
+                        }}
+                        className={`flex-1 py-1.5 text-xs font-sans rounded-sm border transition-all cursor-pointer ${
+                          fontTheme === 'sans'
+                            ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
+                            : 'border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] text-[#8a7f72] hover:text-[#c9a96e]'
+                        }`}
+                      >
+                        Sans-Serif
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Text Size */}
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans block">Text Size:</span>
+                    <div className="flex items-center justify-between p-1.5 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815]">
+                      <button onClick={decreaseFontSize} className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-bold transition-colors cursor-pointer px-3 py-1" title="Decrease text size">A-</button>
+                      <span className="text-xs text-gray-500 font-sans font-medium">{fontSize}px</span>
+                      <button onClick={increaseFontSize} className="text-xs text-[#8a7f72] hover:text-[#c9a96e] font-sans font-bold transition-colors cursor-pointer px-3 py-1" title="Increase text size">A+</button>
+                    </div>
+                  </div>
+
+                  {/* Text Color */}
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] uppercase tracking-wider text-gray-400 font-sans block">Text Color:</span>
+                    <div className="flex items-center justify-between p-1.5 rounded-sm border border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#1a1815] gap-2">
+                      <button
+                        onClick={() => handleTextColorChange('default')}
+                        className={`h-5 w-5 rounded-full border transition-all cursor-pointer ${
+                          textColorOption === 'default' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-gray-300 dark:border-gray-600'
+                        }`}
+                        style={{ backgroundColor: isDark ? '#a49888' : '#8a7f72' }}
+                        title="Default Charcoal"
+                      />
+                      <button
+                        onClick={() => handleTextColorChange('ebony')}
+                        className={`h-5 w-5 rounded-full border transition-all cursor-pointer ${
+                          textColorOption === 'ebony' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-gray-300 dark:border-gray-600'
+                        }`}
+                        style={{ backgroundColor: isDark ? '#f8f5ee' : '#1a1612' }}
+                        title="Ebony Black"
+                      />
+                      <button
+                        onClick={() => handleTextColorChange('brown')}
+                        className={`h-5 w-5 rounded-full border transition-all cursor-pointer ${
+                          textColorOption === 'brown' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-gray-300 dark:border-gray-600'
+                        }`}
+                        style={{ backgroundColor: isDark ? '#dfc8b3' : '#614124' }}
+                        title="Espresso Brown"
+                      />
+                      <button
+                        onClick={() => handleTextColorChange('green')}
+                        className={`h-5 w-5 rounded-full border transition-all cursor-pointer ${
+                          textColorOption === 'green' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-gray-300 dark:border-gray-600'
+                        }`}
+                        style={{ backgroundColor: isDark ? '#b8c6be' : '#224732' }}
+                        title="Forest Sage"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Bookmark + Share — desktop sidebar */}
@@ -1296,46 +1416,23 @@ export default function DevotionalClientWrapper({
           </button>
 
           <div className="flex items-center gap-1.5">
-            {/* Typography Switcher */}
+            {/* Appearance settings modal toggle */}
             <button
-              onClick={() => {
-                const next = fontTheme === 'sans' ? 'serif' : 'sans';
-                setFontTheme(next);
-                localStorage.setItem('lwnra_font_theme', next);
-              }}
-              className="flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm transition-all cursor-pointer text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 active:scale-98"
-              title="Toggle Font Style"
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
+                isSettingsOpen
+                  ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
+                  : 'border-[#e8e3da] dark:border-[#3a3530] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e]'
+              }`}
+              title="Appearance Settings"
             >
-              <span className={`font-semibold text-xs ${fontTheme === 'sans' ? 'font-sans' : 'font-serif'}`}>Ag</span>
+              <span className="font-serif font-bold text-xs">Aa</span>
             </button>
-
-            {/* Font Size Adjuster */}
-            <div className="flex items-center h-9 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm overflow-hidden">
-              <button
-                onClick={decreaseFontSize}
-                className="h-full px-2.5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-xs font-semibold"
-                title="Decrease text size"
-              >
-                A-
-              </button>
-              <div className="h-4 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
-              <span className="text-[10px] uppercase tracking-wider text-gray-400 font-sans px-2 select-none">
-                {fontSize}px
-              </span>
-              <div className="h-4 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
-              <button
-                onClick={increaseFontSize}
-                className="h-full px-2.5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-xs font-semibold"
-                title="Increase text size"
-              >
-                A+
-              </button>
-            </div>
 
             {/* Bookmark */}
             <button
               onClick={toggleFavorite}
-              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 ${
+              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
                 isFavorite
                   ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
                   : 'border-[#e8e3da] dark:border-[#3a3530] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5'
@@ -1440,7 +1537,7 @@ export default function DevotionalClientWrapper({
                 <div className="transition-opacity duration-300">
                   {/* Verses Text - Bible Page Style */}
                   <div 
-                    className="leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 text-[#8a7f72] dark:text-[#a49888] bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content"
+                    className={`leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content transition-all duration-200 ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                     style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                   >
                     {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => {
@@ -1473,7 +1570,7 @@ export default function DevotionalClientWrapper({
                 <ol className="space-y-3">
                   {currentDevotional.reflectionQuestions.map((q, i) => (
                     <li key={i} 
-                        className="leading-relaxed flex gap-3 text-[#8a7f72] dark:text-[#a49888] transition-all"
+                        className={`leading-relaxed flex gap-3 transition-all ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                         style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                     >
                       <span className="text-[10px] w-4 text-right text-[#c9a96e] font-sans opacity-70">{i + 1}.</span>
@@ -1487,7 +1584,7 @@ export default function DevotionalClientWrapper({
             <section>
               <SectionLabel icon={<BookText size={13} />} label="Exposition" />
               <div 
-                className="leading-[1.9] space-y-4 whitespace-pre-line text-[#8a7f72] dark:text-[#a49888] transition-all duration-200 highlightable-content"
+                className={`leading-[1.9] space-y-4 whitespace-pre-line transition-all duration-200 highlightable-content ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                 style={{ fontSize: `${fontSize}px` }}
               >
                 {renderHighlightedText(currentDevotional.content)}
@@ -1497,7 +1594,7 @@ export default function DevotionalClientWrapper({
             <section>
               <SectionLabel icon={<Sparkles size={13} />} label="Prayer" />
               <blockquote 
-                className="px-5 py-4 border border-[#e8e3da] dark:border-[#3a3530] border-l-2 border-l-[#c9a96e]/70 bg-[#fdf8ef] dark:bg-[#161411] italic text-[#8a7f72] dark:text-[#a49888] rounded-sm transition-all duration-200"
+                className={`px-5 py-4 border border-[#e8e3da] dark:border-[#3a3530] border-l-2 border-l-[#c9a96e]/70 bg-[#fdf8ef] dark:bg-[#161411] italic rounded-sm transition-all duration-200 ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                 style={{ fontSize: `${fontSize}px` }}
               >
                 &ldquo;{currentDevotional.prayer}&rdquo;
@@ -1989,6 +2086,134 @@ export default function DevotionalClientWrapper({
 
     {/* PWA Home Screen Onboarding */}
     <A2HSOnboarding />
+
+    {/* Appearance settings Bottom Sheet Modal — Mobile Only */}
+    {isSettingsOpen && (
+      <div className="fixed inset-0 z-50 lg:hidden flex items-end justify-center">
+        {/* Semi-transparent backdrop overlay with blur */}
+        <div 
+          className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 animate-fade-in"
+          onClick={() => setIsSettingsOpen(false)}
+        />
+        
+        {/* Bottom Sheet Card */}
+        <div className="relative w-full max-w-md bg-white dark:bg-[#161411] border-t border-[#e8e3da] dark:border-[#2a2520] rounded-t-xl px-6 py-5 space-y-5 shadow-2xl z-10 animate-in pb-8">
+          {/* Drag indicator bar */}
+          <div className="w-12 h-1 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-1" />
+          
+          <div className="flex items-center justify-between border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-2">
+            <h3 className="text-sm font-sans font-bold uppercase tracking-wider text-[#c9a96e] flex items-center gap-1.5">
+              <span className="font-serif text-base font-bold leading-none">Aa</span>
+              Reading Appearance
+            </h3>
+            <button 
+              onClick={() => setIsSettingsOpen(false)}
+              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer p-0.5"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          {/* Typography Switcher */}
+          <div className="space-y-2">
+            <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Typography Font:</span>
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  setFontTheme('serif');
+                  localStorage.setItem('lwnra_font_theme', 'serif');
+                }}
+                className={`flex-1 py-2.5 text-sm font-serif rounded-sm border transition-all cursor-pointer ${
+                  fontTheme === 'serif'
+                    ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
+                    : 'border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888]'
+                }`}
+              >
+                Serif (Book)
+              </button>
+              <button
+                onClick={() => {
+                  setFontTheme('sans');
+                  localStorage.setItem('lwnra_font_theme', 'sans');
+                }}
+                className={`flex-1 py-2.5 text-sm font-sans rounded-sm border transition-all cursor-pointer ${
+                  fontTheme === 'sans'
+                    ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
+                    : 'border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888]'
+                }`}
+              >
+                Sans-Serif (Clean)
+              </button>
+            </div>
+          </div>
+
+          {/* Font Size Adjuster */}
+          <div className="space-y-2">
+            <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Text Size:</span>
+            <div className="flex items-center justify-between bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm h-11 overflow-hidden">
+              <button
+                onClick={decreaseFontSize}
+                className="h-full px-5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-sm font-semibold"
+                title="Decrease text size"
+              >
+                A-
+              </button>
+              <div className="h-5 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
+              <span className="text-xs uppercase tracking-wider text-gray-400 font-sans px-4 select-none">
+                {fontSize}px
+              </span>
+              <div className="h-5 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
+              <button
+                onClick={increaseFontSize}
+                className="h-full px-5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-sm font-semibold"
+                title="Increase text size"
+              >
+                A+
+              </button>
+            </div>
+          </div>
+
+          {/* Text Color Options */}
+          <div className="space-y-2 pb-2">
+            <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Text Color:</span>
+            <div className="flex items-center justify-between p-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] gap-2">
+              <button
+                onClick={() => handleTextColorChange('default')}
+                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                  textColorOption === 'default' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+                }`}
+                style={{ backgroundColor: isDark ? '#a49888' : '#8a7f72' }}
+                title="Default Color"
+              />
+              <button
+                onClick={() => handleTextColorChange('ebony')}
+                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                  textColorOption === 'ebony' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+                }`}
+                style={{ backgroundColor: isDark ? '#f8f5ee' : '#1a1612' }}
+                title="Ebony / Black"
+              />
+              <button
+                onClick={() => handleTextColorChange('brown')}
+                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                  textColorOption === 'brown' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+                }`}
+                style={{ backgroundColor: isDark ? '#dfc8b3' : '#614124' }}
+                title="Espresso Brown"
+              />
+              <button
+                onClick={() => handleTextColorChange('green')}
+                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                  textColorOption === 'green' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+                }`}
+                style={{ backgroundColor: isDark ? '#b8c6be' : '#224732' }}
+                title="Forest Sage"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
     </>
   );
 }
