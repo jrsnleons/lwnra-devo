@@ -27,6 +27,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import PushNotificationButton from '@/components/PushNotificationButton';
 import { useTheme } from '@/components/ThemeProvider';
 import dynamic from 'next/dynamic';
+import SwipeableDrawer from './SwipeableDrawer';
 
 const LookupModal = dynamic(() => import('@/components/LookupModal'), { ssr: false });
 const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
@@ -2088,132 +2089,127 @@ export default function DevotionalClientWrapper({
     <A2HSOnboarding />
 
     {/* Appearance settings Bottom Sheet Modal — Mobile Only */}
-    {isSettingsOpen && (
-      <div className="fixed inset-0 z-50 lg:hidden flex items-end justify-center">
-        {/* Semi-transparent backdrop overlay with blur */}
-        <div 
-          className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 animate-fade-in"
-          onClick={() => setIsSettingsOpen(false)}
-        />
-        
-        {/* Bottom Sheet Card */}
-        <div className="relative w-full max-w-md bg-white dark:bg-[#161411] border-t border-[#e8e3da] dark:border-[#2a2520] rounded-t-xl px-6 py-5 space-y-5 shadow-2xl z-10 animate-in pb-8">
-          {/* Drag indicator bar */}
-          <div className="w-12 h-1 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-1" />
-          
-          <div className="flex items-center justify-between border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-2">
-            <h3 className="text-sm font-sans font-bold uppercase tracking-wider text-[#c9a96e] flex items-center gap-1.5">
-              <span className="font-serif text-base font-bold leading-none">Aa</span>
-              Reading Appearance
-            </h3>
-            <button 
-              onClick={() => setIsSettingsOpen(false)}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer p-0.5"
+    <SwipeableDrawer
+      isOpen={isSettingsOpen}
+      onClose={() => setIsSettingsOpen(false)}
+      hasPeekState={false}
+      showCloseButton={false}
+      className="px-6 pb-8"
+      wrapperClassName="lg:hidden"
+    >
+      <div className="space-y-5 pt-4">
+        <div className="flex items-center justify-between border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-2">
+          <h3 className="text-sm font-sans font-bold uppercase tracking-wider text-[#c9a96e] flex items-center gap-1.5">
+            <span className="font-serif text-base font-bold leading-none">Aa</span>
+            Reading Appearance
+          </h3>
+          <button 
+            onClick={() => setIsSettingsOpen(false)}
+            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer p-0.5"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Typography Switcher */}
+        <div className="space-y-2">
+          <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Typography Font:</span>
+          <div className="flex gap-3">
+            <button
+              onClick={() => {
+                setFontTheme('serif');
+                localStorage.setItem('lwnra_font_theme', 'serif');
+              }}
+              className={`flex-1 py-2.5 text-sm font-serif rounded-sm border transition-all cursor-pointer ${
+                fontTheme === 'serif'
+                  ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
+                  : 'border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888]'
+              }`}
             >
-              <X size={16} />
+              Serif (Book)
+            </button>
+            <button
+              onClick={() => {
+                setFontTheme('sans');
+                localStorage.setItem('lwnra_font_theme', 'sans');
+              }}
+              className={`flex-1 py-2.5 text-sm font-sans rounded-sm border transition-all cursor-pointer ${
+                fontTheme === 'sans'
+                  ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
+                  : 'border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888]'
+              }`}
+            >
+              Sans-Serif (Clean)
             </button>
           </div>
+        </div>
 
-          {/* Typography Switcher */}
-          <div className="space-y-2">
-            <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Typography Font:</span>
-            <div className="flex gap-3">
-              <button
-                onClick={() => {
-                  setFontTheme('serif');
-                  localStorage.setItem('lwnra_font_theme', 'serif');
-                }}
-                className={`flex-1 py-2.5 text-sm font-serif rounded-sm border transition-all cursor-pointer ${
-                  fontTheme === 'serif'
-                    ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
-                    : 'border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888]'
-                }`}
-              >
-                Serif (Book)
-              </button>
-              <button
-                onClick={() => {
-                  setFontTheme('sans');
-                  localStorage.setItem('lwnra_font_theme', 'sans');
-                }}
-                className={`flex-1 py-2.5 text-sm font-sans rounded-sm border transition-all cursor-pointer ${
-                  fontTheme === 'sans'
-                    ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e] font-semibold'
-                    : 'border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888]'
-                }`}
-              >
-                Sans-Serif (Clean)
-              </button>
-            </div>
+        {/* Font Size Adjuster */}
+        <div className="space-y-2">
+          <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Text Size:</span>
+          <div className="flex items-center justify-between bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm h-11 overflow-hidden">
+            <button
+              onClick={decreaseFontSize}
+              className="h-full px-5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-sm font-semibold"
+              title="Decrease text size"
+            >
+              A-
+            </button>
+            <div className="h-5 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
+            <span className="text-xs uppercase tracking-wider text-gray-400 font-sans px-4 select-none">
+              {fontSize}px
+            </span>
+            <div className="h-5 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
+            <button
+              onClick={increaseFontSize}
+              className="h-full px-5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-sm font-semibold"
+              title="Increase text size"
+            >
+              A+
+            </button>
           </div>
+        </div>
 
-          {/* Font Size Adjuster */}
-          <div className="space-y-2">
-            <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Text Size:</span>
-            <div className="flex items-center justify-between bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm h-11 overflow-hidden">
-              <button
-                onClick={decreaseFontSize}
-                className="h-full px-5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-sm font-semibold"
-                title="Decrease text size"
-              >
-                A-
-              </button>
-              <div className="h-5 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
-              <span className="text-xs uppercase tracking-wider text-gray-400 font-sans px-4 select-none">
-                {fontSize}px
-              </span>
-              <div className="h-5 w-[1px] bg-[#e8e3da] dark:bg-[#3a3530]" />
-              <button
-                onClick={increaseFontSize}
-                className="h-full px-5 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 transition-colors cursor-pointer text-sm font-semibold"
-                title="Increase text size"
-              >
-                A+
-              </button>
-            </div>
-          </div>
-
-          {/* Text Color Options */}
-          <div className="space-y-2 pb-2">
-            <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Text Color:</span>
-            <div className="flex items-center justify-between p-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] gap-2">
-              <button
-                onClick={() => handleTextColorChange('default')}
-                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
-                  textColorOption === 'default' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
-                }`}
-                style={{ backgroundColor: isDark ? '#a49888' : '#8a7f72' }}
-                title="Default Color"
-              />
-              <button
-                onClick={() => handleTextColorChange('ebony')}
-                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
-                  textColorOption === 'ebony' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
-                }`}
-                style={{ backgroundColor: isDark ? '#f8f5ee' : '#1a1612' }}
-                title="Ebony / Black"
-              />
-              <button
-                onClick={() => handleTextColorChange('brown')}
-                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
-                  textColorOption === 'brown' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
-                }`}
-                style={{ backgroundColor: isDark ? '#dfc8b3' : '#614124' }}
-                title="Espresso Brown"
-              />
-              <button
-                onClick={() => handleTextColorChange('green')}
-                className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
-                  textColorOption === 'green' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
-                }`}
-                style={{ backgroundColor: isDark ? '#b8c6be' : '#224732' }}
-                title="Forest Sage"
-              />
-            </div>
+        {/* Text Color Options */}
+        <div className="space-y-2 pb-2">
+          <span className="text-xs uppercase tracking-wider text-gray-400 font-sans block">Text Color:</span>
+          <div className="flex items-center justify-between p-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] gap-2">
+            <button
+              onClick={() => handleTextColorChange('default')}
+              className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                textColorOption === 'default' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+              }`}
+              style={{ backgroundColor: isDark ? '#a49888' : '#8a7f72' }}
+              title="Default Color"
+            />
+            <button
+              onClick={() => handleTextColorChange('ebony')}
+              className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                textColorOption === 'ebony' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+              }`}
+              style={{ backgroundColor: isDark ? '#f8f5ee' : '#1a1612' }}
+              title="Ebony / Black"
+            />
+            <button
+              onClick={() => handleTextColorChange('brown')}
+              className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                textColorOption === 'brown' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+              }`}
+              style={{ backgroundColor: isDark ? '#dfc8b3' : '#614124' }}
+              title="Espresso Brown"
+            />
+            <button
+              onClick={() => handleTextColorChange('green')}
+              className={`h-7 w-7 rounded-full border transition-all cursor-pointer ${
+                textColorOption === 'green' ? 'ring-2 ring-[#c9a96e] border-transparent scale-110' : 'border-[#e8e3da] dark:border-[#3a3530]'
+              }`}
+              style={{ backgroundColor: isDark ? '#b8c6be' : '#224732' }}
+              title="Forest Sage"
+            />
           </div>
         </div>
       </div>
-    )}
+    </SwipeableDrawer>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Search, Loader2, BookOpen } from 'lucide-react';
+import SwipeableDrawer from './SwipeableDrawer';
 
 interface LookupModalProps {
   isOpen: boolean;
@@ -123,25 +124,42 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
 
   return (
     <>
-      {/* ── Mobile: full-screen backdrop + centered modal card ── */}
+      {/* ── Mobile: touch-draggable bottom drawer (screens < 640px) ── */}
+      <SwipeableDrawer
+        isOpen={isOpen}
+        onClose={onClose}
+        hasPeekState={true}
+        showCloseButton={false}
+        wrapperClassName="sm:hidden"
+      >
+        <LookupContent
+          lookupQuery={lookupQuery}
+          setLookupQuery={setLookupQuery}
+          lookupVersion={lookupVersion}
+          setLookupVersion={setLookupVersion}
+          lookupLoading={lookupLoading}
+          lookupError={lookupError}
+          lookupResult={lookupResult}
+          handleLookupSearch={handleLookupSearch}
+          onClose={onClose}
+        />
+      </SwipeableDrawer>
+
+      {/* ── Tablet: centered modal card (640px <= screen < 1024px) ── */}
       <div
-        className={`lg:hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 transition-all duration-300 ${
+        className={`hidden sm:flex lg:hidden fixed inset-0 z-50 items-center justify-center p-6 transition-all duration-300 ${
           isAnimatingIn ? 'bg-black/60 backdrop-blur-sm' : 'bg-black/0 backdrop-blur-none pointer-events-none'
         }`}
         onClick={onClose}
       >
         <div
-          className={`relative w-full sm:max-w-lg bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col sm:rounded-sm overflow-hidden max-h-[85vh] sm:max-h-[80vh] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          className={`relative w-full max-w-lg bg-[#faf8f4] dark:bg-[#161411] border border-[#e8e3da] dark:border-[#2a2520] shadow-2xl flex flex-col rounded-sm overflow-hidden max-h-[80vh] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
             isAnimatingIn
               ? 'translate-y-0 opacity-100 scale-100'
-              : 'translate-y-8 sm:translate-y-0 opacity-0 sm:scale-95'
+              : 'translate-y-8 opacity-0 scale-95'
           }`}
           onClick={e => e.stopPropagation()}
         >
-          {/* Draggable handle — mobile only */}
-          <div className="sm:hidden flex justify-center pt-3 pb-1 shrink-0">
-            <div className="w-10 h-1 rounded-full bg-[#e8e3da] dark:bg-[#3a3530]" />
-          </div>
           <LookupContent
             lookupQuery={lookupQuery}
             setLookupQuery={setLookupQuery}
@@ -156,7 +174,7 @@ export default function LookupModal({ isOpen, onClose }: LookupModalProps) {
         </div>
       </div>
 
-      {/* ── Desktop: right-side slide panel ── */}
+      {/* ── Desktop: right-side slide panel (>= 1024px) ── */}
       <div
         className={`hidden lg:flex lg:flex-col fixed top-0 right-0 bottom-0 z-40 w-80 xl:w-96 bg-[#faf8f4] dark:bg-[#161411] border-l border-[#e8e3da] dark:border-[#2a2520] shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isAnimatingIn
