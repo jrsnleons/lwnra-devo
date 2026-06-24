@@ -1,21 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { jwtVerify } from 'jose';
+import { requireAdmin } from '@/lib/auth';
 import { backfillAllScriptures } from '@/lib/services/bibleService';
 
-const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
-
 export async function POST(request: NextRequest) {
-  const sessionToken = request.cookies.get('admin_session')?.value;
-
-  if (!sessionToken) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    await jwtVerify(sessionToken, SECRET);
-  } catch (err) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
   try {
     const result = await backfillAllScriptures();

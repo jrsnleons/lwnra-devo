@@ -1,23 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { jwtVerify } from "jose";
-
-const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
+import { requireAdmin } from "@/lib/auth";
+import { revalidatePath, updateTag } from "next/cache";
+import { DEVOTIONALS_TAG } from "@/lib/queries";
 
 export async function POST(request: NextRequest) {
-  // 1. Verify admin session cookie
-  const sessionToken = request.cookies.get("admin_session")?.value;
-  if (!sessionToken) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
-  try {
-    await jwtVerify(sessionToken, SECRET);
-  } catch (err) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  // 2. Parse body and update devotional in DB
+  // Parse body and update devotional in DB
   try {
     const { id, title, scripture, verses, content, prayer, reflectionQuestions, createdTime, scriptureVersesRecord, publishAt } = await request.json();
 
@@ -73,8 +64,11 @@ export async function POST(request: NextRequest) {
       include: { scriptureVerses: true }
     });
 
+    revalidatePath("/");
+    updateTag(DEVOTIONALS_TAG);
     return NextResponse.json({ success: true, devotional: devWithRelations });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error("edit-devotional error:", error);
+    return NextResponse.json({ success: false, error: "Failed to update devotional" }, { status: 500 });
   }
 }

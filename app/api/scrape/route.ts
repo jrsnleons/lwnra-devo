@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { parseDevotionalFeed } from '@/lib/parsers/devotional';
 import { DevotionalService } from '@/lib/services/devotionalService';
 import { fetchAndCacheScripture } from '@/lib/services/bibleService';
-import { jwtVerify } from 'jose';
+import { verifyAdminToken } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
+import { DEVOTIONALS_TAG } from '@/lib/queries';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 const PAGE_ID = '164421594332429';
-const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
 
 async function fetchWithRetry(url: string, options?: RequestInit, retries = 3, delay = 1000): Promise<Response> {
   try {
@@ -99,6 +99,7 @@ async function runScraperPipeline() {
     if (todayDevotional) {
       await DevotionalService.logCronExecution('SUCCESS', 0);
       revalidatePath('/');
+    updateTag(DEVOTIONALS_TAG);
       return NextResponse.json({
         success: true,
         message: `Skipped Facebook scrape — devotional for today (Manila date: ${manilaDateStr}) already exists (id: ${todayDevotional.id}).`,
@@ -186,6 +187,7 @@ async function runScraperPipeline() {
 
     // Revalidate landing page cache for on-demand ISR
     revalidatePath('/');
+    updateTag(DEVOTIONALS_TAG);
 
     return NextResponse.json({ 
       success: true, 
@@ -202,10 +204,15 @@ async function runScraperPipeline() {
 }
 
 export async function GET(request: NextRequest) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    // Fail closed: without a configured secret we cannot authenticate the cron.
+    console.error("Scrape cron invoked but CRON_SECRET is not set.");
+    return NextResponse.json({ success: false, error: "Server not configured" }, { status: 500 });
+  }
+
   const authHeader = request.headers.get('authorization');
-  const isHeaderValid = authHeader === `Bearer ${process.env.CRON_SECRET}`;
-  
-  if (!isHeaderValid) {
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 
@@ -213,16 +220,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  // Check for admin session cookie for manual syncs
+  // Admin session cookie required for manual syncs.
   const sessionToken = request.cookies.get('admin_session')?.value;
-  
-  if (!sessionToken) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    await jwtVerify(sessionToken, SECRET);
-  } catch (err) {
+  if (!(await verifyAdminToken(sessionToken))) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 

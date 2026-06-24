@@ -1,8 +1,6 @@
-import { prisma } from '@/lib/db';
 import DevotionalClientWrapper from '@/components/DevotionalClientWrapper';
+import { getHomePageData } from '@/lib/queries';
 import type { Metadata } from 'next';
-
-export const revalidate = 3600;
 
 interface PageProps {
   searchParams: Promise<{ id?: string }>;
@@ -10,12 +8,7 @@ interface PageProps {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { id } = await searchParams;
-  let currentDevotional;
-  if (id) {
-    currentDevotional = await prisma.devotional.findUnique({
-      where: { id }
-    });
-  }
+  const { currentDevotional } = await getHomePageData(id);
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
 
@@ -121,25 +114,16 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 export default async function DashboardPage({ searchParams }: PageProps) {
   const { id } = await searchParams;
-  
-  let currentDevotional;
-  if (id) {
-    currentDevotional = await prisma.devotional.findUnique({
-      where: { id }
-    });
-  }
 
-  if (!currentDevotional) {
-    currentDevotional = await prisma.devotional.findFirst({
-      where: {
-        OR: [
-          { publishAt: null },
-          { publishAt: { lte: new Date() } },
-        ],
-      },
-      orderBy: { createdTime: 'desc' }
-    });
-  }
+  const {
+    currentDevotional,
+    olderUrl,
+    newerUrl,
+    tokenStatus,
+    announcementActive,
+    announcementText,
+    scriptureTranslations,
+  } = await getHomePageData(id);
 
   if (!currentDevotional) {
     return (
@@ -151,40 +135,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     );
   }
 
-  // Run remaining queries concurrently to avoid connection waterfalls
-  const [olderDev, newerDev, systemMetas, scriptureVerses] = await Promise.all([
-    prisma.devotional.findFirst({
-      where: { createdTime: { lt: currentDevotional.createdTime } },
-      orderBy: { createdTime: 'desc' }
-    }),
-    prisma.devotional.findFirst({
-      where: { createdTime: { gt: currentDevotional.createdTime } },
-      orderBy: { createdTime: 'asc' }
-    }),
-    prisma.systemMeta.findMany({
-      where: {
-        key: { in: ['FB_TOKEN_STATUS', 'ANNOUNCEMENT_ACTIVE', 'ANNOUNCEMENT_TEXT'] }
-      }
-    }),
-    prisma.scriptureVerse.findMany({
-      where: { devotionalId: currentDevotional.id },
-      select: { translation: true, reference: true, verseText: true },
-    })
-  ]);
-
-  const tokenStatus = systemMetas.find(m => m.key === 'FB_TOKEN_STATUS')?.value || 'ACTIVE';
-  const announcementActive = systemMetas.find(m => m.key === 'ANNOUNCEMENT_ACTIVE')?.value === 'true';
-  const announcementText = systemMetas.find(m => m.key === 'ANNOUNCEMENT_TEXT')?.value || '';
-
-  const olderUrl = olderDev ? `/?id=${olderDev.id}` : null;
-  const newerUrl = newerDev ? `/?id=${newerDev.id}` : null;
-
-  // Convert Date objects to strings/ISO strings to pass across the server-client boundary safely
-  const serializedDevotional = {
-    ...currentDevotional,
-    createdTime: currentDevotional.createdTime.toISOString(),
-    fetchedAt: currentDevotional.fetchedAt.toISOString(),
-  };
+  // currentDevotional is already serialized (ISO strings) by the cached query layer.
+  const serializedDevotional = currentDevotional;
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
 
@@ -225,7 +177,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         olderUrl={olderUrl}
         newerUrl={newerUrl}
         tokenStatus={tokenStatus}
-        scriptureTranslations={scriptureVerses}
+        scriptureTranslations={scriptureTranslations}
         announcementActive={announcementActive}
         announcementText={announcementText}
       />

@@ -1,23 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseDevotionalFeed } from "@/lib/parsers/devotional";
-import { jwtVerify } from "jose";
-
-const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
+import { requireAdmin } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
-  // 1. Verify admin session cookie
-  const sessionToken = request.cookies.get("admin_session")?.value;
-  if (!sessionToken) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
-  try {
-    await jwtVerify(sessionToken, SECRET);
-  } catch (err) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  // 2. Parse body and test raw text parsing
+  // Parse body and test raw text parsing
   try {
     const { rawText } = await request.json();
 

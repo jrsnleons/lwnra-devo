@@ -1,21 +1,13 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/db";
-import { jwtVerify } from "jose";
+import { requireAdmin } from "@/lib/auth";
 import { fetchAndCacheScripture } from "@/lib/services/bibleService";
-import { revalidatePath } from "next/cache";
-
-const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
+import { revalidatePath, updateTag } from "next/cache";
+import { DEVOTIONALS_TAG } from "@/lib/queries";
 
 export async function POST(request: NextRequest) {
-  const sessionToken = request.cookies.get("admin_session")?.value;
-  if (!sessionToken) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-  try {
-    await jwtVerify(sessionToken, SECRET);
-  } catch (err) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
   try {
     const body = await request.json();
@@ -47,19 +39,23 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Attempt to cache scripture translations if a reference was provided
+    // Cache scripture translations in the background so the admin response
+    // returns immediately instead of blocking on external Bible API calls.
     if (scripture) {
-      try {
-        await fetchAndCacheScripture(id, scripture);
-      } catch (err) {
-        // Non-fatal — scripture caching failure shouldn't block creation
-        console.warn("Scripture caching failed for manual devotional:", err);
-      }
+      after(async () => {
+        try {
+          await fetchAndCacheScripture(id, scripture);
+        } catch (err) {
+          console.warn("Background scripture caching failed for manual devotional:", err);
+        }
+      });
     }
 
     revalidatePath("/");
+    updateTag(DEVOTIONALS_TAG);
     return NextResponse.json({ success: true, devotional });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error("create-devotional error:", error);
+    return NextResponse.json({ success: false, error: "Failed to create devotional" }, { status: 500 });
   }
 }
