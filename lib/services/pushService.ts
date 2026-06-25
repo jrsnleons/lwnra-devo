@@ -14,8 +14,28 @@ export async function sendPushNotificationToAll(payload: { title: string; body: 
   }
 
   const subscriptions = await prisma.pushSubscription.findMany();
+  if (subscriptions.length === 0) return;
+
+  // Record this send as a campaign so the service worker can report
+  // delivered / clicked counts back against it.
+  let campaignId: string | undefined;
+  try {
+    const campaign = await prisma.pushCampaign.create({
+      data: {
+        title: payload.title,
+        body: payload.body,
+        url: payload.url,
+        recipients: subscriptions.length,
+      },
+    });
+    campaignId = campaign.id;
+  } catch (err) {
+    console.error("Failed to create push campaign record:", err);
+  }
+
   const failedIds: string[] = [];
-  const payloadString = JSON.stringify(payload);
+  // Embed campaignId so the worker can attribute delivered/clicked events.
+  const payloadString = JSON.stringify({ ...payload, campaignId });
 
   const notifications = subscriptions.map(async (sub: any) => {
     try {
@@ -40,6 +60,18 @@ export async function sendPushNotificationToAll(payload: { title: string; body: 
   });
 
   await Promise.all(notifications);
+
+  // Adjust recipients to reflect only successful sends.
+  if (campaignId && failedIds.length > 0) {
+    try {
+      await prisma.pushCampaign.update({
+        where: { id: campaignId },
+        data: { recipients: Math.max(0, subscriptions.length - failedIds.length) },
+      });
+    } catch (err) {
+      console.error("Failed to adjust campaign recipient count:", err);
+    }
+  }
 
   if (failedIds.length > 0) {
     try {

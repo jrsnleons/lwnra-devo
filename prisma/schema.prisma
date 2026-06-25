@@ -58,3 +58,16 @@ model PushSubscription {
   auth      String
   createdAt DateTime @default(now())
 }
+
+model PushCampaign {
+  id          String   @id @default(uuid())
+  title       String
+  body        String
+  url         String?
+  recipients  Int      @default(0) // subscriptions the push was sent to
+  delivered   Int      @default(0) // service worker confirmed display
+  clicked     Int      @default(0) // notification clicked/opened
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}

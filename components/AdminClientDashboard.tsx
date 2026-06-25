@@ -31,6 +31,8 @@ import {
   Zap,
   Activity,
   Menu,
+  CalendarClock,
+  BarChart3,
 } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -64,9 +66,21 @@ interface Devotional {
   publishAt?: string | null;  // ADD THIS
 }
 
+interface PushCampaign {
+  id: string;
+  title: string;
+  body: string;
+  url: string | null;
+  recipients: number;
+  delivered: number;
+  clicked: number;
+  createdAt: string;
+}
+
 interface AdminClientDashboardProps {
   logs: CronLog[];
   devotionals: Devotional[];
+  pushCampaigns: PushCampaign[];
   tokenCreatedAt: string | null;
   dbStatus: string;
   totalDevotionals: number;
@@ -75,7 +89,7 @@ interface AdminClientDashboardProps {
   configuredAnnouncementText: string;
 }
 
-type View = 'overview' | 'cms' | 'create' | 'settings' | 'tester' | 'logs';
+type View = 'overview' | 'cms' | 'scheduled' | 'create' | 'settings' | 'tester' | 'logs' | 'push';
 
 // ─── Notification Banner ──────────────────────────────────────────────────────
 
@@ -112,9 +126,11 @@ function Toast({ message, type, onDismiss }: { message: string; type: 'success' 
 const navItems: { id: View; label: string; icon: React.ReactNode; description: string }[] = [
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={16} />, description: 'System health & stats' },
   { id: 'cms', label: 'Content Manager', icon: <BookOpen size={16} />, description: 'Edit devotionals' },
+  { id: 'scheduled', label: 'Scheduled', icon: <CalendarClock size={16} />, description: 'Upcoming publish queue' },
   { id: 'create', label: 'New Devotional', icon: <Plus size={16} />, description: 'Manually create entry' },
   { id: 'tester', label: 'Parser Tester', icon: <FlaskConical size={16} />, description: 'Test scraper regex' },
   { id: 'logs', label: 'Sync Logs', icon: <History size={16} />, description: 'Execution history' },
+  { id: 'push', label: 'Push Analytics', icon: <BarChart3 size={16} />, description: 'Notification stats' },
   { id: 'settings', label: 'Settings', icon: <Settings size={16} />, description: 'Tokens & webhooks' },
 ];
 
@@ -1172,11 +1188,166 @@ function SettingsView({
   );
 }
 
+// ─── Scheduled Publish Queue ──────────────────────────────────────────────────
+
+function ScheduledView({ devotionals, onGoToContent }: {
+  devotionals: Devotional[];
+  onGoToContent: () => void;
+}) {
+  const now = Date.now();
+  const scheduled = devotionals
+    .filter(d => d.publishAt && new Date(d.publishAt).getTime() > now)
+    .sort((a, b) => new Date(a.publishAt!).getTime() - new Date(b.publishAt!).getTime());
+
+  const fmt = (iso: string) => {
+    const d = new Date(iso);
+    const date = d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
+    const time = d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
+    return `${date} · ${time}`;
+  };
+
+  const countdown = (iso: string) => {
+    const diffMs = new Date(iso).getTime() - now;
+    const days = Math.floor(diffMs / 86400000);
+    const hours = Math.floor((diffMs % 86400000) / 3600000);
+    if (days > 0) return `in ${days}d ${hours}h`;
+    const mins = Math.floor((diffMs % 3600000) / 60000);
+    if (hours > 0) return `in ${hours}h ${mins}m`;
+    return `in ${mins}m`;
+  };
+
+  return (
+    <div className="max-w-3xl">
+      <div className="mb-6">
+        <h2 className="text-lg font-semibold text-[#e8e0d0]">Scheduled Queue</h2>
+        <p className="text-xs text-[#5a5550] mt-1">
+          Devotionals with a future publish date. They stay hidden from the public site until their time arrives.
+        </p>
+      </div>
+
+      {scheduled.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[#1e1c18] rounded-lg">
+          <CalendarClock size={28} className="text-[#3a3530] mb-3" />
+          <p className="text-sm text-[#5a5550]">No scheduled devotionals.</p>
+          <p className="text-[11px] text-[#3a3530] mt-1">
+            Set a future <span className="text-[#c9a96e]">Publish At</span> date in the Content Manager to queue one.
+          </p>
+          <button
+            onClick={onGoToContent}
+            className="mt-4 text-[11px] font-medium text-[#c9a96e] hover:text-[#e8d5a5] flex items-center gap-1 transition-colors"
+          >
+            Go to Content Manager <ChevronRight size={12} />
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {scheduled.map(d => (
+            <div
+              key={d.id}
+              className="flex items-center justify-between gap-4 px-4 py-3 rounded-lg border border-[#1e1c18] bg-[#0c0b09] hover:border-[#2a2620] transition-colors"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-serif text-[#e8e0d0] truncate">{d.title}</p>
+                <p className="text-[11px] text-[#7a7066] mt-0.5">{d.scripture}</p>
+              </div>
+              <div className="flex flex-col items-end flex-shrink-0">
+                <span className="flex items-center gap-1.5 text-[11px] font-sans font-medium text-amber-400/90">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500/70" />
+                  {fmt(d.publishAt!)}
+                </span>
+                <span className="text-[10px] text-[#5a5550] mt-0.5">{countdown(d.publishAt!)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Push Analytics ───────────────────────────────────────────────────────────
+
+function PushAnalyticsView({ campaigns }: { campaigns: PushCampaign[] }) {
+  const totals = campaigns.reduce(
+    (acc, c) => {
+      acc.recipients += c.recipients;
+      acc.delivered += c.delivered;
+      acc.clicked += c.clicked;
+      return acc;
+    },
+    { recipients: 0, delivered: 0, clicked: 0 }
+  );
+
+  const pct = (num: number, denom: number) => (denom > 0 ? Math.round((num / denom) * 100) : 0);
+
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
+
+  return (
+    <div className="max-w-4xl">
+      <div className="mb-6">
+        <h2 className="text-lg font-semibold text-[#e8e0d0]">Push Analytics</h2>
+        <p className="text-xs text-[#5a5550] mt-1">
+          Delivery and engagement for the last {campaigns.length} notification {campaigns.length === 1 ? 'send' : 'sends'}.
+          Delivered and clicked counts are reported by subscribers&apos; devices, so they trail the send.
+        </p>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-3 gap-3 mb-8">
+        <div className="px-4 py-4 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+          <div className="flex items-center gap-2 text-[#7a7066]"><Bell size={13} /><span className="text-[10px] uppercase tracking-wider">Sent</span></div>
+          <p className="text-2xl font-semibold text-[#e8e0d0] mt-2">{totals.recipients.toLocaleString()}</p>
+        </div>
+        <div className="px-4 py-4 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+          <div className="flex items-center gap-2 text-[#7a7066]"><Check size={13} /><span className="text-[10px] uppercase tracking-wider">Delivered</span></div>
+          <p className="text-2xl font-semibold text-emerald-400 mt-2">{totals.delivered.toLocaleString()}</p>
+          <p className="text-[10px] text-[#5a5550] mt-0.5">{pct(totals.delivered, totals.recipients)}% of sent</p>
+        </div>
+        <div className="px-4 py-4 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+          <div className="flex items-center gap-2 text-[#7a7066]"><Zap size={13} /><span className="text-[10px] uppercase tracking-wider">Clicked</span></div>
+          <p className="text-2xl font-semibold text-[#c9a96e] mt-2">{totals.clicked.toLocaleString()}</p>
+          <p className="text-[10px] text-[#5a5550] mt-0.5">{pct(totals.clicked, totals.delivered)}% CTR</p>
+        </div>
+      </div>
+
+      {/* Campaign list */}
+      {campaigns.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[#1e1c18] rounded-lg">
+          <BarChart3 size={28} className="text-[#3a3530] mb-3" />
+          <p className="text-sm text-[#5a5550]">No notifications sent yet.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {campaigns.map(c => (
+            <div key={c.id} className="px-4 py-3 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-[#e8e0d0] truncate">{c.title}</p>
+                  <p className="text-[11px] text-[#7a7066] mt-0.5 truncate">{c.body}</p>
+                </div>
+                <span className="text-[10px] text-[#5a5550] flex-shrink-0 mt-0.5">{fmt(c.createdAt)}</span>
+              </div>
+              <div className="flex items-center gap-5 mt-2.5 text-[11px] font-sans">
+                <span className="text-[#7a7066]"><span className="text-[#9a8f82] font-medium">{c.recipients}</span> sent</span>
+                <span className="text-emerald-400/80"><span className="font-medium">{c.delivered}</span> delivered</span>
+                <span className="text-[#c9a96e]"><span className="font-medium">{c.clicked}</span> clicked</span>
+                <span className="text-[#5a5550] ml-auto">{pct(c.clicked, c.delivered)}% CTR</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Root Dashboard ───────────────────────────────────────────────────────────
 
 export default function AdminClientDashboard({
   logs,
   devotionals: initialDevotionals,
+  pushCampaigns,
   tokenCreatedAt,
   dbStatus,
   totalDevotionals,
@@ -1293,6 +1464,12 @@ export default function AdminClientDashboard({
               onToast={showToast}
             />
           )}
+          {activeView === 'scheduled' && (
+            <ScheduledView
+              devotionals={devotionals}
+              onGoToContent={() => setActiveView('cms')}
+            />
+          )}
           {activeView === 'create' && (
             <CreateView
               onToast={showToast}
@@ -1304,6 +1481,9 @@ export default function AdminClientDashboard({
           )}
           {activeView === 'logs' && (
             <LogsView logs={logs} />
+          )}
+          {activeView === 'push' && (
+            <PushAnalyticsView campaigns={pushCampaigns} />
           )}
           {activeView === 'settings' && (
             <SettingsView

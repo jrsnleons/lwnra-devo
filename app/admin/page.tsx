@@ -25,6 +25,7 @@ export default async function AdminDashboard() {
   let totalDevotionals = 0;
   let logs: any[] = [];
   let devotionals: any[] = [];
+  let pushCampaigns: any[] = [];
   let tokenCreatedAt: string | null = null;
   let configuredWebhookUrl: string | null = null;
   let configuredAnnouncementActive = false;
@@ -32,7 +33,7 @@ export default async function AdminDashboard() {
 
   try {
     totalDevotionals = await prisma.devotional.count();
-    
+
     logs = await prisma.cronLog.findMany({
       orderBy: { triggeredAt: 'desc' },
       take: 100,
@@ -41,6 +42,11 @@ export default async function AdminDashboard() {
     devotionals = await prisma.devotional.findMany({
       orderBy: { createdTime: 'desc' },
       include: { scriptureVerses: true },
+    });
+
+    pushCampaigns = await prisma.pushCampaign.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 50,
     });
 
     const tokenMeta = await prisma.systemMeta.findUnique({
@@ -55,7 +61,7 @@ export default async function AdminDashboard() {
 
     const annActiveMeta = await prisma.systemMeta.findUnique({ where: { key: 'ANNOUNCEMENT_ACTIVE' } });
     const annTextMeta = await prisma.systemMeta.findUnique({ where: { key: 'ANNOUNCEMENT_TEXT' } });
-    
+
     configuredAnnouncementActive = annActiveMeta?.value === 'true';
     configuredAnnouncementText = annTextMeta?.value || '';
 
@@ -73,12 +79,19 @@ export default async function AdminDashboard() {
     ...d,
     createdTime: d.createdTime.toISOString(),
     fetchedAt: d.fetchedAt.toISOString(),
+    publishAt: d.publishAt ? d.publishAt.toISOString() : null,
+  }));
+
+  const serializedCampaigns = pushCampaigns.map(c => ({
+    ...c,
+    createdAt: c.createdAt.toISOString(),
   }));
 
   return (
     <AdminClientDashboard
       logs={serializedLogs}
       devotionals={serializedDevotionals}
+      pushCampaigns={serializedCampaigns}
       tokenCreatedAt={tokenCreatedAt}
       dbStatus={dbStatus}
       totalDevotionals={totalDevotionals}

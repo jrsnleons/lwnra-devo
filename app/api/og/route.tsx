@@ -3,9 +3,15 @@ import { NextRequest } from 'next/server';
 
 export const runtime = 'nodejs';
 
+// Brand palette
+const BG_DARK = '#0c0b09';
+const BG_GRADIENT_TOP = '#17140f';
+const DEFAULT_TEXT = '#f0e8d8';
+const DEFAULT_ACCENT = '#c9a96e';
+
 function formatColor(colorStr: string | null, defaultColor: string): string {
   if (!colorStr) return defaultColor;
-  let clean = colorStr.trim();
+  const clean = colorStr.trim();
   if (clean.startsWith('#')) return clean;
   if (/^[0-9A-Fa-f]{3,8}$/.test(clean)) {
     return `#${clean}`;
@@ -25,181 +31,364 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// Scale the quote font size down as the passage grows so it always fits the card.
+function quoteFontSize(text: string): number {
+  const len = text.length;
+  if (len < 80) return 56;
+  if (len < 140) return 48;
+  if (len < 220) return 40;
+  if (len < 320) return 34;
+  if (len < 450) return 28;
+  return 24;
+}
+
+function truncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return text.slice(0, max - 1).trimEnd() + '…';
+}
+
+// Decorative cross mark used across both card formats.
+function CrossMark({ accent, size = 40 }: { accent: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M12 2v20M7 8h10"
+        stroke={accent}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// ── Square quote/verse card (1080×1080) — for sharing a highlight or verse ──────
+function VerseCard({
+  text,
+  reference,
+  attribution,
+  textColor,
+  accentColor,
+}: {
+  text: string;
+  reference: string;
+  attribution: string;
+  textColor: string;
+  accentColor: string;
+}) {
+  const quote = truncate(text, 520);
+  const fontSize = quoteFontSize(quote);
+
+  return (
+    <div
+      style={{
+        height: '100%',
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: BG_DARK,
+        backgroundImage: `radial-gradient(circle at 50% 0%, ${BG_GRADIENT_TOP}, ${BG_DARK} 70%)`,
+        padding: '72px 80px',
+        boxSizing: 'border-box',
+        position: 'relative',
+      }}
+    >
+      {/* Inner frame */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '36px',
+          left: '36px',
+          right: '36px',
+          bottom: '36px',
+          border: `1px solid ${hexToRgba(accentColor, 0.18)}`,
+          borderRadius: '6px',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Header */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
+        <CrossMark accent={accentColor} size={46} />
+        <span
+          style={{
+            fontFamily: 'sans-serif',
+            fontSize: '15px',
+            fontWeight: 600,
+            textTransform: 'uppercase',
+            letterSpacing: '0.42em',
+            color: accentColor,
+          }}
+        >
+          LWNRA Devotionals
+        </span>
+      </div>
+
+      {/* Quote body */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flex: 1,
+          padding: '40px 0',
+        }}
+      >
+        <span
+          style={{
+            fontFamily: 'Georgia, serif',
+            fontSize: '120px',
+            lineHeight: '0.5',
+            color: hexToRgba(accentColor, 0.5),
+            marginBottom: '8px',
+          }}
+        >
+          “
+        </span>
+        <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', maxWidth: '880px' }}>
+          <p
+            style={{
+              fontFamily: 'Georgia, serif',
+              fontSize: `${fontSize}px`,
+              fontStyle: 'italic',
+              fontWeight: 'normal',
+              color: textColor,
+              lineHeight: '1.45',
+              margin: 0,
+            }}
+          >
+            {quote}
+          </p>
+        </div>
+        {reference && (
+          <span
+            style={{
+              fontFamily: 'sans-serif',
+              fontSize: '24px',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.14em',
+              color: accentColor,
+              marginTop: '36px',
+            }}
+          >
+            {reference}
+          </span>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', width: '60px', height: '1px', backgroundColor: hexToRgba(accentColor, 0.3) }} />
+        <span
+          style={{
+            fontFamily: 'sans-serif',
+            fontSize: '14px',
+            textTransform: 'uppercase',
+            letterSpacing: '0.22em',
+            color: hexToRgba(textColor, 0.5),
+            textAlign: 'center',
+          }}
+        >
+          {truncate(attribution || 'Living Word NRA · Daily Word', 60)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ── Landscape devotional card (1200×630) — link share preview ───────────────────
+function DevotionalCard({
+  title,
+  scripture,
+  date,
+  textColor,
+  accentColor,
+}: {
+  title: string;
+  scripture: string;
+  date: string;
+  textColor: string;
+  accentColor: string;
+}) {
+  return (
+    <div
+      style={{
+        height: '100%',
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: BG_DARK,
+        backgroundImage: `radial-gradient(circle at 50% -10%, ${BG_GRADIENT_TOP}, ${BG_DARK} 65%)`,
+        border: '22px solid #100e0a',
+        padding: '56px 88px',
+        boxSizing: 'border-box',
+        position: 'relative',
+      }}
+    >
+      {/* Gold inner frame */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '18px',
+          left: '18px',
+          right: '18px',
+          bottom: '18px',
+          border: `1px solid ${hexToRgba(accentColor, 0.18)}`,
+          borderRadius: '4px',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Header */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '34px' }}>
+        <div style={{ display: 'flex', marginBottom: '14px' }}>
+          <CrossMark accent={accentColor} size={42} />
+        </div>
+        <span
+          style={{
+            fontFamily: 'sans-serif',
+            fontSize: '13px',
+            fontWeight: 600,
+            textTransform: 'uppercase',
+            letterSpacing: '0.44em',
+            color: accentColor,
+          }}
+        >
+          LWNRA Devotionals
+        </span>
+      </div>
+
+      {/* Title */}
+      <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', maxWidth: '940px' }}>
+        <h1
+          style={{
+            fontFamily: 'Georgia, serif',
+            fontSize: title.length > 60 ? '44px' : '54px',
+            fontWeight: 'normal',
+            fontStyle: 'italic',
+            color: textColor,
+            lineHeight: '1.18',
+            margin: 0,
+          }}
+        >
+          {truncate(title, 120)}
+        </h1>
+      </div>
+
+      {/* Scripture citation */}
+      {scripture && (
+        <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', marginTop: '22px' }}>
+          <span
+            style={{
+              fontFamily: 'sans-serif',
+              fontSize: '20px',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.12em',
+              color: accentColor,
+              opacity: 0.92,
+            }}
+          >
+            {truncate(scripture, 80)}
+          </span>
+        </div>
+      )}
+
+      {/* Footer */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          width: '100%',
+          position: 'absolute',
+          bottom: '46px',
+          left: 0,
+          padding: '0 70px',
+          boxSizing: 'border-box',
+        }}
+      >
+        <span
+          style={{
+            fontFamily: 'sans-serif',
+            fontSize: '11px',
+            textTransform: 'uppercase',
+            letterSpacing: '0.2em',
+            color: hexToRgba(textColor, 0.45),
+          }}
+        >
+          Living Word NRA · Daily Word
+        </span>
+        {date && (
+          <span
+            style={{
+              fontFamily: 'sans-serif',
+              fontSize: '11px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.15em',
+              color: hexToRgba(textColor, 0.6),
+            }}
+          >
+            {date}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
 
-    // Get parameters from query string
+    const mode = searchParams.get('mode') || 'default';
+    const textColor = formatColor(searchParams.get('textColor') || searchParams.get('color'), DEFAULT_TEXT);
+    const accentColor = formatColor(searchParams.get('accentColor') || searchParams.get('accent'), DEFAULT_ACCENT);
+
+    // Verse / highlight quote card — square format for social sharing.
+    if (mode === 'verse' || mode === 'quote') {
+      const text = searchParams.get('text') || searchParams.get('verse') || '';
+      const reference = searchParams.get('reference') || searchParams.get('scripture') || '';
+      const attribution = searchParams.get('attribution') || '';
+
+      return new ImageResponse(
+        (
+          <VerseCard
+            text={text}
+            reference={reference}
+            attribution={attribution}
+            textColor={textColor}
+            accentColor={accentColor}
+          />
+        ),
+        { width: 1080, height: 1080 }
+      );
+    }
+
+    // Default: landscape devotional link-share card.
     const title = searchParams.get('title') || 'Daily Devotional';
     const scripture = searchParams.get('scripture') || '';
     const date = searchParams.get('date') || '';
 
-    // Get color parameters
-    const rawTextColor = searchParams.get('textColor') || searchParams.get('color');
-    const rawAccentColor = searchParams.get('accentColor') || searchParams.get('accent');
-
-    const textColor = formatColor(rawTextColor, '#f0e8d8');
-    const accentColor = formatColor(rawAccentColor, '#c9a96e');
-
     return new ImageResponse(
       (
-        <div
-          style={{
-            height: '100%',
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: '#0c0b09',
-            backgroundImage: 'linear-gradient(to bottom right, #151310, #0c0b09)',
-            border: '24px solid #111009',
-            padding: '40px 80px',
-            boxSizing: 'border-box',
-            position: 'relative',
-          }}
-        >
-          {/* Subtle gold inner border line */}
-          <div
-            style={{
-              position: 'absolute',
-              top: '20px',
-              left: '20px',
-              right: '20px',
-              bottom: '20px',
-              border: `1px solid ${hexToRgba(accentColor, 0.15)}`,
-              pointerEvents: 'none',
-            }}
-          />
-
-          {/* Cross Icon & Header */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              marginBottom: '30px',
-            }}
-          >
-            {/* Simple SVG Cross */}
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" style={{ marginBottom: '12px' }}>
-              <path
-                d="M12 2v20M7 8h10"
-                stroke={accentColor}
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span
-              style={{
-                fontFamily: 'sans-serif',
-                fontSize: '12px',
-                fontWeight: '600',
-                textTransform: 'uppercase',
-                letterSpacing: '0.4em',
-                color: accentColor,
-              }}
-            >
-              LWNRA Devotionals
-            </span>
-          </div>
-
-          {/* Title */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              textAlign: 'center',
-              marginBottom: '20px',
-              maxWidth: '900px',
-            }}
-          >
-            <h1
-              style={{
-                fontFamily: 'Georgia, serif',
-                fontSize: '52px',
-                fontWeight: 'normal',
-                fontStyle: 'italic',
-                color: textColor,
-                lineHeight: '1.2',
-                margin: 0,
-              }}
-            >
-              {title}
-            </h1>
-          </div>
-
-          {/* Scripture Citation */}
-          {scripture && (
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-                textAlign: 'center',
-                marginBottom: '40px',
-              }}
-            >
-              <span
-                style={{
-                  fontFamily: 'Georgia, serif',
-                  fontSize: '22px',
-                  color: accentColor,
-                  opacity: 0.9,
-                }}
-              >
-                {scripture}
-              </span>
-            </div>
-          )}
-
-          {/* Footer */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              width: '100%',
-              marginTop: 'auto',
-              borderTop: `1px solid ${hexToRgba(accentColor, 0.1)}`,
-              paddingTop: '20px',
-            }}
-          >
-            <span
-              style={{
-                fontFamily: 'sans-serif',
-                fontSize: '10px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.2em',
-                color: hexToRgba(textColor, 0.45),
-              }}
-            >
-              Living Word NRA · Daily Word
-            </span>
-            {date && (
-              <span
-                style={{
-                  fontFamily: 'sans-serif',
-                  fontSize: '10px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.15em',
-                  color: hexToRgba(textColor, 0.6),
-                }}
-              >
-                {date}
-              </span>
-            )}
-          </div>
-        </div>
+        <DevotionalCard
+          title={title}
+          scripture={scripture}
+          date={date}
+          textColor={textColor}
+          accentColor={accentColor}
+        />
       ),
-      {
-        width: 1200,
-        height: 630,
-      }
+      { width: 1200, height: 630 }
     );
-  } catch (e: any) {
-    return new Response(`Failed to generate the image`, {
-      status: 500,
-    });
+  } catch {
+    return new Response(`Failed to generate the image`, { status: 500 });
   }
 }

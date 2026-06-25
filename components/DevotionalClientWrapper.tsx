@@ -20,7 +20,9 @@ import {
   Info,
   Search,
   ArrowUp,
-  Copy
+  Copy,
+  Image as ImageIcon,
+  Loader2
 } from 'lucide-react';
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -180,6 +182,7 @@ export default function DevotionalClientWrapper({
   }, [isArchiveOpen, devotionalsList]);
   const archiveCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [archiveTab, setArchiveTab] = useState<'list' | 'calendar' | 'favorites'>('list');
+  const [archiveSearch, setArchiveSearch] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // Font Size states & Streaks
@@ -210,6 +213,7 @@ export default function DevotionalClientWrapper({
   const [highlights, setHighlights] = useState<string[]>([]);
   const [selectedText, setSelectedText] = useState('');
   const [selectionCoords, setSelectionCoords] = useState<{ top: number; left: number } | null>(null);
+  const [isSharingImage, setIsSharingImage] = useState(false);
 
   // Verse Popup Modal
   const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null; verses?: { verse: number; text: string }[] } | null>(null);
@@ -529,16 +533,34 @@ export default function DevotionalClientWrapper({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Monitor text selections
+  // Monitor text selections. Driven by `selectionchange` so it works on touch
+  // devices too (mobile fires neither mouseup nor keyup for text selection).
+  // Debounced so the toolbar appears once the selection settles rather than
+  // flickering during an active drag.
   useEffect(() => {
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
     const handleSelectionChange = () => {
       const selection = window.getSelection();
-      if (!selection || selection.isCollapsed) {
+      // Collapsed/empty selection: hide the toolbar immediately.
+      if (!selection || selection.isCollapsed || selection.toString().trim().length < 3) {
+        if (settleTimer) clearTimeout(settleTimer);
         setSelectedText('');
+        return;
       }
+      // Wait for the selection to stop changing before capturing it.
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        captureSelection();
+      }, 350);
     };
+
     document.addEventListener('selectionchange', handleSelectionChange);
-    return () => document.removeEventListener('selectionchange', handleSelectionChange);
+    return () => {
+      if (settleTimer) clearTimeout(settleTimer);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Keyboard shortcuts
@@ -601,7 +623,7 @@ export default function DevotionalClientWrapper({
     return false;
   };
 
-  const handleTextSelection = () => {
+  const captureSelection = () => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
       setSelectedText('');
@@ -622,12 +644,20 @@ export default function DevotionalClientWrapper({
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
 
-    setSelectionCoords({
-      top: rect.top - 45,
-      left: rect.left + rect.width / 2,
-    });
+    // On some mobile browsers the rect can be empty mid-gesture; skip until valid.
+    if (rect.width === 0 && rect.height === 0) return;
+
+    // Clamp horizontally so the toolbar never overflows the viewport edge.
+    const clampedLeft = Math.min(Math.max(rect.left + rect.width / 2, 80), window.innerWidth - 80);
+    // Position above the selection, or below it if there isn't room at the top.
+    const top = rect.top - 45 < 8 ? rect.bottom + 12 : rect.top - 45;
+
+    setSelectionCoords({ top, left: clampedLeft });
     setSelectedText(text);
   };
+
+  // Alias retained for the desktop mouseup/keyup handlers.
+  const handleTextSelection = captureSelection;
 
   const addHighlight = () => {
     if (!selectedText || !currentDevotional?.id) return;
@@ -655,9 +685,9 @@ export default function DevotionalClientWrapper({
 
   const handleQuickShare = async () => {
     if (!selectedText || !currentDevotional) return;
-    
+
     const formattedQuote = `"${selectedText}"\n— ${currentDevotional.title} | LWNRA Devotionals`;
-    
+
     try {
       await navigator.clipboard.writeText(formattedQuote);
       setCopySuccess(true);
@@ -668,6 +698,55 @@ export default function DevotionalClientWrapper({
       }, 1200);
     } catch (err) {
       console.error("Failed to copy text: ", err);
+    }
+  };
+
+  // Render the selected text as a branded square image (via /api/og verse mode)
+  // and offer it through the native share sheet, falling back to a download.
+  const handleShareImage = async () => {
+    if (!selectedText || !currentDevotional || isSharingImage) return;
+    setIsSharingImage(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('mode', 'verse');
+      params.set('text', selectedText);
+      if (currentDevotional.scripture && currentDevotional.scripture !== 'Scripture Reading') {
+        params.set('reference', currentDevotional.scripture);
+      }
+      params.set('attribution', `${currentDevotional.title} · LWNRA Devotionals`);
+
+      const res = await fetch(`/api/og?${params.toString()}`);
+      if (!res.ok) throw new Error('Image generation failed');
+      const blob = await res.blob();
+      const file = new File([blob], 'lwnra-verse.png', { type: 'image/png' });
+
+      // Prefer the native share sheet with the image file attached.
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'LWNRA Devotional',
+          text: `"${selectedText}"`,
+        });
+      } else {
+        // Fallback: download the image so the user can share it manually.
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = 'lwnra-verse.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(objectUrl);
+      }
+
+      setSelectedText('');
+      window.getSelection()?.removeAllRanges();
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') {
+        console.error('Failed to share image:', err);
+      }
+    } finally {
+      setIsSharingImage(false);
     }
   };
 
@@ -785,21 +864,44 @@ export default function DevotionalClientWrapper({
 
       if (escaped.length === 0) return renderTextWithNotes(part);
 
+      // Tokenize into matched / unmatched segments WITHOUT regex lookbehind
+      // (Safari only supports lookbehind from iOS 16.4, and a throw here would
+      // break all highlight rendering). A match only counts when both edges are
+      // word boundaries, so highlighting "love" never lights up "beloved".
+      const isWordChar = (ch: string) => /[A-Za-z0-9]/.test(ch);
       const hlRegex = new RegExp(`(${escaped.join('|')})`, 'gi');
-      const hlParts = part.split(hlRegex);
+      const segments: { text: string; matched: boolean }[] = [];
+      let lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = hlRegex.exec(part)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        const before = start > 0 ? part[start - 1] : '';
+        const after = end < part.length ? part[end] : '';
+        const atWordBoundary = !isWordChar(before) && !isWordChar(after);
+        if (atWordBoundary) {
+          if (start > lastIndex) segments.push({ text: part.slice(lastIndex, start), matched: false });
+          segments.push({ text: m[0], matched: true });
+          lastIndex = end;
+        }
+        if (hlRegex.lastIndex === start) hlRegex.lastIndex++; // guard against zero-width loops
+      }
+      if (lastIndex < part.length) segments.push({ text: part.slice(lastIndex), matched: false });
+
+      if (segments.length === 0) return renderTextWithNotes(part);
 
       return (
         <React.Fragment key={`part-hl-group-${index}`}>
-          {hlParts.map((hp, hlIndex) => {
-            const isMatched = highlights.some(h => h.toLowerCase() === hp.toLowerCase());
-            if (isMatched) {
+          {segments.map((seg, hlIndex) => {
+            if (seg.matched) {
+              const hp = seg.text;
               return (
                 <mark
                   key={`hl-${index}-${hlIndex}`}
                   className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline"
                 >
                   {hp}
-                  <span 
+                  <span
                     onClick={(e) => {
                       e.stopPropagation();
                       removeHighlight(hp);
@@ -811,7 +913,7 @@ export default function DevotionalClientWrapper({
                 </mark>
               );
             }
-            return renderTextWithNotes(hp);
+            return renderTextWithNotes(seg.text);
           })}
         </React.Fragment>
       );
@@ -1787,16 +1889,54 @@ export default function DevotionalClientWrapper({
                   </div>
                 ) : devotionalsList.length === 0 ? (
                   <p className="text-sm italic text-gray-400 text-center py-8">No devotionals archived yet.</p>
-                ) : (
-                  Object.entries(
-                    devotionalsList.reduce((acc, dev) => {
-                      const date = new Date(dev.createdTime);
-                      const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
-                      if (!acc[groupKey]) acc[groupKey] = [];
-                      acc[groupKey].push(dev);
-                      return acc;
-                    }, {} as Record<string, CompactDevotional[]>)
-                  ).map(([group, list]) => (
+                ) : (() => {
+                  const query = archiveSearch.trim().toLowerCase();
+                  const filtered = query
+                    ? devotionalsList.filter(dev => {
+                        const monthYear = new Date(dev.createdTime)
+                          .toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
+                          .toLowerCase();
+                        return dev.title.toLowerCase().includes(query) || monthYear.includes(query);
+                      })
+                    : devotionalsList;
+
+                  return (
+                    <>
+                      {/* Search */}
+                      <div className="relative">
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a7f72] dark:text-[#6a6258] pointer-events-none" />
+                        <input
+                          type="text"
+                          value={archiveSearch}
+                          onChange={(e) => setArchiveSearch(e.target.value)}
+                          placeholder="Search by title or month..."
+                          className="w-full pl-9 pr-8 py-2 text-sm font-sans rounded-sm bg-[#f5f0e8] dark:bg-[#1a1815] text-[#1a1612] dark:text-[#e8e0d0] placeholder-[#a49888] dark:placeholder-[#5a5550] border border-[#e8e3da] dark:border-[#2a2520] focus:outline-none focus:border-[#c9a96e]/50"
+                        />
+                        {archiveSearch && (
+                          <button
+                            onClick={() => setArchiveSearch('')}
+                            aria-label="Clear search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8a7f72] hover:text-[#c9a96e] transition-colors"
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
+
+                      {filtered.length === 0 ? (
+                        <p className="text-sm italic text-gray-400 text-center py-8">
+                          No devotionals match &ldquo;{archiveSearch.trim()}&rdquo;.
+                        </p>
+                      ) : (
+                        Object.entries(
+                          filtered.reduce((acc, dev) => {
+                            const date = new Date(dev.createdTime);
+                            const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
+                            if (!acc[groupKey]) acc[groupKey] = [];
+                            acc[groupKey].push(dev);
+                            return acc;
+                          }, {} as Record<string, CompactDevotional[]>)
+                        ).map(([group, list]) => (
                     <div key={group} className="space-y-2">
                       <h4 className="text-[10px] tracking-[0.2em] font-sans font-semibold uppercase text-[#c9a96e] border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-1">
                         {group}
@@ -1835,8 +1975,11 @@ export default function DevotionalClientWrapper({
                         })}
                       </div>
                     </div>
-                  ))
-                )}
+                        ))
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             )}
 
@@ -1931,12 +2074,23 @@ export default function DevotionalClientWrapper({
           Highlight
         </button>
         <button
+          onClick={handleShareImage}
+          disabled={isSharingImage}
+          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait"
+          title="Share selection as an image"
+        >
+          {isSharingImage
+            ? <Loader2 size={11} className="text-[#c9a96e] animate-spin" />
+            : <ImageIcon size={11} className="text-[#c9a96e]" />}
+          Image
+        </button>
+        <button
           onClick={handleQuickShare}
           className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
           title="Copy formatted quote to clipboard"
         >
           <Copy size={11} className="text-[#c9a96e]" />
-          {copySuccess ? 'Copied!' : 'Share'}
+          {copySuccess ? 'Copied!' : 'Copy'}
         </button>
       </div>
     )}
