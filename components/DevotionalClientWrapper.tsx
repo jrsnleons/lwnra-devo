@@ -2060,23 +2060,25 @@ export default function DevotionalClientWrapper({
       <div
         className="fixed z-50 -translate-x-1/2 flex items-center bg-[#faf8f4] dark:bg-[#161411] text-[#8a7f72] dark:text-[#a49888] shadow-xl rounded-sm border border-[#e8e3da] dark:border-[#2a2520] divide-x divide-[#e8e3da] dark:divide-[#2a2520] overflow-hidden"
         style={{ top: `${selectionCoords.top}px`, left: `${selectionCoords.left}px` }}
-        onMouseDown={(e) => {
-          e.preventDefault(); // Keep selection active
-        }}
+        // Fire on pointerdown (not click): on touch, tapping a button collapses
+        // the selection, which would unmount this toolbar before a click lands.
+        // preventDefault keeps the selection alive; pointerdown covers mouse+touch.
       >
         <button
-          onClick={addHighlight}
+          type="button"
+          onPointerDown={(e) => { e.preventDefault(); addHighlight(); }}
           aria-label="Highlight in gold"
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
+          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
           title="Highlight selected text"
         >
           <span className="w-2 h-2 rounded-full bg-[#c9a96e]" />
           Highlight
         </button>
         <button
-          onClick={handleShareImage}
+          type="button"
+          onPointerDown={(e) => { e.preventDefault(); handleShareImage(); }}
           disabled={isSharingImage}
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait"
+          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait touch-manipulation"
           title="Share selection as an image"
         >
           {isSharingImage
@@ -2085,8 +2087,9 @@ export default function DevotionalClientWrapper({
           Image
         </button>
         <button
-          onClick={handleQuickShare}
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
+          type="button"
+          onPointerDown={(e) => { e.preventDefault(); handleQuickShare(); }}
+          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
           title="Copy formatted quote to clipboard"
         >
           <Copy size={11} className="text-[#c9a96e]" />
