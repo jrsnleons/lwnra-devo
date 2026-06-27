@@ -1081,7 +1081,7 @@ export default function DevotionalClientWrapper({
         className="fixed top-0 left-0 h-[3px] bg-[#c9a96e] z-[100] transition-all duration-75 ease-out" 
         style={{ width: `${scrollProgress}%` }}
       />
-      <main className={`min-h-screen transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] ${
+      <main className={`min-h-dvh transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] ${
         fontTheme === 'serif' ? 'font-serif' : 'font-sans'
       } ${isLookupOpen ? 'lg:pr-80 xl:pr-96' : ''}`}>
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
@@ -1511,7 +1511,7 @@ export default function DevotionalClientWrapper({
           {/* Bible Lookup Modal Button */}
           <button
             onClick={() => setIsLookupOpen(true)}
-            className="flex items-center gap-1.5 h-9 px-3 bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-xs font-sans font-semibold transition-all cursor-pointer shadow-xs active:scale-98"
+            className="flex items-center gap-1.5 h-11 px-3 bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-xs font-sans font-semibold transition-all cursor-pointer shadow-xs active:scale-98"
             title="Open Scripture Lookup Tool"
           >
             <Search size={13} className="text-[#c9a96e]" />
@@ -1522,7 +1522,7 @@ export default function DevotionalClientWrapper({
             {/* Appearance settings modal toggle */}
             <button
               onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
+              className={`flex items-center justify-center h-11 w-11 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
                 isSettingsOpen
                   ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
                   : 'border-[#e8e3da] dark:border-[#3a3530] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e]'
@@ -1535,7 +1535,7 @@ export default function DevotionalClientWrapper({
             {/* Bookmark */}
             <button
               onClick={toggleFavorite}
-              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
+              className={`flex items-center justify-center h-11 w-11 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
                 isFavorite
                   ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
                   : 'border-[#e8e3da] dark:border-[#3a3530] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5'
@@ -1548,7 +1548,7 @@ export default function DevotionalClientWrapper({
             {/* Share */}
             <button
               onClick={handleShare}
-              className="flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 transition-all cursor-pointer active:scale-98"
+              className="flex items-center justify-center h-11 w-11 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 transition-all cursor-pointer active:scale-98"
               title="Share Devotional"
             >
               <Share2 size={14} />
@@ -2068,7 +2068,7 @@ export default function DevotionalClientWrapper({
           type="button"
           onPointerDown={(e) => { e.preventDefault(); addHighlight(); }}
           aria-label="Highlight in gold"
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
+          className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
           title="Highlight selected text"
         >
           <span className="w-2 h-2 rounded-full bg-[#c9a96e]" />
@@ -2078,7 +2078,7 @@ export default function DevotionalClientWrapper({
           type="button"
           onPointerDown={(e) => { e.preventDefault(); handleShareImage(); }}
           disabled={isSharingImage}
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait touch-manipulation"
+          className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait touch-manipulation"
           title="Share selection as an image"
         >
           {isSharingImage
@@ -2089,7 +2089,7 @@ export default function DevotionalClientWrapper({
         <button
           type="button"
           onPointerDown={(e) => { e.preventDefault(); handleQuickShare(); }}
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
+          className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
           title="Copy formatted quote to clipboard"
         >
           <Copy size={11} className="text-[#c9a96e]" />
@@ -2159,7 +2159,7 @@ export default function DevotionalClientWrapper({
     {showScrollTop && (
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className={`fixed bottom-6 z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in ${
+        className={`fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in ${
           isLookupOpen ? 'right-[344px] xl:right-[408px]' : 'right-6'
         }`}
         title="Scroll to Top"
@@ -2170,7 +2170,7 @@ export default function DevotionalClientWrapper({
 
     {/* Verse Bookmark Toast */}
     {showBookmarkToast && (
-      <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[120] flex items-center gap-2 px-4 py-2.5 bg-[#1a1815] border border-[#c9a96e]/30 rounded-full text-[12px] font-sans text-[#c9a96e] shadow-xl animate-fade-in pointer-events-none">
+      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[120] flex items-center gap-2 px-4 py-2.5 bg-[#1a1815] border border-[#c9a96e]/30 rounded-full text-[12px] font-sans text-[#c9a96e] shadow-xl animate-fade-in pointer-events-none">
         <Bookmark size={12} />
         {showBookmarkToast}
       </div>
