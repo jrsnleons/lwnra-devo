@@ -55,6 +55,11 @@ const renderTextWithNotes = (text: string) => {
 
 const GOLD = '#c9a96e';
 
+// Feature flag: the "Image" share button (highlight → branded image) is built
+// and working but hidden from users for now. Flip to true to re-enable —
+// handleShareImage and the /api/og route are fully intact.
+const ENABLE_SHARE_IMAGE = false;
+
 const TEXT_COLORS = {
   default: {
     light: 'text-[#8a7f72]',
@@ -2130,18 +2135,20 @@ export default function DevotionalClientWrapper({
           <span className="w-2 h-2 rounded-full bg-[#c9a96e]" />
           Highlight
         </button>
-        <button
-          type="button"
-          onPointerDown={(e) => { e.preventDefault(); handleShareImage(); }}
-          disabled={isSharingImage}
-          className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait touch-manipulation"
-          title="Share selection as an image"
-        >
-          {isSharingImage
-            ? <Loader2 size={11} className="text-[#c9a96e] animate-spin" />
-            : <ImageIcon size={11} className="text-[#c9a96e]" />}
-          Image
-        </button>
+        {ENABLE_SHARE_IMAGE && (
+          <button
+            type="button"
+            onPointerDown={(e) => { e.preventDefault(); handleShareImage(); }}
+            disabled={isSharingImage}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait touch-manipulation"
+            title="Share selection as an image"
+          >
+            {isSharingImage
+              ? <Loader2 size={11} className="text-[#c9a96e] animate-spin" />
+              : <ImageIcon size={11} className="text-[#c9a96e]" />}
+            Image
+          </button>
+        )}
         <button
           type="button"
           onPointerDown={(e) => { e.preventDefault(); handleQuickShare(); }}
