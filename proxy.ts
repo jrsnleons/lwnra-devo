@@ -6,7 +6,12 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isAdminPage = pathname.startsWith("/admin") && pathname !== "/admin-login";
-  const isAdminApi = pathname.startsWith("/api/admin");
+  // The login/logout endpoints must stay reachable WITHOUT a session — guarding
+  // them would deadlock login (you'd need a session to obtain a session).
+  const isAdminApi =
+    pathname.startsWith("/api/admin") &&
+    pathname !== "/api/admin/login" &&
+    pathname !== "/api/admin/logout";
 
   if (isAdminPage || isAdminApi) {
     const sessionToken = request.cookies.get("admin_session")?.value;

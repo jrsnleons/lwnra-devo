@@ -746,7 +746,16 @@ export default function DevotionalClientWrapper({
       }
       params.set('attribution', `${currentDevotional.title} · LWNRA Devotionals`);
 
-      const res = await fetch(`/api/og?${params.toString()}`);
+      // Abort the image request if it stalls, so the button never gets stuck
+      // in a permanent loading state (the spinner is driven by isSharingImage).
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      let res: Response;
+      try {
+        res = await fetch(`/api/og?${params.toString()}`, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
+      }
       if (!res.ok) throw new Error('Image generation failed');
       const blob = await res.blob();
       const file = new File([blob], 'lwnra-verse.png', { type: 'image/png' });

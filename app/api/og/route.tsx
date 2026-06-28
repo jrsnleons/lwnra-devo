@@ -1,30 +1,32 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 export const runtime = 'nodejs';
 
 // ── Font loading ────────────────────────────────────────────────────────────
-// Satori (next/og) cannot use next/font — it needs raw font files. We vendor
-// EB Garamond in /public/fonts and fetch it from the deployed origin once per
-// cold start. If the fetch fails we fall back to the system serif so the image
-// never breaks.
+// Satori (next/og) cannot use next/font — it needs raw font files. We read the
+// vendored EB Garamond TTFs straight from disk (they ship in the deployment
+// bundle) once per cold start. Reading from disk avoids the self-HTTP-fetch
+// pattern, which can hang a serverless function on cold start. If a read fails
+// we fall back to the system serif so the image never breaks — and never hangs.
 type LoadedFonts = { regular: ArrayBuffer; italic: ArrayBuffer };
 let fontCache: LoadedFonts | null = null;
 
-async function loadFonts(requestUrl: string): Promise<LoadedFonts | null> {
+async function loadFonts(): Promise<LoadedFonts | null> {
   if (fontCache) return fontCache;
   try {
+    const dir = join(process.cwd(), 'public', 'fonts');
     const [regular, italic] = await Promise.all([
-      fetch(new URL('/fonts/EBGaramond-Regular.ttf', requestUrl)).then((r) => {
-        if (!r.ok) throw new Error('font fetch failed');
-        return r.arrayBuffer();
-      }),
-      fetch(new URL('/fonts/EBGaramond-Italic.ttf', requestUrl)).then((r) => {
-        if (!r.ok) throw new Error('font fetch failed');
-        return r.arrayBuffer();
-      }),
+      readFile(join(dir, 'EBGaramond-Regular.ttf')),
+      readFile(join(dir, 'EBGaramond-Italic.ttf')),
     ]);
-    fontCache = { regular, italic };
+    // Slice to a clean ArrayBuffer (Buffer may be a view into a larger pool).
+    fontCache = {
+      regular: regular.buffer.slice(regular.byteOffset, regular.byteOffset + regular.byteLength),
+      italic: italic.buffer.slice(italic.byteOffset, italic.byteOffset + italic.byteLength),
+    };
     return fontCache;
   } catch {
     return null;
@@ -401,7 +403,7 @@ export async function GET(request: NextRequest) {
     const accentColor = formatColor(searchParams.get('accentColor') || searchParams.get('accent'), DEFAULT_ACCENT);
 
     // Load EB Garamond; if it fails the cards fall back to the system serif.
-    const loaded = await loadFonts(request.url);
+    const loaded = await loadFonts();
     const fonts = loaded
       ? [
           { name: 'EB Garamond', data: loaded.regular, style: 'normal' as const, weight: 400 as const },
