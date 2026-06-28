@@ -212,6 +212,9 @@ export default function DevotionalClientWrapper({
   // Highlights states & selection coordinates
   const [highlights, setHighlights] = useState<string[]>([]);
   const [selectedText, setSelectedText] = useState('');
+  // Which article region the current selection sits in — drives the share-image
+  // citation: 'verse' → scripture reference, 'exposition' → devotional title.
+  const [selectedRegion, setSelectedRegion] = useState<'verse' | 'exposition' | null>(null);
   const [selectionCoords, setSelectionCoords] = useState<{ top: number; left: number } | null>(null);
   const [isSharingImage, setIsSharingImage] = useState(false);
 
@@ -612,32 +615,39 @@ export default function DevotionalClientWrapper({
     archiveCloseTimer.current = setTimeout(() => setIsArchiveOpen(false), 340);
   };
 
-  const isSelectionInHighlightable = (selection: Selection) => {
-    let anchorParent: Node | null = selection.anchorNode;
-    while (anchorParent) {
-      if (anchorParent instanceof HTMLElement && anchorParent.classList.contains('highlightable-content')) {
-        return true;
+  // Walk up from the selection anchor; return the highlightable region it sits
+  // in ('verse' | 'exposition'), or null if the selection isn't highlightable.
+  const getSelectionRegion = (selection: Selection): 'verse' | 'exposition' | null => {
+    let node: Node | null = selection.anchorNode;
+    while (node) {
+      if (node instanceof HTMLElement && node.classList.contains('highlightable-content')) {
+        const region = node.dataset.region;
+        return region === 'verse' || region === 'exposition' ? region : 'exposition';
       }
-      anchorParent = anchorParent.parentNode;
+      node = node.parentNode;
     }
-    return false;
+    return null;
   };
 
   const captureSelection = () => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
       setSelectedText('');
+      setSelectedRegion(null);
       return;
     }
 
     const text = selection.toString().trim();
     if (text.length < 3) {
       setSelectedText('');
+      setSelectedRegion(null);
       return;
     }
 
-    if (!isSelectionInHighlightable(selection)) {
+    const region = getSelectionRegion(selection);
+    if (!region) {
       setSelectedText('');
+      setSelectedRegion(null);
       return;
     }
 
@@ -654,6 +664,7 @@ export default function DevotionalClientWrapper({
 
     setSelectionCoords({ top, left: clampedLeft });
     setSelectedText(text);
+    setSelectedRegion(region);
   };
 
   // Alias retained for the desktop mouseup/keyup handlers.
@@ -701,16 +712,36 @@ export default function DevotionalClientWrapper({
     }
   };
 
+  // Verse text renders inline verse numbers (<sup>) which get glued into the
+  // selection string (e.g. "16For God so loved...17that he gave"). Strip those
+  // leading/inline verse markers so the shared quote reads as clean prose.
+  const stripVerseNumbers = (text: string): string =>
+    text
+      // Leading verse number: "16 For God..." → "For God..."
+      .replace(/^\s*\d{1,3}\s*/, '')
+      // Inline markers glued before the next verse's first word/quote.
+      .replace(/([.,;:!?”"'’)\s])\s*\d{1,3}(?=[A-Z“"'’(])/g, '$1 ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
   // Render the selected text as a branded square image (via /api/og verse mode)
   // and offer it through the native share sheet, falling back to a download.
   const handleShareImage = async () => {
     if (!selectedText || !currentDevotional || isSharingImage) return;
     setIsSharingImage(true);
     try {
+      const isExposition = selectedRegion === 'exposition';
+      const quoteText = isExposition ? selectedText : stripVerseNumbers(selectedText);
+
       const params = new URLSearchParams();
       params.set('mode', 'verse');
-      params.set('text', selectedText);
-      if (currentDevotional.scripture && currentDevotional.scripture !== 'Scripture Reading') {
+      params.set('text', quoteText);
+      if (isExposition) {
+        // Exposition highlight → cite the devotional title in italic serif.
+        params.set('reference', currentDevotional.title);
+        params.set('citationStyle', 'title');
+      } else if (currentDevotional.scripture && currentDevotional.scripture !== 'Scripture Reading') {
+        // Verse highlight → cite the scripture reference in gold caps.
         params.set('reference', currentDevotional.scripture);
       }
       params.set('attribution', `${currentDevotional.title} · LWNRA Devotionals`);
@@ -750,7 +781,11 @@ export default function DevotionalClientWrapper({
     }
   };
 
-  // Swipe gesture handlers — triggers animation then navigates
+  // Swipe gesture handlers — triggers animation then navigates.
+  // The swipe must START within EDGE_ZONE px of the left/right screen edge, so
+  // dragging to highlight text anywhere in the middle never changes devotionals.
+  const EDGE_ZONE = 40;
+
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
@@ -758,8 +793,20 @@ export default function DevotionalClientWrapper({
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartX.current === null || touchStartY.current === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
-    const dy = e.changedTouches[0].clientY - touchStartY.current;
+    const startX = touchStartX.current;
+    const startY = touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+
+    // Never navigate while the user is selecting or has selected text.
+    if (selectedText || (window.getSelection()?.toString().trim().length ?? 0) > 0) return;
+
+    // Only edge-initiated swipes count — the middle is a safe zone for selection.
+    const startedAtEdge = startX <= EDGE_ZONE || startX >= window.innerWidth - EDGE_ZONE;
+    if (!startedAtEdge) return;
+
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
     // Only register horizontal swipes (must be more horizontal than vertical)
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       if (dx < 0 && hasNewer && newerUrl && !isOffline) {
@@ -773,8 +820,6 @@ export default function DevotionalClientWrapper({
         setTimeout(() => { router.push(olderUrl); }, 280);
       }
     }
-    touchStartX.current = null;
-    touchStartY.current = null;
   };
 
   // Fetch Verse on Click
@@ -1586,7 +1631,7 @@ export default function DevotionalClientWrapper({
                 
                 <div className="flex items-center justify-between gap-4 mb-4">
                   {/* Aligned Scripture Reference */}
-                  <p className="text-base text-[#c9a96e] highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
+                  <p data-region="verse" className="text-base text-[#c9a96e] highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
                     {cachedTranslations.find(t => t.translation === activeTranslation)?.reference || currentDevotional.scripture}
                   </p>
                   
@@ -1639,7 +1684,8 @@ export default function DevotionalClientWrapper({
 
                 <div className="transition-opacity duration-300">
                   {/* Verses Text - Bible Page Style */}
-                  <div 
+                  <div
+                    data-region="verse"
                     className={`leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content transition-all duration-200 ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                     style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                   >
@@ -1686,7 +1732,8 @@ export default function DevotionalClientWrapper({
 
             <section>
               <SectionLabel icon={<BookText size={13} />} label="Exposition" />
-              <div 
+              <div
+                data-region="exposition"
                 className={`leading-[1.9] space-y-4 whitespace-pre-line transition-all duration-200 highlightable-content ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                 style={{ fontSize: `${fontSize}px` }}
               >

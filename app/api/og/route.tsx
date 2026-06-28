@@ -3,6 +3,37 @@ import { NextRequest } from 'next/server';
 
 export const runtime = 'nodejs';
 
+// ── Font loading ────────────────────────────────────────────────────────────
+// Satori (next/og) cannot use next/font — it needs raw font files. We vendor
+// EB Garamond in /public/fonts and fetch it from the deployed origin once per
+// cold start. If the fetch fails we fall back to the system serif so the image
+// never breaks.
+type LoadedFonts = { regular: ArrayBuffer; italic: ArrayBuffer };
+let fontCache: LoadedFonts | null = null;
+
+async function loadFonts(requestUrl: string): Promise<LoadedFonts | null> {
+  if (fontCache) return fontCache;
+  try {
+    const [regular, italic] = await Promise.all([
+      fetch(new URL('/fonts/EBGaramond-Regular.ttf', requestUrl)).then((r) => {
+        if (!r.ok) throw new Error('font fetch failed');
+        return r.arrayBuffer();
+      }),
+      fetch(new URL('/fonts/EBGaramond-Italic.ttf', requestUrl)).then((r) => {
+        if (!r.ok) throw new Error('font fetch failed');
+        return r.arrayBuffer();
+      }),
+    ]);
+    fontCache = { regular, italic };
+    return fontCache;
+  } catch {
+    return null;
+  }
+}
+
+// Serif stack: custom font first, then system fallbacks for resilience.
+const SERIF = '"EB Garamond", Georgia, serif';
+
 // Brand palette
 const BG_DARK = '#0c0b09';
 const BG_GRADIENT_TOP = '#17140f';
@@ -69,12 +100,14 @@ function VerseCard({
   attribution,
   textColor,
   accentColor,
+  citationStyle = 'caps',
 }: {
   text: string;
   reference: string;
   attribution: string;
   textColor: string;
   accentColor: string;
+  citationStyle?: 'caps' | 'title';
 }) {
   const quote = truncate(text, 520);
   const fontSize = quoteFontSize(quote);
@@ -139,7 +172,7 @@ function VerseCard({
       >
         <span
           style={{
-            fontFamily: 'Georgia, serif',
+            fontFamily: SERIF,
             fontSize: '120px',
             lineHeight: '0.5',
             color: hexToRgba(accentColor, 0.5),
@@ -151,7 +184,7 @@ function VerseCard({
         <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', maxWidth: '880px' }}>
           <p
             style={{
-              fontFamily: 'Georgia, serif',
+              fontFamily: SERIF,
               fontSize: `${fontSize}px`,
               fontStyle: 'italic',
               fontWeight: 'normal',
@@ -165,17 +198,33 @@ function VerseCard({
         </div>
         {reference && (
           <span
-            style={{
-              fontFamily: 'sans-serif',
-              fontSize: '24px',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.14em',
-              color: accentColor,
-              marginTop: '36px',
-            }}
+            style={
+              citationStyle === 'title'
+                ? {
+                    // Exposition highlight → show the devotional title in italic serif.
+                    fontFamily: SERIF,
+                    fontSize: '26px',
+                    fontStyle: 'italic',
+                    fontWeight: 'normal',
+                    letterSpacing: '0.01em',
+                    color: accentColor,
+                    marginTop: '36px',
+                    textAlign: 'center',
+                    maxWidth: '760px',
+                  }
+                : {
+                    // Verse highlight → scripture reference in gold uppercase caps.
+                    fontFamily: 'sans-serif',
+                    fontSize: '24px',
+                    fontWeight: 600,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.14em',
+                    color: accentColor,
+                    marginTop: '36px',
+                  }
+            }
           >
-            {reference}
+            {citationStyle === 'title' ? truncate(reference, 90) : reference}
           </span>
         )}
       </div>
@@ -268,7 +317,7 @@ function DevotionalCard({
       <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', maxWidth: '940px' }}>
         <h1
           style={{
-            fontFamily: 'Georgia, serif',
+            fontFamily: SERIF,
             fontSize: title.length > 60 ? '44px' : '54px',
             fontWeight: 'normal',
             fontStyle: 'italic',
@@ -351,11 +400,23 @@ export async function GET(request: NextRequest) {
     const textColor = formatColor(searchParams.get('textColor') || searchParams.get('color'), DEFAULT_TEXT);
     const accentColor = formatColor(searchParams.get('accentColor') || searchParams.get('accent'), DEFAULT_ACCENT);
 
+    // Load EB Garamond; if it fails the cards fall back to the system serif.
+    const loaded = await loadFonts(request.url);
+    const fonts = loaded
+      ? [
+          { name: 'EB Garamond', data: loaded.regular, style: 'normal' as const, weight: 400 as const },
+          { name: 'EB Garamond', data: loaded.italic, style: 'italic' as const, weight: 400 as const },
+        ]
+      : undefined;
+
     // Verse / highlight quote card — square format for social sharing.
     if (mode === 'verse' || mode === 'quote') {
       const text = searchParams.get('text') || searchParams.get('verse') || '';
       const reference = searchParams.get('reference') || searchParams.get('scripture') || '';
       const attribution = searchParams.get('attribution') || '';
+      // 'title' renders the citation as an italic-serif devotional title
+      // (exposition highlights); 'caps' renders gold uppercase scripture refs.
+      const citationStyle = searchParams.get('citationStyle') === 'title' ? 'title' : 'caps';
 
       return new ImageResponse(
         (
@@ -365,9 +426,10 @@ export async function GET(request: NextRequest) {
             attribution={attribution}
             textColor={textColor}
             accentColor={accentColor}
+            citationStyle={citationStyle}
           />
         ),
-        { width: 1080, height: 1080 }
+        { width: 1080, height: 1080, ...(fonts ? { fonts } : {}) }
       );
     }
 
@@ -386,7 +448,7 @@ export async function GET(request: NextRequest) {
           accentColor={accentColor}
         />
       ),
-      { width: 1200, height: 630 }
+      { width: 1200, height: 630, ...(fonts ? { fonts } : {}) }
     );
   } catch {
     return new Response(`Failed to generate the image`, { status: 500 });
