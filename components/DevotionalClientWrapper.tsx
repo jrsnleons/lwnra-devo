@@ -216,6 +216,9 @@ export default function DevotionalClientWrapper({
 
   // Highlights states & selection coordinates
   const [highlights, setHighlights] = useState<string[]>([]);
+  // Which highlight's "Remove" pill is currently revealed by a tap. Hover shows
+  // it on desktop; touch has no hover, so tapping a highlight toggles this.
+  const [activeHighlightKey, setActiveHighlightKey] = useState<string | null>(null);
   const [selectedText, setSelectedText] = useState('');
   // Which article region the current selection sits in — drives the share-image
   // citation: 'verse' → scripture reference, 'exposition' → devotional title.
@@ -892,18 +895,22 @@ export default function DevotionalClientWrapper({
 
         if (isMatched) {
           const matchedHighlight = highlights.find(h => h.toLowerCase() === part.toLowerCase() || h.toLowerCase().includes(part.toLowerCase())) || part;
+          const hlKey = `verse-hl-${index}`;
+          const isActive = activeHighlightKey === hlKey;
           return (
             <mark
-              key={`verse-hl-${index}`}
-              className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline-block"
+              key={hlKey}
+              onClick={(e) => { e.stopPropagation(); setActiveHighlightKey(isActive ? null : hlKey); }}
+              className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline-block cursor-pointer"
             >
               {buttonEl}
-              <span 
+              <span
                 onClick={(e) => {
                   e.stopPropagation();
                   removeHighlight(matchedHighlight);
+                  setActiveHighlightKey(null);
                 }}
-                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none"
+                className={`absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 ${isActive ? 'flex' : 'hidden group-hover:flex'} items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none`}
               >
                 Remove
               </span>
@@ -954,18 +961,22 @@ export default function DevotionalClientWrapper({
           {segments.map((seg, hlIndex) => {
             if (seg.matched) {
               const hp = seg.text;
+              const hlKey = `hl-${index}-${hlIndex}`;
+              const isActive = activeHighlightKey === hlKey;
               return (
                 <mark
-                  key={`hl-${index}-${hlIndex}`}
-                  className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline"
+                  key={hlKey}
+                  onClick={(e) => { e.stopPropagation(); setActiveHighlightKey(isActive ? null : hlKey); }}
+                  className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline cursor-pointer"
                 >
                   {hp}
                   <span
                     onClick={(e) => {
                       e.stopPropagation();
                       removeHighlight(hp);
+                      setActiveHighlightKey(null);
                     }}
-                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none"
+                    className={`absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 ${isActive ? 'flex' : 'hidden group-hover:flex'} items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none`}
                   >
                     Remove
                   </span>
