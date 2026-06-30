@@ -547,6 +547,58 @@ export default function DevotionalClientWrapper({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Walk up from the selection anchor; return the highlightable region it sits
+  // in ('verse' | 'exposition'), or null if the selection isn't highlightable.
+  const getSelectionRegion = (selection: Selection): 'verse' | 'exposition' | null => {
+    let node: Node | null = selection.anchorNode;
+    while (node) {
+      if (node instanceof HTMLElement && node.classList.contains('highlightable-content')) {
+        const region = node.dataset.region;
+        return region === 'verse' || region === 'exposition' ? region : 'exposition';
+      }
+      node = node.parentNode;
+    }
+    return null;
+  };
+
+  const captureSelection = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) {
+      setSelectedText('');
+      setSelectedRegion(null);
+      return;
+    }
+
+    const text = selection.toString().trim();
+    if (text.length < 3) {
+      setSelectedText('');
+      setSelectedRegion(null);
+      return;
+    }
+
+    const region = getSelectionRegion(selection);
+    if (!region) {
+      setSelectedText('');
+      setSelectedRegion(null);
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+
+    // On some mobile browsers the rect can be empty mid-gesture; skip until valid.
+    if (rect.width === 0 && rect.height === 0) return;
+
+    // Clamp horizontally so the toolbar never overflows the viewport edge.
+    const clampedLeft = Math.min(Math.max(rect.left + rect.width / 2, 80), window.innerWidth - 80);
+    // Position above the selection, or below it if there isn't room at the top.
+    const top = rect.top - 45 < 8 ? rect.bottom + 12 : rect.top - 45;
+
+    setSelectionCoords({ top, left: clampedLeft });
+    setSelectedText(text);
+    setSelectedRegion(region);
+  };
+
   // Monitor text selections. Driven by `selectionchange` so it works on touch
   // devices too (mobile fires neither mouseup nor keyup for text selection).
   // Debounced so the toolbar appears once the selection settles rather than
@@ -624,58 +676,6 @@ export default function DevotionalClientWrapper({
   const closeArchive = () => {
     setIsArchiveVisible(false);
     archiveCloseTimer.current = setTimeout(() => setIsArchiveOpen(false), 340);
-  };
-
-  // Walk up from the selection anchor; return the highlightable region it sits
-  // in ('verse' | 'exposition'), or null if the selection isn't highlightable.
-  const getSelectionRegion = (selection: Selection): 'verse' | 'exposition' | null => {
-    let node: Node | null = selection.anchorNode;
-    while (node) {
-      if (node instanceof HTMLElement && node.classList.contains('highlightable-content')) {
-        const region = node.dataset.region;
-        return region === 'verse' || region === 'exposition' ? region : 'exposition';
-      }
-      node = node.parentNode;
-    }
-    return null;
-  };
-
-  const captureSelection = () => {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed) {
-      setSelectedText('');
-      setSelectedRegion(null);
-      return;
-    }
-
-    const text = selection.toString().trim();
-    if (text.length < 3) {
-      setSelectedText('');
-      setSelectedRegion(null);
-      return;
-    }
-
-    const region = getSelectionRegion(selection);
-    if (!region) {
-      setSelectedText('');
-      setSelectedRegion(null);
-      return;
-    }
-
-    const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-
-    // On some mobile browsers the rect can be empty mid-gesture; skip until valid.
-    if (rect.width === 0 && rect.height === 0) return;
-
-    // Clamp horizontally so the toolbar never overflows the viewport edge.
-    const clampedLeft = Math.min(Math.max(rect.left + rect.width / 2, 80), window.innerWidth - 80);
-    // Position above the selection, or below it if there isn't room at the top.
-    const top = rect.top - 45 < 8 ? rect.bottom + 12 : rect.top - 45;
-
-    setSelectionCoords({ top, left: clampedLeft });
-    setSelectedText(text);
-    setSelectedRegion(region);
   };
 
   // Alias retained for the desktop mouseup/keyup handlers.
@@ -2266,7 +2266,7 @@ export default function DevotionalClientWrapper({
                   Share This Devotional
                 </p>
                 <p className="text-[10px] font-sans text-[#8a7f72] mt-0.5 leading-relaxed truncate">
-                  Includes "{currentDevotional.title}" and reference.
+                  Includes &ldquo;{currentDevotional.title}&rdquo; and reference.
                 </p>
               </div>
             </button>

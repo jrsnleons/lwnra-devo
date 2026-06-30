@@ -1244,7 +1244,9 @@ function ScheduledView({ devotionals, onGoToContent }: {
   devotionals: Devotional[];
   onGoToContent: () => void;
 }) {
-  const now = Date.now();
+  // Snapshot "now" once per mount. Reading Date.now() directly during render is
+  // impure (unstable across re-renders); a lazy state initializer is stable.
+  const [now] = useState(() => Date.now());
   const scheduled = devotionals
     .filter(d => d.publishAt && new Date(d.publishAt).getTime() > now)
     .sort((a, b) => new Date(a.publishAt!).getTime() - new Date(b.publishAt!).getTime());
