@@ -34,6 +34,7 @@ import {
   CalendarClock,
   BarChart3,
 } from 'lucide-react';
+import { formatScheduleStamp, formatShortDate, formatCountdown } from '@/lib/format/date';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -1199,22 +1200,8 @@ function ScheduledView({ devotionals, onGoToContent }: {
     .filter(d => d.publishAt && new Date(d.publishAt).getTime() > now)
     .sort((a, b) => new Date(a.publishAt!).getTime() - new Date(b.publishAt!).getTime());
 
-  const fmt = (iso: string) => {
-    const d = new Date(iso);
-    const date = d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
-    const time = d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
-    return `${date} · ${time}`;
-  };
-
-  const countdown = (iso: string) => {
-    const diffMs = new Date(iso).getTime() - now;
-    const days = Math.floor(diffMs / 86400000);
-    const hours = Math.floor((diffMs % 86400000) / 3600000);
-    if (days > 0) return `in ${days}d ${hours}h`;
-    const mins = Math.floor((diffMs % 3600000) / 60000);
-    if (hours > 0) return `in ${hours}h ${mins}m`;
-    return `in ${mins}m`;
-  };
+  const fmt = (iso: string) => formatScheduleStamp(iso);
+  const countdown = (iso: string) => formatCountdown(iso, now);
 
   return (
     <div className="max-w-3xl">
@@ -1280,8 +1267,7 @@ function PushAnalyticsView({ campaigns }: { campaigns: PushCampaign[] }) {
 
   const pct = (num: number, denom: number) => (denom > 0 ? Math.round((num / denom) * 100) : 0);
 
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
+  const fmt = (iso: string) => formatShortDate(iso);
 
   return (
     <div className="max-w-4xl">

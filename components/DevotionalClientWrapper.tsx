@@ -30,6 +30,8 @@ import PushNotificationButton from '@/components/PushNotificationButton';
 import { useTheme } from '@/components/ThemeProvider';
 import dynamic from 'next/dynamic';
 import SwipeableDrawer from './SwipeableDrawer';
+import { stripVerseNumbers, tokenizeHighlights } from '@/lib/text/highlight';
+import { formatLongDate, formatMonthYear } from '@/lib/format/date';
 
 const LookupModal = dynamic(() => import('@/components/LookupModal'), { ssr: false });
 const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
@@ -720,18 +722,6 @@ export default function DevotionalClientWrapper({
     }
   };
 
-  // Verse text renders inline verse numbers (<sup>) which get glued into the
-  // selection string (e.g. "16For God so loved...17that he gave"). Strip those
-  // leading/inline verse markers so the shared quote reads as clean prose.
-  const stripVerseNumbers = (text: string): string =>
-    text
-      // Leading verse number: "16 For God..." → "For God..."
-      .replace(/^\s*\d{1,3}\s*/, '')
-      // Inline markers glued before the next verse's first word/quote.
-      .replace(/([.,;:!?”"'’)\s])\s*\d{1,3}(?=[A-Z“"'’(])/g, '$1 ')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-
   // Render the selected text as a branded square image (via /api/og verse mode)
   // and offer it through the native share sheet, falling back to a download.
   const handleShareImage = async () => {
@@ -923,36 +913,9 @@ export default function DevotionalClientWrapper({
       // If no highlights, just return part
       if (highlights.length === 0) return renderTextWithNotes(part);
 
-      const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
-      const escaped = sortedHighlights
-          .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
-          .filter(Boolean);
-
-      if (escaped.length === 0) return renderTextWithNotes(part);
-
-      // Tokenize into matched / unmatched segments WITHOUT regex lookbehind
-      // (Safari only supports lookbehind from iOS 16.4, and a throw here would
-      // break all highlight rendering). A match only counts when both edges are
-      // word boundaries, so highlighting "love" never lights up "beloved".
-      const isWordChar = (ch: string) => /[A-Za-z0-9]/.test(ch);
-      const hlRegex = new RegExp(`(${escaped.join('|')})`, 'gi');
-      const segments: { text: string; matched: boolean }[] = [];
-      let lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = hlRegex.exec(part)) !== null) {
-        const start = m.index;
-        const end = start + m[0].length;
-        const before = start > 0 ? part[start - 1] : '';
-        const after = end < part.length ? part[end] : '';
-        const atWordBoundary = !isWordChar(before) && !isWordChar(after);
-        if (atWordBoundary) {
-          if (start > lastIndex) segments.push({ text: part.slice(lastIndex, start), matched: false });
-          segments.push({ text: m[0], matched: true });
-          lastIndex = end;
-        }
-        if (hlRegex.lastIndex === start) hlRegex.lastIndex++; // guard against zero-width loops
-      }
-      if (lastIndex < part.length) segments.push({ text: part.slice(lastIndex), matched: false });
+      // Split into matched / unmatched segments (word-boundary aware). See
+      // lib/text/highlight.ts for the tokenizer and its tests.
+      const segments = tokenizeHighlights(part, highlights);
 
       if (segments.length === 0) return renderTextWithNotes(part);
 
@@ -1007,9 +970,7 @@ export default function DevotionalClientWrapper({
     router.push(`/?id=${id}`);
   };
 
-  const formattedDate = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila'
-  });
+  const formattedDate = formatLongDate(currentDevotional.createdTime);
 
   // Calendar builder helper
   const getDaysInMonth = (year: number, month: number) => {
@@ -1965,9 +1926,7 @@ export default function DevotionalClientWrapper({
                   const query = archiveSearch.trim().toLowerCase();
                   const filtered = query
                     ? devotionalsList.filter(dev => {
-                        const monthYear = new Date(dev.createdTime)
-                          .toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' })
-                          .toLowerCase();
+                        const monthYear = formatMonthYear(dev.createdTime).toLowerCase();
                         return dev.title.toLowerCase().includes(query) || monthYear.includes(query);
                       })
                     : devotionalsList;
@@ -2002,8 +1961,7 @@ export default function DevotionalClientWrapper({
                       ) : (
                         Object.entries(
                           filtered.reduce((acc, dev) => {
-                            const date = new Date(dev.createdTime);
-                            const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
+                            const groupKey = formatMonthYear(dev.createdTime);
                             if (!acc[groupKey]) acc[groupKey] = [];
                             acc[groupKey].push(dev);
                             return acc;
