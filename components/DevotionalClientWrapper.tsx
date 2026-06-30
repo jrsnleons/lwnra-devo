@@ -22,6 +22,7 @@ import {
   ArrowUp,
   Copy,
   Image as ImageIcon,
+  AlertCircle,
   Loader2
 } from 'lucide-react';
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
@@ -1675,24 +1676,45 @@ export default function DevotionalClientWrapper({
                     className={`leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content transition-all duration-200 ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                     style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                   >
-                    {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => {
-                      // Extract verse number and text
-                      const match = v.match(/^(\d+)\s+(.*)$/);
-                      if (match) {
-                        const [, verseNum, verseText] = match;
+                    {(() => {
+                      const activeVerseText = cachedTranslations.find(t => t.translation === activeTranslation)?.verseText?.trim();
+
+                      // No usable verse text — show a graceful fallback instead of
+                      // rendering blank (e.g. the reference failed to scrape).
+                      if (!activeVerseText) {
                         return (
-                          <span key={i} className="mr-1.5 inline">
-                            <sup className="text-[#c9a96e] font-semibold mr-0.5" style={{ fontSize: '0.7em' }}>{verseNum}</sup>
-                            {renderHighlightedText(verseText)}
-                          </span>
+                          <div className="flex items-start gap-2.5 py-1 text-[#8a7f72] dark:text-[#a49888]" data-region="verse">
+                            <AlertCircle size={16} className="text-[#c9a96e] mt-0.5 flex-shrink-0" />
+                            <div className="font-sans not-italic">
+                              <p className="text-sm font-medium text-[#5a5550] dark:text-[#c9b896]">We couldn&rsquo;t load this passage right now</p>
+                              <p className="text-xs mt-0.5 leading-relaxed">
+                                The scripture for <span className="text-[#c9a96e]">{currentDevotional.scripture}</span> isn&rsquo;t available
+                                {cachedTranslations.length > 0 ? ` in ${activeTranslation}` : ''}. Please check back soon or try another translation.
+                              </p>
+                            </div>
+                          </div>
                         );
                       }
-                      return (
-                        <div key={i} className="mt-1.5 mb-0.5 pl-3 border-l-2 border-[#c9a96e]/20 ml-1">
-                          {renderHighlightedText(v)}
-                        </div>
-                      );
-                    })}
+
+                      return activeVerseText.split('\n').map((v, i) => {
+                        // Extract verse number and text
+                        const match = v.match(/^(\d+)\s+(.*)$/);
+                        if (match) {
+                          const [, verseNum, verseText] = match;
+                          return (
+                            <span key={i} className="mr-1.5 inline">
+                              <sup className="text-[#c9a96e] font-semibold mr-0.5" style={{ fontSize: '0.7em' }}>{verseNum}</sup>
+                              {renderHighlightedText(verseText)}
+                            </span>
+                          );
+                        }
+                        return (
+                          <div key={i} className="mt-1.5 mb-0.5 pl-3 border-l-2 border-[#c9a96e]/20 ml-1">
+                            {renderHighlightedText(v)}
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               </section>

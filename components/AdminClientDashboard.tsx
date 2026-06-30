@@ -27,6 +27,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Loader2,
+  DownloadCloud,
   BookMarked,
   Zap,
   Activity,
@@ -385,6 +386,7 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
   const perPage = 15;
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isFetchingVerses, setIsFetchingVerses] = useState(false);
   const [activeVerseTab, setActiveVerseTab] = useState('ESV');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -420,6 +422,39 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
   };
 
   const closeEdit = () => setEditingId(null);
+
+  // Fetch all translations for the current scripture reference and fill the
+  // verse text fields. Non-destructive: the admin reviews, then Saves.
+  const handleFetchVerses = async () => {
+    if (!form.scripture.trim() || isFetchingVerses) return;
+    setIsFetchingVerses(true);
+    try {
+      const res = await fetch('/api/admin/scrape-devotional', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference: form.scripture.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        onToast(data.error || 'Could not fetch verses for that reference.', 'error');
+        return;
+      }
+      const verses: Record<string, string> = data.verses || {};
+      setForm(f => ({ ...f, scriptureVersesRecord: { ...f.scriptureVersesRecord, ...verses } }));
+
+      const fetched = Object.keys(verses);
+      const failed = Object.keys(data.errors || {});
+      if (failed.length > 0) {
+        onToast(`Fetched ${fetched.join(', ')}. Failed: ${failed.join(', ')}. Review, then Save.`, 'info');
+      } else {
+        onToast(`Fetched ${fetched.join(', ')}. Review, then Save to persist.`, 'success');
+      }
+    } catch {
+      onToast('Network error while fetching verses.', 'error');
+    } finally {
+      setIsFetchingVerses(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!editingId) return;
@@ -618,7 +653,21 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
                 {/* Scripture Verses Tabs */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Scripture Text</label>
+                    <div className="flex items-center gap-2">
+                      <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Scripture Text</label>
+                      <button
+                        type="button"
+                        onClick={handleFetchVerses}
+                        disabled={isFetchingVerses || !form.scripture.trim()}
+                        title="Fetch all translations from the scripture reference"
+                        className="flex items-center gap-1 text-[9px] font-sans font-semibold tracking-widest uppercase px-2 py-1 rounded bg-[#1a1815] text-[#c9a96e] hover:bg-[#c9a96e] hover:text-[#141310] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#1a1815] disabled:hover:text-[#c9a96e] transition-colors"
+                      >
+                        {isFetchingVerses
+                          ? <Loader2 size={11} className="animate-spin" />
+                          : <DownloadCloud size={11} />}
+                        {isFetchingVerses ? 'Fetching' : 'Fetch verses'}
+                      </button>
+                    </div>
                     <div className="flex gap-1">
                       {['ESV', 'NIV', 'NLT'].map(t => (
                         <button key={t} onClick={() => setActiveVerseTab(t)}

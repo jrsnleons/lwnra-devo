@@ -171,12 +171,32 @@ export async function fetchVerses(
 /**
  * Fetch and cache scripture verses for a devotional across all translations
  */
-export async function fetchAndCacheScripture(devotionalId: string, reference: string): Promise<void> {
+export interface ScriptureFetchResult {
+  reference: string;
+  /** Whether the reference could be parsed into a book/chapter/verse range. */
+  parsed: boolean;
+  /** Translations fetched and cached on this run. */
+  succeeded: Translation[];
+  /** Translations already cached (left untouched). */
+  skipped: Translation[];
+  /** Translations that errored while fetching. */
+  failed: Translation[];
+}
+
+/** True when the devotional ends up with no usable verse text for any translation. */
+export function isScriptureFetchEmpty(r: ScriptureFetchResult): boolean {
+  return !r.parsed || (r.succeeded.length === 0 && r.skipped.length === 0);
+}
+
+export async function fetchAndCacheScripture(devotionalId: string, reference: string): Promise<ScriptureFetchResult> {
+  const result: ScriptureFetchResult = { reference, parsed: false, succeeded: [], skipped: [], failed: [] };
+
   const parsed = parseScriptureReference(reference);
   if (!parsed) {
     console.log(`Could not parse scripture reference: "${reference}" for devotional ${devotionalId}`);
-    return;
+    return result;
   }
+  result.parsed = true;
 
   const { bookId, chapter, startVerse, endVerse } = parsed;
 
@@ -192,7 +212,10 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
         },
       });
 
-      if (existing) continue;
+      if (existing) {
+        result.skipped.push(translation);
+        continue;
+      }
 
       const verseText = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
 
@@ -212,14 +235,49 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
         },
       });
 
+      result.succeeded.push(translation);
       console.log(`Cached ${translation} for "${reference}" (devotional: ${devotionalId})`);
     } catch (error: any) {
+      result.failed.push(translation);
       console.error(`Failed to fetch ${translation} for "${reference}": ${error.message}`);
     }
 
     // Small delay between requests to be respectful to the API
     await new Promise(resolve => setTimeout(resolve, 300));
   }
+
+  return result;
+}
+
+/**
+ * Fetch all translations for a reference WITHOUT touching the database. Used by
+ * the CMS "fetch verses" action so the editor can preview/fill verse text
+ * before the admin saves. Returns the verse text per translation plus any
+ * per-translation errors. Throws only if the reference itself is unparseable.
+ */
+export async function fetchScriptureTranslations(reference: string): Promise<{
+  verses: Partial<Record<Translation, string>>;
+  errors: Partial<Record<Translation, string>>;
+}> {
+  const parsed = parseScriptureReference(reference);
+  if (!parsed) {
+    throw new Error(`Could not parse scripture reference: "${reference}"`);
+  }
+
+  const { bookId, chapter, startVerse, endVerse } = parsed;
+  const verses: Partial<Record<Translation, string>> = {};
+  const errors: Partial<Record<Translation, string>> = {};
+
+  for (const translation of TRANSLATIONS) {
+    try {
+      verses[translation] = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
+    } catch (error: any) {
+      errors[translation] = error.message;
+    }
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+
+  return { verses, errors };
 }
 
 /**
