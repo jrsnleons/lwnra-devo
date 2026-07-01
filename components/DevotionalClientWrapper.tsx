@@ -23,7 +23,8 @@ import {
   Copy,
   Image as ImageIcon,
   AlertCircle,
-  Loader2
+  Loader2,
+  Headphones
 } from 'lucide-react';
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -33,6 +34,9 @@ import dynamic from 'next/dynamic';
 import SwipeableDrawer from './SwipeableDrawer';
 import { stripVerseNumbers, tokenizeHighlights } from '@/lib/text/highlight';
 import { formatLongDate, formatMonthYear } from '@/lib/format/date';
+import { AudioPlayerProvider, useAudioPlayer } from './audio/AudioPlayerProvider';
+import MiniPlayer from './audio/MiniPlayer';
+import FullPlayer from './audio/FullPlayer';
 
 const LookupModal = dynamic(() => import('@/components/LookupModal'), { ssr: false });
 const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
@@ -119,6 +123,22 @@ interface DevotionalClientWrapperProps {
 }
 
 const TRANSLATION_ORDER = ['ESV', 'NIV', 'NLT'] as const;
+
+function ReaderPlayButton() {
+  const { hasAudio, isPlaying, play, pause, toggleFullPlayer } = useAudioPlayer();
+  
+  if (!hasAudio) return null;
+  
+  return (
+    <button
+      onClick={isPlaying ? pause : play}
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-sans font-semibold uppercase tracking-wider bg-[#c9a96e]/10 hover:bg-[#c9a96e]/20 border border-[#c9a96e]/30 text-[#c9a96e] rounded-full transition-all cursor-pointer select-none"
+    >
+      <Headphones size={11} className={isPlaying ? 'animate-bounce' : ''} />
+      {isPlaying ? 'Pause' : 'Listen'}
+    </button>
+  );
+}
 
 export default function DevotionalClientWrapper({
   initialDevotional,
@@ -1103,7 +1123,7 @@ export default function DevotionalClientWrapper({
   };
 
   return (
-    <>
+    <AudioPlayerProvider devotionalId={currentDevotional.id}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -1113,7 +1133,7 @@ export default function DevotionalClientWrapper({
         className="fixed top-0 left-0 h-[3px] bg-[#c9a96e] z-[100] transition-all duration-75 ease-out" 
         style={{ width: `${scrollProgress}%` }}
       />
-      <main className={`min-h-dvh transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] ${
+      <main className={`min-h-dvh transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] pb-16 ${
         fontTheme === 'serif' ? 'font-serif' : 'font-sans'
       } ${isLookupOpen ? 'lg:pr-80 xl:pr-96' : ''}`}>
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
@@ -1599,9 +1619,14 @@ export default function DevotionalClientWrapper({
         >
           <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
           <div className="px-6 py-8 space-y-8">
-            <div className="space-y-1.5">
-              <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e]/70 font-sans">Reflections of Grace</p>
-              <h1 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h1>
+            <div className="flex justify-between items-start gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e]/70 font-sans">Reflections of Grace</p>
+                <h1 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h1>
+              </div>
+              <div className="mt-1 flex-shrink-0">
+                <ReaderPlayButton />
+              </div>
             </div>
 
             {currentDevotional.scripture && (
@@ -2415,6 +2440,8 @@ export default function DevotionalClientWrapper({
         </div>
       </div>
     </SwipeableDrawer>
-    </>
+    <MiniPlayer />
+    <FullPlayer />
+    </AudioPlayerProvider>
   );
 }

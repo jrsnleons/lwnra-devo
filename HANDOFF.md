@@ -12,23 +12,26 @@ These are deploy/dashboard tasks — code alone won't fix them:
 1. **Set `JWT_SECRET` in Vercel** for **Production AND Preview** (staging is a Preview deploy).
    Generate with `openssl rand -hex 32`. The admin login fails closed without it.
    Local `.env` already has a valid 64-char value.
-2. **Redeploy staging + production.** Several recent fixes (login deadlock, cron time,
-   verse alerts) only take effect on a new deploy.
-3. **Confirm `DISCORD_WEBHOOK_URL`** is set (env var or via admin Settings) — the new
-   verse-scrape failure alerts no-op silently without it.
-4. **(Optional) Clear the Vercel build cache** + redeploy to silence the `npm warn deprecated`
-   noise in prod logs. Harmless build-time warnings from `@ducanh2912/next-pwa`'s internals;
-   identical on both branches (the prod/staging difference was just a cold vs warm cache).
-5. **Real-device QA pass** on touch features — all verified by build + logic this session,
-   none by an actual thumb yet:
-   - Edge-swipe to change devotionals (40px edge zone, blocked while text selected)
-   - Tap-a-highlight-to-reveal-Remove (hover still works on desktop)
-   - Share-image flow (currently hidden — see flag below)
+2. **Add ElevenLabs & Cloudflare R2 Environment Variables in Vercel**:
+   - `ELEVENLABS_API_KEY`: ElevenLabs API key.
+   - `ELEVENLABS_MODEL_ID`: Set to `eleven_flash_v2_5`.
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` for audio storage.
+3. **Redeploy staging + production.** Several recent fixes (login deadlock, cron time,
+   verse alerts, and the full audio pipeline) only take effect on a new deploy.
+4. **Confirm `DISCORD_WEBHOOK_URL`** is set (env var or via admin Settings) — the new
+   verse-scrape failure alerts and audio-generation failures no-op silently without it.
+5. **(Optional) Clear the Vercel build cache** + redeploy.
 
 ---
 
 ## What shipped this session (most recent first, all on `staging`)
 
+- **Audio Narration (TTS) Integration with ElevenLabs & Cloudflare R2** ✅ DONE —
+  - Backend Services: `audioScriptBuilder.ts`, `elevenlabs.ts`, `r2Storage.ts`, `voicePool.ts`, `audioGenerator.ts`.
+  - API Routes: `/api/admin/audio/generate`, `/api/admin/audio/regenerate`, `/api/admin/audio/status/[devotionalId]`, `/api/admin/audio/script/[devotionalId]`, `/api/admin/audio/files`, `/api/admin/audio/files/bulk-delete`, `/api/admin/audio/voices`, `/api/admin/audio/voices/[id]`, `/api/audio/[devotionalId]`.
+  - Admin UI: Expands inline inside CMS list, sub-tabs for Voice Pool, Storage Manager, and Generation logs.
+  - Client UI: Embedded `AudioPlayerProvider`, `MiniPlayer` (sticky bottom), `FullPlayer` (scrolling SentenceScroller), and `ReaderPlayButton` next to the devotional title.
+  - Cron: Automatic background generation inside scraper route for newly-scraped devotionals via `after()`.
 - `dd3d633` feat: verse-scrape failure Discord alerts, graceful verse fallback UI,
   CMS "Fetch verses" button, cron → 4:15 AM PHT
 - `ab506d8` refactor: extract pure text + date logic into tested `lib/` modules + Vitest

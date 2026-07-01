@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { after } from 'next/server';
 import { parseDevotionalFeed } from '@/lib/parsers/devotional';
 import { DevotionalService } from '@/lib/services/devotionalService';
 import { fetchAndCacheScripture, isScriptureFetchEmpty } from '@/lib/services/bibleService';
@@ -7,6 +8,7 @@ import { verifyAdminToken } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { DEVOTIONALS_TAG } from '@/lib/queries';
+import { generateDevotionalAudio } from '@/lib/services/audioGenerator';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 const PAGE_ID = '164421594332429';
@@ -187,6 +189,19 @@ async function runScraperPipeline() {
 
     await DevotionalService.updateTokenStatus('ACTIVE');
     await DevotionalService.logCronExecution('SUCCESS', parsedItems.length);
+
+    if (newItems.length > 0) {
+      after(async () => {
+        for (const item of newItems) {
+          try {
+            console.log(`Auto-generating audio for new devotional: ${item.id}`);
+            await generateDevotionalAudio(item.id);
+          } catch (audioErr: any) {
+            console.error(`Auto audio generation failed for ${item.id}:`, audioErr);
+          }
+        }
+      });
+    }
 
     // Revalidate landing page cache for on-demand ISR
     revalidatePath('/');
