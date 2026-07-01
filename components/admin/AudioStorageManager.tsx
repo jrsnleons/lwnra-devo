@@ -33,10 +33,39 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteBeforeDate, setDeleteBeforeDate] = useState('');
+  
+  // Connection check states
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<'idle' | 'success' | 'failed'>('idle');
+  const [connectionError, setConnectionError] = useState('');
 
   useEffect(() => {
     fetchStorageData();
   }, []);
+
+  const handleTestConnection = async () => {
+    setIsTestingConnection(true);
+    setConnectionStatus('idle');
+    setConnectionError('');
+    try {
+      const res = await fetch('/api/admin/audio/test-connection', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setConnectionStatus('success');
+        onToast(data.message || 'R2 connection test successful.', 'success');
+      } else {
+        setConnectionStatus('failed');
+        setConnectionError(data.error || 'Connection failed.');
+        onToast(data.error || 'R2 connection test failed.', 'error');
+      }
+    } catch {
+      setConnectionStatus('failed');
+      setConnectionError('Network error during connection check.');
+      onToast('Network error testing R2 connection.', 'error');
+    } finally {
+      setIsTestingConnection(false);
+    }
+  };
 
   const fetchStorageData = async () => {
     setIsLoading(true);
@@ -213,6 +242,41 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
 
   return (
     <div className="space-y-6">
+      {/* Connection Verification Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#111009]/30 border border-[#1e1c18] p-4 rounded relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+        <div>
+          <h3 className="text-sm font-serif text-[#f0e8d8] font-normal flex items-center gap-1.5">
+            <Database size={13} className="text-[#c9a96e]" />
+            Cloudflare R2 Bucket Connection
+          </h3>
+          <p className="text-[10px] text-[#5a5550] font-sans mt-0.5">
+            Verify credentials and secure direct bucket communication.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {connectionStatus === 'success' && (
+            <span className="text-[10px] font-sans font-semibold text-emerald-400 bg-emerald-950/20 border border-emerald-900/30 px-2.5 py-1 rounded">
+              Connection Verified
+            </span>
+          )}
+          {connectionStatus === 'failed' && (
+            <span className="text-[10px] font-sans font-semibold text-red-400 bg-red-950/20 border border-red-900/30 px-2.5 py-1 rounded max-w-xs truncate" title={connectionError}>
+              Verification Failed
+            </span>
+          )}
+          <button
+            onClick={handleTestConnection}
+            disabled={isTestingConnection}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-sans uppercase tracking-wider bg-[#c9a96e]/10 border border-[#c9a96e]/20 text-[#c9a96e] hover:bg-[#c9a96e]/20 disabled:opacity-50 rounded transition-colors cursor-pointer"
+          >
+            {isTestingConnection ? <Loader2 size={11} className="animate-spin" /> : <Database size={11} />}
+            {isTestingConnection ? 'Testing...' : 'Test Connection'}
+          </button>
+        </div>
+      </div>
+
       {/* Overview stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 relative overflow-hidden">
