@@ -72,6 +72,34 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
+  // Lazy-init the single persistent HTMLAudioElement
+  const getAudioElement = (): HTMLAudioElement => {
+    if (!audioRef.current) {
+      const audio = new Audio();
+      audio.playbackRate = playbackRate;
+      
+      // Mirror native audio events into React states
+      audio.onplay = () => {
+        setIsPlaying(true);
+        startTick();
+      };
+      audio.onpause = () => {
+        setIsPlaying(false);
+        stopTick();
+      };
+      
+      audioRef.current = audio;
+    }
+    return audioRef.current;
+  };
+
+  // Synchronize playback speed
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
+
   // Load audio metadata on mount or devotionalId change
   useEffect(() => {
     // Reset state
@@ -81,20 +109,19 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     setSections([]);
     setHasAudio(false);
     setIsLoading(true);
+    stopTick();
 
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current = null;
+      audioRef.current.src = '';
     }
 
     fetchAudioMetadata();
 
     return () => {
+      stopTick();
       if (audioRef.current) {
         audioRef.current.pause();
-      }
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
       }
     };
   }, [devotionalId]);
@@ -109,11 +136,10 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
           setVoiceName(data.voiceName || 'Unknown');
           setHasAudio(true);
           
-          // Setup audio element
-          const firstSection = data.sections[0];
-          const audio = new Audio(firstSection.audioUrl);
-          audio.playbackRate = playbackRate;
-          audioRef.current = audio;
+          // Prime the single persistent audio element with the first section URL
+          const audio = getAudioElement();
+          audio.src = data.sections[0].audioUrl;
+          audio.load();
         }
       }
     } catch (err) {
@@ -123,26 +149,13 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     }
   };
 
-  // Synchronize playback speed
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
-    }
-  }, [playbackRate]);
-
-  // Main tick loop for progress monitoring
+  // High-resolution progress tick loop (requestAnimationFrame at 60fps)
   const startTick = () => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
 
     const tick = () => {
       if (audioRef.current) {
         setCurrentTime(audioRef.current.currentTime);
-        
-        // Setup end handler or auto-advance
-        if (audioRef.current.ended) {
-          handleSectionEnded();
-          return;
-        }
       }
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -150,42 +163,58 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     rafRef.current = requestAnimationFrame(tick);
   };
 
-  const handleSectionEnded = () => {
-    if (currentSectionIndex < sections.length - 1) {
-      // Auto-advance to next section
-      const nextIndex = currentSectionIndex + 1;
-      loadAndPlaySection(nextIndex);
-    } else {
-      // Devotional audio finished completely
-      setIsPlaying(false);
-      setCurrentTime(0);
-      if (audioRef.current) {
-        audioRef.current.currentTime = 0;
-      }
+  const stopTick = () => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
   };
 
-  const loadAndPlaySection = (index: number) => {
+  // Re-bind the ended callback to avoid stale closure state
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.onended = () => {
+      if (currentSectionIndex < sections.length - 1) {
+        // Auto-advance to next section seamlessly
+        const nextIndex = currentSectionIndex + 1;
+        loadAndPlaySection(nextIndex, true);
+      } else {
+        // Devotional audio finished completely
+        setIsPlaying(false);
+        setCurrentTime(0);
+        audio.currentTime = 0;
+      }
+    };
+
+    return () => {
+      audio.onended = null;
+    };
+  }, [currentSectionIndex, sections]);
+
+  const loadAndPlaySection = (index: number, shouldPlay = isPlaying) => {
     if (index < 0 || index >= sections.length) return;
 
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-
+    const audio = getAudioElement();
     const nextSection = sections[index];
-    const audio = new Audio(nextSection.audioUrl);
+    
+    // Change src on the SAME audio element to bypass mobile/Safari autoplay restrictions
+    audio.src = nextSection.audioUrl;
+    audio.load();
     audio.playbackRate = playbackRate;
-    audioRef.current = audio;
     
     setCurrentSectionIndex(index);
     setCurrentTime(0);
     
-    if (isPlaying) {
-      audio.play().then(() => {
-        startTick();
-      }).catch(() => {
+    if (shouldPlay) {
+      audio.play().catch((err) => {
+        console.error('Autoplay blocked or playback failed:', err);
         setIsPlaying(false);
       });
+    } else {
+      setIsPlaying(false);
+      audio.pause();
     }
   };
 
@@ -194,31 +223,22 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   // ---------------------------------------------------------------------------
 
   const play = () => {
-    if (!hasAudio || !audioRef.current) return;
-    
-    audioRef.current.play().then(() => {
-      setIsPlaying(true);
-      startTick();
-    }).catch((err) => {
+    if (!hasAudio) return;
+    const audio = getAudioElement();
+    audio.play().catch((err) => {
       console.error('Playback failed:', err);
     });
   };
 
   const pause = () => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-    setIsPlaying(false);
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-    }
+    const audio = getAudioElement();
+    audio.pause();
   };
 
   const seek = (time: number) => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = time;
-      setCurrentTime(time);
-    }
+    const audio = getAudioElement();
+    audio.currentTime = time;
+    setCurrentTime(time);
   };
 
   const setSection = (index: number) => {
@@ -242,24 +262,21 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const prevSection = () => {
     if (currentSectionIndex > 0) {
       loadAndPlaySection(currentSectionIndex - 1);
-    } else if (audioRef.current) {
-      // Replay current section if first
+    } else {
       seek(0);
     }
   };
 
   const skipForward = () => {
-    if (audioRef.current) {
-      const newTime = Math.min(audioRef.current.currentTime + 15, audioRef.current.duration || 0);
-      seek(newTime);
-    }
+    const audio = getAudioElement();
+    const newTime = Math.min(audio.currentTime + 15, audio.duration || 0);
+    seek(newTime);
   };
 
   const skipBackward = () => {
-    if (audioRef.current) {
-      const newTime = Math.max(audioRef.current.currentTime - 15, 0);
-      seek(newTime);
-    }
+    const audio = getAudioElement();
+    const newTime = Math.max(audio.currentTime - 15, 0);
+    seek(newTime);
   };
 
   // Find currently active sentence in active section
