@@ -118,10 +118,10 @@ function splitSentences(text: string): string[] {
 
   if (!clean) return [];
 
-  // Split on sentence-ending punctuation followed by a space or end of string.
+  // Split on clause/sentence-ending punctuation (.?!;:,—) followed by a space or end of string.
   // Negative lookbehind avoids splitting on "..." (ellipsis).
-  // We split after . ? ! when followed by a space and an uppercase letter, a quote, or end.
-  const raw = clean.split(/(?<=[.?!])(?<!\.\.\.)(?:\s+)(?=[A-Z"'"\u201C]|$)/);
+  // Splits even if the next word starts with a lowercase letter (e.g. after a comma).
+  const raw = clean.split(/(?<=[.?!;:,—])(?<!\.\.\.)(?:\s+)(?=[a-zA-Z"'"\u201C]|$)/);
 
   return raw
     .map((s) => s.trim())

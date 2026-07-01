@@ -49,40 +49,48 @@ export default function SentenceScroller({
   return (
     <div
       ref={containerRef}
-      className="flex-1 overflow-y-auto px-6 py-24 space-y-6 scrollbar-none mask-image-fade"
+      className="flex-1 relative overflow-y-auto px-6 scrollbar-none mask-image-fade"
       style={{
         // Custom vertical mask fade to dim out sentences near the top and bottom edges
-        maskImage: 'linear-gradient(to bottom, transparent, white 20%, white 80%, transparent)',
-        WebkitMaskImage: 'linear-gradient(to bottom, transparent, white 20%, white 80%, transparent)',
+        maskImage: 'linear-gradient(to bottom, transparent, white 25%, white 75%, transparent)',
+        WebkitMaskImage: 'linear-gradient(to bottom, transparent, white 25%, white 75%, transparent)',
       }}
     >
-      {sentences.map((sent, index) => {
-        const isActive = index === currentSentenceIndex;
-        const isPast = index < currentSentenceIndex;
-        
-        return (
-          <button
-            key={index}
-            ref={(el) => {
-              sentenceRefs.current[index] = el;
-            }}
-            onClick={() => onSentenceClick && onSentenceClick(sent.startTime)}
-            className={`w-full text-left transition-all duration-500 ease-out select-none border-none bg-transparent block focus:outline-none cursor-pointer ${
-              isActive
-                ? 'text-[#c9a96e] font-serif text-lg sm:text-xl font-medium scale-[1.03] opacity-100'
-                : isPast
-                ? 'text-neutral-500 font-serif text-base opacity-40 scale-[0.97]'
-                : 'text-neutral-400 font-serif text-base opacity-60'
-            }`}
-            style={{
-              transformOrigin: 'left center',
-              lineHeight: '1.6',
-            }}
-          >
-            {sent.text}
-          </button>
-        );
-      })}
+      {/* Top Spacer to allow the first sentence to scroll to center */}
+      <div className="h-[35vh]" />
+
+      <div className="space-y-6">
+        {sentences.map((sent, index) => {
+          const isActive = index === currentSentenceIndex;
+          const isPast = index < currentSentenceIndex;
+          
+          return (
+            <button
+              key={index}
+              ref={(el) => {
+                sentenceRefs.current[index] = el;
+              }}
+              onClick={() => onSentenceClick && onSentenceClick(sent.startTime)}
+              className={`w-full text-center transition-all duration-500 ease-out select-none border-none bg-transparent block focus:outline-none cursor-pointer ${
+                isActive
+                  ? 'text-[#c9a96e] font-serif text-lg sm:text-xl font-medium scale-[1.03] opacity-100'
+                  : isPast
+                  ? 'text-neutral-500 font-serif text-base opacity-40 scale-[0.97]'
+                  : 'text-neutral-400 font-serif text-base opacity-60'
+              }`}
+              style={{
+                transformOrigin: 'center center',
+                lineHeight: '1.6',
+              }}
+            >
+              {sent.text}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Bottom Spacer to allow the last sentence to scroll to center */}
+      <div className="h-[35vh]" />
     </div>
   );
 }

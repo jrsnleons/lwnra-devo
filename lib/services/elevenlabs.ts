@@ -219,7 +219,7 @@ export function mapToSentences(
 ): SentenceTimestamp[] {
   if (sentences.length === 0) return [];
 
-  const strippedText = stripSSML(fullText);
+  const spokenText = alignment.characters.join('');
   const startTimes = alignment.character_start_times_seconds;
   const endTimes = alignment.character_end_times_seconds;
   const alignLen = startTimes.length;
@@ -228,13 +228,28 @@ export function mapToSentences(
   let searchFrom = 0;
 
   for (const sentence of sentences) {
-    let sentenceIdx = strippedText.indexOf(sentence, searchFrom);
+    let sentenceIdx = spokenText.indexOf(sentence, searchFrom);
 
-    // Fallback: case-insensitive search
+    // Fallback 1: case-insensitive search
     if (sentenceIdx === -1) {
-      sentenceIdx = strippedText
+      sentenceIdx = spokenText
         .toLowerCase()
         .indexOf(sentence.toLowerCase(), searchFrom);
+    }
+
+    // Fallback 2: fuzzy alphanumeric prefix match (ignores minor punctuation/spacing shifts)
+    if (sentenceIdx === -1) {
+      const cleanPrefix = sentence.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 15);
+      if (cleanPrefix.length > 5) {
+        for (let i = searchFrom; i < alignLen; i++) {
+          const windowText = spokenText.slice(i, i + sentence.length * 2);
+          const cleanWindow = windowText.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+          if (cleanWindow.startsWith(cleanPrefix)) {
+            sentenceIdx = i;
+            break;
+          }
+        }
+      }
     }
 
     if (sentenceIdx === -1) {
@@ -245,7 +260,7 @@ export function mapToSentences(
       continue;
     }
 
-    const alignStart = Math.min(sentenceIdx, alignLen - 1);
+    const alignStart = sentenceIdx;
     const alignEnd = Math.min(
       sentenceIdx + sentence.length - 1,
       alignLen - 1
