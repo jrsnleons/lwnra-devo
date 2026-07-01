@@ -5,7 +5,7 @@ import { fetchAndCacheScripture, isScriptureFetchEmpty } from '@/lib/services/bi
 import { sendDiscordAlert, DISCORD_RED, DISCORD_AMBER } from '@/lib/services/discord';
 import { verifyAdminToken } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { revalidatePath, updateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { DEVOTIONALS_TAG } from '@/lib/queries';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
@@ -65,7 +65,7 @@ async function runScraperPipeline() {
     if (todayDevotional) {
       await DevotionalService.logCronExecution('SUCCESS', 0);
       revalidatePath('/');
-    updateTag(DEVOTIONALS_TAG);
+    revalidateTag(DEVOTIONALS_TAG, {});
       return NextResponse.json({
         success: true,
         message: `Skipped Facebook scrape — devotional for today (Manila date: ${manilaDateStr}) already exists (id: ${todayDevotional.id}).`,
@@ -190,7 +190,7 @@ async function runScraperPipeline() {
 
     // Revalidate landing page cache for on-demand ISR
     revalidatePath('/');
-    updateTag(DEVOTIONALS_TAG);
+    revalidateTag(DEVOTIONALS_TAG, {});
 
     return NextResponse.json({ 
       success: true, 

@@ -1469,12 +1469,6 @@ export default function DevotionalClientWrapper({
           </div>
         </header>
 
-        {tokenStatus === 'EXPIRED' && (
-          <div className="flex items-center gap-3 px-4 py-3 rounded-sm bg-[#b25b49]/10 border border-[#b25b49]/20 text-[#b25b49] dark:text-[#d38b7c]">
-            <Info size={13} />
-            <p className="text-[10px] tracking-[0.18em] uppercase font-sans">Sync Offline</p>
-          </div>
-        )}
 
         {/* Mobile nav — hidden on desktop (sidebar replaces this) */}
         <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-sm lg:hidden">

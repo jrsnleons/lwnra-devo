@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { DEVOTIONALS_TAG } from "@/lib/queries";
 
 export async function DELETE(request: NextRequest) {
@@ -15,7 +15,7 @@ export async function DELETE(request: NextRequest) {
     }
     await prisma.devotional.delete({ where: { id } });
     revalidatePath("/");
-    updateTag(DEVOTIONALS_TAG);
+    revalidateTag(DEVOTIONALS_TAG, {});
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("delete-devotional error:", error);

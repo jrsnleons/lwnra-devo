@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { fetchAndCacheScripture } from "@/lib/services/bibleService";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { DEVOTIONALS_TAG } from "@/lib/queries";
 
 export async function POST(request: NextRequest) {
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     }
 
     revalidatePath("/");
-    updateTag(DEVOTIONALS_TAG);
+    revalidateTag(DEVOTIONALS_TAG, {});
     return NextResponse.json({ success: true, devotional });
   } catch (error: any) {
     console.error("create-devotional error:", error);
