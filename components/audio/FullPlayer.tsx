@@ -8,9 +8,10 @@ import { X, Play, Pause, SkipForward, SkipBack, ChevronDown, Sparkles } from 'lu
 interface FullPlayerProps {
   isDark?: boolean;
   fontTheme?: 'serif' | 'sans';
+  onVisibilityChange?: (open: boolean) => void;
 }
 
-export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullPlayerProps) {
+export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisibilityChange }: FullPlayerProps) {
   const {
     isPlaying,
     currentSectionIndex,
@@ -31,6 +32,13 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullP
   } = useAudioPlayer();
 
   const [isVisible, setIsVisible] = useState(false);
+
+  // Sync visibility with parent wrapper to coordinate container sliding padding
+  useEffect(() => {
+    if (onVisibilityChange) {
+      onVisibilityChange(isFullPlayerOpen);
+    }
+  }, [isFullPlayerOpen, onVisibilityChange]);
 
   // Trigger animation state on mount/unmount of visibility
   useEffect(() => {

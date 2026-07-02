@@ -241,8 +241,9 @@ export default function DevotionalClientWrapper({
   const [verseBookmarks, setVerseBookmarks] = useState<Array<{reference: string; text: string; devotionalTitle: string; savedAt: string}>>([]);
   const [showBookmarkToast, setShowBookmarkToast] = useState<string | null>(null);
 
-  // Bible Lookup States
+  // Bible Lookup & Audio Player States
   const [isLookupOpen, setIsLookupOpen] = useState(false);
+  const [isAudioPlayerOpen, setIsAudioPlayerOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
   const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
@@ -1146,7 +1147,15 @@ export default function DevotionalClientWrapper({
       />
       <main className={`min-h-dvh transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] pb-16 ${
         fontTheme === 'serif' ? 'font-serif' : 'font-sans'
-      } ${isLookupOpen ? 'lg:pr-80 xl:pr-96' : ''}`}>
+      } ${
+        isLookupOpen && isAudioPlayerOpen
+          ? 'lg:pr-[704px] xl:pr-[768px]'
+          : isLookupOpen
+          ? 'lg:pr-80 xl:pr-96'
+          : isAudioPlayerOpen
+          ? 'lg:pr-96'
+          : ''
+      }`}>
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
       
       <div 
@@ -2244,7 +2253,13 @@ export default function DevotionalClientWrapper({
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         className={`fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in ${
-          isLookupOpen ? 'right-[344px] xl:right-[408px]' : 'right-6'
+          isLookupOpen && isAudioPlayerOpen
+            ? 'right-[728px] xl:right-[792px]'
+            : isLookupOpen
+            ? 'right-[344px] xl:right-[408px]'
+            : isAudioPlayerOpen
+            ? 'right-[408px]'
+            : 'right-6'
         }`}
         title="Scroll to Top"
       >
@@ -2452,7 +2467,7 @@ export default function DevotionalClientWrapper({
       </div>
     </SwipeableDrawer>
     <MiniPlayer />
-    <FullPlayer isDark={isDark} fontTheme={fontTheme} />
+    <FullPlayer isDark={isDark} fontTheme={fontTheme} onVisibilityChange={setIsAudioPlayerOpen} />
     </AudioPlayerProvider>
   );
 }
