@@ -28,6 +28,8 @@ interface AudioPlayerContextType {
   voiceName: string;
   hasAudio: boolean;
   isLoading: boolean;
+  hasInteracted: boolean;
+  volume: number;
   
   play: () => void;
   pause: () => void;
@@ -39,6 +41,7 @@ interface AudioPlayerContextType {
   prevSection: () => void;
   skipForward: () => void;
   skipBackward: () => void;
+  setVolume: (volume: number) => void;
 }
 
 const AudioPlayerContext = createContext<AudioPlayerContextType | null>(null);
@@ -61,6 +64,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const [voiceName, setVoiceName] = useState('Unknown');
   const [hasAudio, setHasAudio] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasInteracted, setHasInteracted] = useState(false);
   
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -68,15 +72,26 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const [currentTime, setCurrentTime] = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isFullPlayerOpen, setIsFullPlayerOpen] = useState(false);
+  
+  // Volume state (default 50%)
+  const [volume, setVolumeState] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('lwnra_audio_volume');
+      return saved !== null ? parseFloat(saved) : 0.5;
+    }
+    return 0.5;
+  });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const fadeRafRef = useRef<number | null>(null);
 
   // Lazy-init the single persistent HTMLAudioElement
   function getAudioElement(): HTMLAudioElement {
     if (!audioRef.current) {
       const audio = new Audio();
       audio.playbackRate = playbackRate;
+      audio.volume = volume;
       
       // Mirror native audio events into React states
       audio.onplay = () => {
@@ -93,6 +108,63 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     return audioRef.current;
   }
 
+  // Smoothly fades the volume of the audio element to the target volume
+  const fadeVolume = (target: number, duration: number, onComplete?: () => void) => {
+    const audio = getAudioElement();
+    if (fadeRafRef.current) {
+      cancelAnimationFrame(fadeRafRef.current);
+      fadeRafRef.current = null;
+    }
+    
+    const startVolume = audio.volume;
+    const volumeDiff = target - startVolume;
+    if (Math.abs(volumeDiff) < 0.01) {
+      audio.volume = target;
+      onComplete?.();
+      return;
+    }
+    
+    const startTime = performance.now();
+    
+    const tick = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      // easeInOutQuad curve
+      const easeProgress = progress < 0.5 
+        ? 2 * progress * progress 
+        : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+        
+      audio.volume = startVolume + (volumeDiff * easeProgress);
+      
+      if (progress < 1) {
+        fadeRafRef.current = requestAnimationFrame(tick);
+      } else {
+        audio.volume = target;
+        fadeRafRef.current = null;
+        onComplete?.();
+      }
+    };
+    
+    fadeRafRef.current = requestAnimationFrame(tick);
+  };
+
+  const setVolume = (val: number) => {
+    const clamped = Math.max(0, Math.min(1, val));
+    setVolumeState(clamped);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('lwnra_audio_volume', clamped.toString());
+    }
+    
+    const audio = getAudioElement();
+    // Cancel active fade and set volume directly for immediate user feedback
+    if (fadeRafRef.current) {
+      cancelAnimationFrame(fadeRafRef.current);
+      fadeRafRef.current = null;
+    }
+    audio.volume = clamped;
+  };
+
   // Synchronize playback speed
   useEffect(() => {
     if (audioRef.current) {
@@ -104,12 +176,18 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   useEffect(() => {
     // Reset state
     setIsPlaying(false);
+    setHasInteracted(false);
     setCurrentSectionIndex(0);
     setCurrentTime(0);
     setSections([]);
     setHasAudio(false);
     setIsLoading(true);
     stopTick();
+
+    if (fadeRafRef.current) {
+      cancelAnimationFrame(fadeRafRef.current);
+      fadeRafRef.current = null;
+    }
 
     if (audioRef.current) {
       audioRef.current.pause();
@@ -120,6 +198,9 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
 
     return () => {
       stopTick();
+      if (fadeRafRef.current) {
+        cancelAnimationFrame(fadeRafRef.current);
+      }
       if (audioRef.current) {
         audioRef.current.pause();
       }
@@ -163,6 +244,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     rafRef.current = requestAnimationFrame(tick);
   }
 
+  // Stop high-resolution progress tick
   function stopTick() {
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
@@ -213,13 +295,18 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     setCurrentTime(0);
     
     if (shouldPlay) {
-      audio.play().catch((err) => {
+      setHasInteracted(true);
+      audio.volume = 0;
+      audio.play().then(() => {
+        fadeVolume(volume, 800);
+      }).catch((err) => {
         console.error('Autoplay blocked or playback failed:', err);
         setIsPlaying(false);
       });
     } else {
       setIsPlaying(false);
       audio.pause();
+      audio.volume = volume;
     }
   }
 
@@ -230,14 +317,25 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const play = () => {
     if (!hasAudio) return;
     const audio = getAudioElement();
-    audio.play().catch((err) => {
+    setHasInteracted(true);
+    
+    if (audio.paused) {
+      audio.volume = 0;
+    }
+    
+    audio.play().then(() => {
+      fadeVolume(volume, 800);
+    }).catch((err) => {
       console.error('Playback failed:', err);
     });
   };
 
   const pause = () => {
     const audio = getAudioElement();
-    audio.pause();
+    fadeVolume(0, 800, () => {
+      audio.pause();
+      audio.volume = volume;
+    });
   };
 
   const seek = (time: number) => {
@@ -324,6 +422,8 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
         voiceName,
         hasAudio,
         isLoading,
+        hasInteracted,
+        volume,
         play,
         pause,
         seek,
@@ -334,6 +434,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
         prevSection,
         skipForward,
         skipBackward,
+        setVolume,
       }}
     >
       {children}

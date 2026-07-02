@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAudioPlayer } from './AudioPlayerProvider';
 import { Play, Pause, Maximize2, Headphones } from 'lucide-react';
 
@@ -16,10 +16,23 @@ export default function MiniPlayer() {
     play,
     pause,
     toggleFullPlayer,
+    hasInteracted,
   } = useAudioPlayer();
+
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   // If loading, no audio, or the full player sidebar is already open, hide the mini player/floating pill
   if (isLoading || !hasAudio || isFullPlayerOpen) return null;
+
+  // For mobile, hide the audio player until the user clicks listen
+  if (isMobile && !hasInteracted) return null;
 
   const currentSection = sections[currentSectionIndex];
   const sectionDuration = currentSection?.duration || 1;

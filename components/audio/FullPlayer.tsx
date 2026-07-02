@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAudioPlayer } from './AudioPlayerProvider';
 import SentenceScroller from './SentenceScroller';
-import { X, Play, Pause, SkipForward, SkipBack, ChevronDown, Sparkles } from 'lucide-react';
+import { X, Play, Pause, SkipForward, SkipBack, ChevronDown, Sparkles, Volume2, Volume1, VolumeX } from 'lucide-react';
 
 interface FullPlayerProps {
   isDark?: boolean;
@@ -29,6 +29,8 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
     toggleFullPlayer,
     skipForward,
     skipBackward,
+    volume,
+    setVolume,
   } = useAudioPlayer();
 
   const [isVisible, setIsVisible] = useState(false);
@@ -149,7 +151,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
       />
 
       {/* Bottom Controls Panel */}
-      <footer className={`border-t p-6 sm:p-8 space-y-6 flex-shrink-0 ${borderClass} ${headerBgClass} backdrop-blur-sm`}>
+      <footer className={`border-t p-6 sm:p-8 space-y-5 flex-shrink-0 ${borderClass} ${headerBgClass} backdrop-blur-sm`}>
         {/* Progress Bar & Timestamps */}
         <div className="space-y-2">
           {/* Slider bar */}
@@ -180,8 +182,34 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
           </div>
         </div>
 
+        {/* Volume Control Row */}
+        <div className="flex items-center gap-3 max-w-sm mx-auto px-2 select-none">
+          <button 
+            onClick={() => setVolume(volume === 0 ? 0.5 : 0)}
+            className="text-neutral-400 hover:text-[#c9a96e] transition-colors cursor-pointer border-none bg-transparent"
+            title={volume === 0 ? "Unmute" : "Mute"}
+          >
+            {volume === 0 ? <VolumeX size={16} /> : volume < 0.5 ? <Volume1 size={16} /> : <Volume2 size={16} />}
+          </button>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={volume}
+            onChange={(e) => setVolume(parseFloat(e.target.value))}
+            className="w-full h-1 bg-neutral-200 dark:bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-[#c9a96e] hover:accent-[#b0925c] focus:outline-none"
+            style={{
+              background: `linear-gradient(to right, #c9a96e 0%, #c9a96e ${volume * 100}%, ${isDark ? '#2a2520' : '#e8e3da'} ${volume * 100}%, ${isDark ? '#2a2520' : '#e8e3da'} 100%)`
+            }}
+          />
+          <span className="text-[10px] font-sans text-neutral-500 font-mono w-8 text-right">
+            {Math.round(volume * 100)}%
+          </span>
+        </div>
+
         {/* Action Controls */}
-        <div className="flex items-center justify-between max-w-sm mx-auto">
+        <div className="flex items-center justify-between max-w-sm mx-auto pt-1">
           {/* Speed Control */}
           <div className="flex items-center">
             <select
@@ -212,7 +240,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
             {/* Play/Pause */}
             <button
               onClick={isPlaying ? pause : play}
-              className="w-14 h-14 rounded-full bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-lg hover:scale-105 active:scale-95"
+              className="w-14 h-14 rounded-full bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-lg hover:scale-105 active:scale-95 border-none"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? <Pause size={24} fill="black" /> : <Play size={24} fill="black" className="ml-1" />}
