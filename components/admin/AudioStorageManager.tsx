@@ -39,10 +39,6 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [connectionError, setConnectionError] = useState('');
 
-  useEffect(() => {
-    fetchStorageData();
-  }, []);
-
   const handleTestConnection = async () => {
     setIsTestingConnection(true);
     setConnectionStatus('idle');
@@ -144,6 +140,10 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchStorageData();
+  }, []);
 
   const handleSelectAll = () => {
     if (selectedIds.length === devotionals.length) {

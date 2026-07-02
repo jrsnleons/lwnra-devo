@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { History, Activity, AlertCircle, Loader2, Gauge } from 'lucide-react';
+import { History, Activity, AlertCircle, Loader2, Gauge, ChevronDown } from 'lucide-react';
 import { formatScheduleStamp } from '@/lib/format/date';
 
 interface LogEntry {
@@ -25,10 +25,7 @@ export default function AudioGenerationLogs() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [stats, setStats] = useState<MonthlyStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    fetchLogs();
-  }, []);
+  const [expandedLogIds, setExpandedLogIds] = useState<Record<string, boolean>>({});
 
   const fetchLogs = async () => {
     setIsLoading(true);
@@ -44,6 +41,17 @@ export default function AudioGenerationLogs() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  useEffect(() => {
+    fetchLogs();
+  }, []);
+
+  const toggleExpandLog = (id: string) => {
+    setExpandedLogIds((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
   };
 
   const formatDuration = (sec: number | null) => {
@@ -132,47 +140,67 @@ export default function AudioGenerationLogs() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1e1c18] text-[#9a8f82]">
-                {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#111009]/20 transition-colors">
-                    <td className="py-3 px-4 text-[#8a7f72]">
-                      {formatScheduleStamp(log.createdAt)}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[10px] opacity-60">
-                      {log.devotionalId}
-                    </td>
-                    <td className="py-3 px-4 font-serif text-[#f0e8d8]">
-                      {log.voiceName}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] ${
-                          log.status === 'SUCCESS'
-                            ? 'bg-emerald-950/40 text-emerald-400 border border-emerald-900/30'
-                            : 'bg-red-950/40 text-red-400 border border-red-900/30'
-                        }`}
-                      >
-                        {log.status === 'SUCCESS' ? 'Success' : 'Failed'}
-                      </span>
-                      {log.status === 'FAILED' && log.errorMessage && (
-                        <div
-                          className="text-[10px] text-red-500/80 font-sans mt-1 max-w-xs text-left leading-normal mx-auto"
-                          title={log.errorMessage}
-                        >
-                          <AlertCircle size={10} className="inline mr-1 -mt-0.5" />
-                          {log.errorMessage.length > 60
-                            ? log.errorMessage.slice(0, 60) + '...'
-                            : log.errorMessage}
-                        </div>
+                {logs.map((log) => {
+                  const isExpanded = !!expandedLogIds[log.id];
+                  return (
+                    <React.Fragment key={log.id}>
+                      <tr className="hover:bg-[#111009]/20 transition-colors">
+                        <td className="py-3 px-4 text-[#8a7f72]">
+                          {formatScheduleStamp(log.createdAt)}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-[10px] opacity-60">
+                          {log.devotionalId}
+                        </td>
+                        <td className="py-3 px-4 font-serif text-[#f0e8d8]">
+                          {log.voiceName}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          {log.status === 'SUCCESS' ? (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-emerald-950/40 text-emerald-400 border border-emerald-900/30">
+                              Success
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => toggleExpandLog(log.id)}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-red-950/40 text-red-400 border border-red-900/30 hover:bg-red-900/25 transition-colors cursor-pointer select-none"
+                            >
+                              Failed
+                              <ChevronDown
+                                size={10}
+                                className={`transition-transform duration-200 ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-center font-mono">
+                          {log.charactersUsed.toLocaleString()}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-[#f0e8d8]">
+                          {formatDuration(log.durationSeconds)}
+                        </td>
+                      </tr>
+
+                      {/* Collapsible Error Message Row */}
+                      {log.status === 'FAILED' && isExpanded && (
+                        <tr className="bg-red-950/5">
+                          <td colSpan={6} className="px-4 py-2.5 border-b border-[#1e1c18]">
+                            <div className="flex items-start gap-2 bg-red-950/10 border border-red-900/20 rounded p-3 text-[11px] font-mono text-red-400/90 leading-relaxed whitespace-pre-wrap break-all text-left">
+                              <AlertCircle size={12} className="flex-shrink-0 mt-0.5" />
+                              <div>
+                                <span className="font-semibold uppercase tracking-wider text-[8px] text-red-500 font-sans block mb-1">
+                                  Generation Error Message
+                                </span>
+                                {log.errorMessage || 'Unknown error occurred during TTS synthesis.'}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td className="py-3 px-4 text-center font-mono">
-                      {log.charactersUsed.toLocaleString()}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-[#f0e8d8]">
-                      {formatDuration(log.durationSeconds)}
-                    </td>
-                  </tr>
-                ))}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

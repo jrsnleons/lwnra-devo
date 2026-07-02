@@ -39,10 +39,6 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
   // Voice pool testing / previewing state
   const [testingId, setTestingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchVoices();
-  }, []);
-
   const fetchVoices = async () => {
     setIsLoading(true);
     try {
@@ -59,6 +55,10 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchVoices();
+  }, []);
 
   const handleAddVoice = async (e: React.FormEvent) => {
     e.preventDefault();

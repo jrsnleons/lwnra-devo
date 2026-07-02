@@ -73,7 +73,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const rafRef = useRef<number | null>(null);
 
   // Lazy-init the single persistent HTMLAudioElement
-  const getAudioElement = (): HTMLAudioElement => {
+  function getAudioElement(): HTMLAudioElement {
     if (!audioRef.current) {
       const audio = new Audio();
       audio.playbackRate = playbackRate;
@@ -91,7 +91,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
       audioRef.current = audio;
     }
     return audioRef.current;
-  };
+  }
 
   // Synchronize playback speed
   useEffect(() => {
@@ -126,7 +126,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     };
   }, [devotionalId]);
 
-  const fetchAudioMetadata = async () => {
+  async function fetchAudioMetadata() {
     try {
       const res = await fetch(`/api/audio/${devotionalId}`);
       if (res.ok) {
@@ -147,10 +147,10 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     } finally {
       setIsLoading(false);
     }
-  };
+  }
 
   // High-resolution progress tick loop (requestAnimationFrame at 60fps)
-  const startTick = () => {
+  function startTick() {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
 
     const tick = () => {
@@ -161,14 +161,14 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     };
 
     rafRef.current = requestAnimationFrame(tick);
-  };
+  }
 
-  const stopTick = () => {
+  function stopTick() {
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-  };
+  }
 
   // Re-bind the ended callback to avoid stale closure state
   useEffect(() => {
@@ -198,7 +198,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     };
   }, [currentSectionIndex, sections]);
 
-  const loadAndPlaySection = (index: number, shouldPlay = isPlaying) => {
+  function loadAndPlaySection(index: number, shouldPlay = isPlaying) {
     if (index < 0 || index >= sections.length) return;
 
     const audio = getAudioElement();
@@ -221,7 +221,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
       setIsPlaying(false);
       audio.pause();
     }
-  };
+  }
 
   // ---------------------------------------------------------------------------
   // Public Playback controls

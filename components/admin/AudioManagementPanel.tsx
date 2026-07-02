@@ -61,7 +61,7 @@ export default function AudioManagementPanel({
     };
   }, [devotionalId]);
 
-  const fetchInitialData = async () => {
+  async function fetchInitialData() {
     setIsLoading(true);
     try {
       // 1. Get scripts (Tab A)
@@ -98,9 +98,9 @@ export default function AudioManagementPanel({
     } finally {
       setIsLoading(false);
     }
-  };
+  }
 
-  const fetchVoices = async () => {
+  async function fetchVoices() {
     try {
       const res = await fetch('/api/admin/audio/voices?includeInactive=false');
       const data = await res.json();
@@ -108,7 +108,7 @@ export default function AudioManagementPanel({
         setVoices(data.voices || []);
       }
     } catch {}
-  };
+  }
 
   // Play preview handler
   const handlePlayPreview = (url: string) => {
@@ -123,13 +123,12 @@ export default function AudioManagementPanel({
     }
 
     const audio = new Audio(url);
+    audio.addEventListener('ended', () => {
+      setPlayingUrl(null);
+    });
     audio.play();
     setAudioEl(audio);
     setPlayingUrl(url);
-
-    audio.onended = () => {
-      setPlayingUrl(null);
-    };
   };
 
   // Editor Actions
