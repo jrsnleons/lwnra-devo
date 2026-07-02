@@ -379,7 +379,7 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
             </p>
           </div>
         ) : (
-          <div className="border border-[#1e1c18] rounded overflow-hidden">
+          <div className="border border-[#1e1c18] rounded overflow-x-auto">
             <table className="w-full text-left border-collapse font-sans text-xs">
               <thead>
                 <tr className="bg-[#111009] border-b border-[#1e1c18] text-[#5a5550] uppercase tracking-wider text-[9px]">

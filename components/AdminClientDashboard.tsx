@@ -152,7 +152,7 @@ function Sidebar({ activeView, setView, onLogout, isCollapsed, setIsCollapsed }:
   setIsCollapsed: (v: boolean) => void;
 }) {
   return (
-    <aside className={`flex flex-col border-r border-[#1e1c18] bg-[#0c0b09] transition-all duration-300 ${isCollapsed ? 'w-[60px]' : 'w-[220px]'} flex-shrink-0`}>
+    <aside className={`hidden lg:flex flex-col border-r border-[#1e1c18] bg-[#0c0b09] transition-all duration-300 ${isCollapsed ? 'w-[60px]' : 'w-[220px]'} flex-shrink-0`}>
       {/* Logo / Header */}
       <div className={`flex items-center border-b border-[#1e1c18] h-14 px-3 gap-3 ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
         {!isCollapsed && (
@@ -233,12 +233,12 @@ function StatCard({ label, value, sub, status }: { label: string; value: string;
 
 function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 pb-6 border-b border-[#1e1c18]">
+    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6 border-b border-[#1e1c18]">
       <div>
         <h1 className="text-2xl font-serif font-normal text-[#f0e8d8] tracking-tight">{title}</h1>
         {description && <p className="text-sm font-sans text-[#5a5550] mt-1">{description}</p>}
       </div>
-      {children && <div className="flex items-center gap-2 flex-shrink-0">{children}</div>}
+      {children && <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">{children}</div>}
     </div>
   );
 }
@@ -628,8 +628,10 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
           </div>
 
           <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden">
-            <div className="grid grid-cols-[110px_1fr_80px_90px] gap-3 px-4 py-2.5 bg-[#0c0b09] border-b border-[#1e1c18]">
-              <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Date</span>
+            <div className="overflow-x-auto">
+              <div className="min-w-[620px] lg:min-w-0">
+                <div className="grid grid-cols-[110px_1fr_80px_90px] gap-3 px-4 py-2.5 bg-[#0c0b09] border-b border-[#1e1c18]">
+                  <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Date</span>
               <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Title</span>
               <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530] text-center">Audio</span>
               <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530] text-right">Actions</span>
@@ -727,8 +729,10 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
                 );
               })}
             </div>
+          </div>
+        </div>
 
-            {totalPages > 1 && (
+        {totalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-2.5 bg-[#0c0b09] border-t border-[#1e1c18]">
                 <span className="text-[10px] font-sans text-[#3a3530]">
                   {(page - 1) * perPage + 1}–{Math.min(page * perPage, filtered.length)} of {filtered.length}
@@ -1588,6 +1592,7 @@ export default function AdminClientDashboard({
   const router = useRouter();
   const [activeView, setActiveView] = useState<View>('overview');
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [devotionals, setDevotionals] = useState<Devotional[]>(initialDevotionals);
 
   // Connection check states
@@ -1675,6 +1680,77 @@ export default function AdminClientDashboard({
     <div className="flex h-screen bg-[#0a0908] text-[#e8e0d0] overflow-hidden" style={{ fontFamily: "'Inter', 'system-ui', sans-serif" }}>
       {toast && <Toast message={toast.message} type={toast.type} onDismiss={dismissToast} />}
 
+      {/* Mobile Sidebar Slide-Over Menu */}
+      {isMobileSidebarOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+            onClick={() => setIsMobileSidebarOpen(false)}
+          />
+          
+          {/* Sidebar Drawer Container */}
+          <div className="relative flex flex-col w-64 max-w-xs bg-[#0c0b09] border-r border-[#1e1c18] h-full z-50 animate-slide-right flex-shrink-0">
+            {/* Mobile Header */}
+            <div className="flex items-center justify-between border-b border-[#1e1c18] h-14 px-4">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-sm bg-[#c9a96e]/10 border border-[#c9a96e]/30 flex items-center justify-center flex-shrink-0">
+                  <BookMarked size={11} className="text-[#c9a96e]" />
+                </div>
+                <span className="text-[11px] font-sans font-semibold tracking-widest uppercase text-[#c9a96e] truncate">Admin Menu</span>
+              </div>
+              <button
+                onClick={() => setIsMobileSidebarOpen(false)}
+                className="p-1 hover:bg-[#1e1c18] rounded text-[#5a5550] hover:text-white transition-colors cursor-pointer border-none bg-transparent"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Mobile Nav Links */}
+            <nav className="flex-1 py-3 space-y-0.5 px-2 overflow-y-auto">
+              {navItems.map((item) => {
+                const isActive = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveView(item.id);
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-sm text-left transition-all duration-150 group border border-solid ${
+                      isActive
+                        ? 'bg-[#c9a96e]/10 text-[#c9a96e] border-[#c9a96e]/20'
+                        : 'text-[#5a5550] hover:text-[#a09080] hover:bg-[#1a1815] border-transparent bg-transparent'
+                    }`}
+                  >
+                    <span className={`flex-shrink-0 transition-colors ${isActive ? 'text-[#c9a96e]' : 'text-[#4a4540] group-hover:text-[#8a7f72]'}`}>
+                      {item.icon}
+                    </span>
+                    <span className="text-[11px] font-sans font-medium tracking-wide truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Mobile Footer / Logout */}
+            <div className="border-t border-[#1e1c18] p-2">
+              <button
+                onClick={() => {
+                  setIsMobileSidebarOpen(false);
+                  handleLogout();
+                }}
+                className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-sm text-[#5a5550] hover:text-red-400 hover:bg-red-900/10 transition-all duration-150 border-none bg-transparent"
+              >
+                <LogOut size={15} className="flex-shrink-0" />
+                <span className="text-[11px] font-sans font-medium tracking-wide">Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Sidebar */}
       <Sidebar
         activeView={activeView}
         setView={setActiveView}
@@ -1686,37 +1762,45 @@ export default function AdminClientDashboard({
       {/* Main content area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top bar */}
-        <div className="flex items-center justify-between h-14 px-6 border-b border-[#1e1c18] bg-[#0c0b09] flex-shrink-0">
-          <div className="flex items-center gap-2 text-[#5a5550]">
-            <span className="text-[10px] font-sans uppercase tracking-widest">Admin</span>
-            <ChevronRight size={11} />
-            <span className="text-[11px] font-sans text-[#9a8f82] capitalize">{navItems.find(n => n.id === activeView)?.label}</span>
+        <div className="flex items-center justify-between h-14 px-4 sm:px-6 border-b border-[#1e1c18] bg-[#0c0b09] flex-shrink-0">
+          <div className="flex items-center gap-2 text-[#5a5550] min-w-0">
+            {/* Hamburger trigger */}
+            <button
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className="lg:hidden p-1.5 -ml-1.5 rounded hover:bg-[#1e1c18] text-[#5a5550] hover:text-[#c9a96e] transition-colors cursor-pointer border-none bg-transparent"
+              title="Open admin navigation menu"
+            >
+              <Menu size={16} />
+            </button>
+            <span className="text-[10px] font-sans uppercase tracking-widest hidden xs:inline">Admin</span>
+            <ChevronRight size={11} className="hidden xs:inline" />
+            <span className="text-[11px] font-sans text-[#9a8f82] capitalize truncate">{navItems.find(n => n.id === activeView)?.label}</span>
           </div>
           
           {/* Health connection statuses */}
-          <div className="flex items-center gap-4 text-[10px] font-sans">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-3 sm:gap-4 text-[10px] font-sans flex-shrink-0">
+            <div className="flex items-center gap-1">
               <span className={`w-1.5 h-1.5 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
-              <span className="text-[#5a5550]">DB:</span>
-              <span className="text-[#9a8f82] uppercase">{dbStatus === 'CONNECTED' ? 'OK' : 'FAIL'}</span>
+              <span className="text-[#5a5550] hidden sm:inline">DB:</span>
+              <span className="text-[#9a8f82] uppercase text-[9px] sm:text-[10px]">{dbStatus === 'CONNECTED' ? 'OK' : 'FAIL'}</span>
             </div>
             
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.r2.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
-              <span className="text-[#5a5550]">R2:</span>
-              <span className="text-[#9a8f82] uppercase">{isLoadingConnections ? 'PEND' : connections?.r2.connected ? 'OK' : 'FAIL'}</span>
+              <span className="text-[#5a5550] hidden sm:inline">R2:</span>
+              <span className="text-[#9a8f82] uppercase text-[9px] sm:text-[10px]">{isLoadingConnections ? 'PEND' : connections?.r2.connected ? 'OK' : 'FAIL'}</span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.elevenlabs.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
-              <span className="text-[#5a5550]">TTS:</span>
-              <span className="text-[#9a8f82] uppercase">{isLoadingConnections ? 'PEND' : connections?.elevenlabs.connected ? 'OK' : 'FAIL'}</span>
+              <span className="text-[#5a5550] hidden sm:inline">TTS:</span>
+              <span className="text-[#9a8f82] uppercase text-[9px] sm:text-[10px]">{isLoadingConnections ? 'PEND' : connections?.elevenlabs.connected ? 'OK' : 'FAIL'}</span>
             </div>
           </div>
         </div>
 
         {/* Page body */}
-        <div className="flex-1 overflow-y-auto px-8 py-8">
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-8 sm:py-8">
           {activeView === 'overview' && (
             <OverviewView
               logs={logs}
