@@ -48,3 +48,5 @@ graph TD
 - **CMS Content Editor**: Secure admin interface permitting modification and formatting corrections of database-stored devotionals (full CRUD operations).
 - **Token Health Monitor**: Calculates and displays Facebook Access Token age and days remaining until 60-day expiry inside the admin panel.
 - **Discord Monitoring Webhook**: Integrated error notifications that automatically send detailed embeds to a Discord channel if the scraping pipeline encounters failures.
+- **Audio Narration & Experience**: Realistic ElevenLabs TTS audio narration integrated directly into the reader with full player drawers, interactive sentence syncing, custom volume controls, smooth play/pause crossfading, and mobile layout optimizations.
+

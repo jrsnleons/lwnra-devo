@@ -32,6 +32,12 @@ These are deploy/dashboard tasks — code alone won't fix them:
   - Admin UI: Expands inline inside CMS list, sub-tabs for Voice Pool, Storage Manager, and Generation logs.
   - Client UI: Embedded `AudioPlayerProvider`, `MiniPlayer` (sticky bottom), `FullPlayer` (scrolling SentenceScroller), and `ReaderPlayButton` next to the devotional title.
   - Cron: Automatic background generation inside scraper route for newly-scraped devotionals via `after()`.
+- **Audio Experience Enhancements (Playback Volume, Crossfade & Mobile Auto-Hide)** ✅ DONE —
+  - Playback Volume Controls: Embedded volume slider with dynamic gradient progress, mute toggle, and icon states (`VolumeX`, `Volume1`, `Volume2`) inside `FullPlayer.tsx` footer, defaulting to **50%** and persisting to `localStorage`.
+  - Playback Crossfade (Fade-in/Fade-out): Configured `AudioPlayerProvider.tsx` to smoothly fade-in volume from 0 to target volume over 800ms when play starts or advances, and fade-out volume to 0 over 800ms when pausing.
+  - Mobile Player Visibility: Updated `MiniPlayer.tsx` to keep the mobile mini player hidden until the user has clicked "Listen" (setting `hasInteracted` to `true`).
+  - Install Close Button: Repositioned the close button (`X` icon) absolutely (`absolute top-2 right-2`) inside the `A2HSOnboarding.tsx` floating banner to prevent component squishing and alignment issues on narrow screens.
+- `b0d79cf` feat: add volume controls, audio crossfade, hide mobile player initially, and position install dismiss button absolutely
 - `dd3d633` feat: verse-scrape failure Discord alerts, graceful verse fallback UI,
   CMS "Fetch verses" button, cron → 4:15 AM PHT
 - `ab506d8` refactor: extract pure text + date logic into tested `lib/` modules + Vitest
@@ -113,7 +119,7 @@ These are deploy/dashboard tasks — code alone won't fix them:
   formatting uses `Asia/Manila` (centralized in `lib/format/date.ts`).
 - **localStorage keys** (personal data, no sync): `lwnra_favorites`, `lwnra_verse_bookmarks`,
   `lwnra_highlights_<devotionalId>`, `lwnra_font_size`, `lwnra_font_theme`,
-  `lwnra_text_color_option`, `lwnra_preferred_translation`, `lwnra_reading_history`.
+  `lwnra_text_color_option`, `lwnra_preferred_translation`, `lwnra_reading_history`, `lwnra_audio_volume`.
 
 ---
 
