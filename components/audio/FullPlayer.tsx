@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAudioPlayer } from './AudioPlayerProvider';
 import SentenceScroller from './SentenceScroller';
 import { X, Play, Pause, SkipForward, SkipBack, ChevronDown, Sparkles } from 'lucide-react';
@@ -30,6 +30,18 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullP
     skipBackward,
   } = useAudioPlayer();
 
+  const [isVisible, setIsVisible] = useState(false);
+
+  // Trigger animation state on mount/unmount of visibility
+  useEffect(() => {
+    if (isFullPlayerOpen) {
+      const timer = setTimeout(() => setIsVisible(true), 10);
+      return () => clearTimeout(timer);
+    } else {
+      setIsVisible(false);
+    }
+  }, [isFullPlayerOpen]);
+
   if (!isFullPlayerOpen) return null;
 
   const currentSection = sections[currentSectionIndex];
@@ -51,19 +63,26 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullP
     { name: 'OUTRO', label: 'Outro' },
   ];
 
-  // Theme-aware styles
-  const bgClass = isDark ? 'bg-[#14120f] text-[#e8e0d0]' : 'bg-[#faf8f4] text-[#1a1612]';
-  const borderClass = isDark ? 'border-[#2a2520]/40' : 'border-[#e8e3da]/40';
-  const headerBgClass = isDark ? 'bg-[#0c0b09]/40' : 'bg-[#f5f0e6]/40';
+  // Theme-aware styles aligned with DESIGN.md
+  // Dark: Background = #0c0b09, Cards = #141310, Text = #f5f0e8, Border = #2a2520
+  // Light: Background = #faf8f4, Cards = #ffffff, Text = #3a3530, Border = #e8e3da
+  const bgClass = isDark ? 'bg-[#0c0b09] text-[#f5f0e8]' : 'bg-[#faf8f4] text-[#3a3530]';
+  const borderClass = isDark ? 'border-[#2a2520]' : 'border-[#e8e3da]';
+  const headerBgClass = isDark ? 'bg-[#141310]/95' : 'bg-[#ffffff]/95';
   const textMutedClass = isDark ? 'text-neutral-500' : 'text-neutral-400';
-  const selectBgClass = isDark ? 'bg-[#14120f] text-neutral-400' : 'bg-[#faf8f4] text-[#1a1612]';
+  const selectBgClass = isDark ? 'bg-[#0c0b09] text-neutral-400' : 'bg-[#faf8f4] text-[#3a3530]';
+
+  // Animation transition toggles: Slide bottom-up on mobile, right-to-left on desktop, accompanied by fade-in
+  const animClasses = isVisible
+    ? 'translate-y-0 lg:translate-x-0 opacity-100'
+    : 'translate-y-full lg:translate-y-0 lg:translate-x-full opacity-0';
 
   return (
     <div 
-      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 lg:h-screen lg:border-l z-50 flex flex-col select-none animate-slide-up shadow-2xl ${bgClass} ${borderClass} ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}
+      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 lg:h-screen lg:border-l z-50 flex flex-col select-none transition-all duration-300 ease-out shadow-2xl ${bgClass} ${borderClass} ${animClasses} ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}
     >
       {/* Top Header */}
-      <header className={`h-16 px-6 flex items-center justify-between border-b ${borderClass} ${headerBgClass}`}>
+      <header className={`h-16 px-6 flex items-center justify-between border-b ${borderClass} ${headerBgClass} backdrop-blur-sm`}>
         <button
           onClick={toggleFullPlayer}
           className="p-1 hover:bg-neutral-500/10 rounded-full text-neutral-400 hover:text-[#c9a96e] transition-colors cursor-pointer"
@@ -98,14 +117,14 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullP
               key={pill.name}
               disabled={!isAvailable}
               onClick={() => setSection(idx)}
-              className={`px-3 py-1.5 rounded-full text-xs font-sans tracking-wide font-medium whitespace-nowrap transition-all border cursor-pointer ${
+              className={`px-3 py-1.5 rounded-full text-xs font-sans tracking-wide font-medium whitespace-nowrap transition-all border border-solid cursor-pointer ${
                 isActive
                   ? 'bg-[#c9a96e] text-black border-transparent font-semibold shadow-md'
                   : isAvailable
                   ? isDark
-                    ? 'bg-[#1c1a16] text-[#e8e0d0] border-[#2a2520] hover:border-[#c9a96e]/30'
-                    : 'bg-[#faf8f4] text-[#1a1612] border-[#e8e3da] hover:border-[#c9a96e]/30'
-                  : 'bg-transparent text-neutral-700 border-transparent opacity-20 cursor-not-allowed'
+                    ? 'bg-[#141310] text-[#f5f0e8] border-[#2a2520] hover:border-[#c9a96e]/30'
+                    : 'bg-[#ffffff] text-[#3a3530] border-[#e8e3da] hover:border-[#c9a96e]/30'
+                  : 'bg-transparent text-neutral-500 border-transparent opacity-20 cursor-not-allowed'
               }`}
             >
               {pill.label}
@@ -122,7 +141,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullP
       />
 
       {/* Bottom Controls Panel */}
-      <footer className={`border-t p-6 sm:p-8 space-y-6 flex-shrink-0 ${borderClass} ${headerBgClass}`}>
+      <footer className={`border-t p-6 sm:p-8 space-y-6 flex-shrink-0 ${borderClass} ${headerBgClass} backdrop-blur-sm`}>
         {/* Progress Bar & Timestamps */}
         <div className="space-y-2">
           {/* Slider bar */}
@@ -142,7 +161,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullP
             {/* Grab dot */}
             <div
               className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full shadow border-2 scale-0 group-hover:scale-100 transition-transform ${
-                isDark ? 'bg-[#f0e8d8] border-black' : 'bg-[#1a1612] border-white'
+                isDark ? 'bg-[#f5f0e8] border-[#0c0b09]' : 'bg-[#3a3530] border-[#faf8f4]'
               }`}
               style={{ left: `calc(${progressPct}% - 7px)` }}
             />

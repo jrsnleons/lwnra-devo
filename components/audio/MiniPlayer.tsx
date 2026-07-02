@@ -35,11 +35,11 @@ export default function MiniPlayer() {
   const currentLabel = currentSection ? (sectionLabels[currentSection.section] || currentSection.section) : 'Devotional Narration';
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-md border-t border-[#c9a96e]/20 h-16 px-4 sm:px-6 flex flex-col justify-between select-none shadow-[0_-5px_15px_rgba(0,0,0,0.5)]">
+    <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#141310]/95 backdrop-blur-md border-t border-[#2a2520] h-16 px-4 sm:px-6 flex flex-col justify-between select-none shadow-[0_-5px_15px_rgba(0,0,0,0.5)] lg:hidden">
       {/* Progress Track */}
-      <div className="absolute top-0 left-0 right-0 h-0.5 bg-neutral-800">
+      <div className="absolute top-0 left-0 right-0 h-0.5 bg-neutral-900">
         <div
-          className="bg-gradient-to-r from-[#c9a96e]/80 to-[#c9a96e] h-0.5 transition-all duration-75"
+          className="bg-[#c9a96e] h-0.5 transition-all duration-75"
           style={{ width: `${progressPct}%` }}
         />
       </div>
@@ -57,7 +57,7 @@ export default function MiniPlayer() {
             <p className="text-[10px] tracking-wider uppercase font-sans text-neutral-400 font-semibold leading-none">
               Now Playing
             </p>
-            <p className="text-xs font-serif text-[#f0e8d8] mt-1 font-medium truncate">
+            <p className="text-xs font-serif text-[#f5f0e8] mt-1 font-medium truncate">
               {currentLabel}
             </p>
           </div>

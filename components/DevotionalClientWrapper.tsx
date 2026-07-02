@@ -125,13 +125,24 @@ interface DevotionalClientWrapperProps {
 const TRANSLATION_ORDER = ['ESV', 'NIV', 'NLT'] as const;
 
 function ReaderPlayButton() {
-  const { hasAudio, isPlaying, play, pause, toggleFullPlayer } = useAudioPlayer();
+  const { hasAudio, isPlaying, play, pause, isFullPlayerOpen, toggleFullPlayer } = useAudioPlayer();
   
   if (!hasAudio) return null;
   
+  const handleClick = () => {
+    if (isPlaying) {
+      pause();
+    } else {
+      play();
+      if (!isFullPlayerOpen) {
+        toggleFullPlayer();
+      }
+    }
+  };
+  
   return (
     <button
-      onClick={isPlaying ? pause : play}
+      onClick={handleClick}
       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-sans font-semibold uppercase tracking-wider bg-[#c9a96e]/10 hover:bg-[#c9a96e]/20 border border-[#c9a96e]/30 text-[#c9a96e] rounded-full transition-all cursor-pointer select-none"
     >
       <Headphones size={11} className={isPlaying ? 'animate-bounce' : ''} />
