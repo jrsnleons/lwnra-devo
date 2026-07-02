@@ -95,7 +95,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
       <header className={`h-16 px-6 flex items-center justify-between border-b ${borderClass} ${headerBgClass} backdrop-blur-sm`}>
         <button
           onClick={toggleFullPlayer}
-          className="p-1 hover:bg-neutral-500/10 rounded-full text-neutral-400 hover:text-[#c9a96e] transition-colors cursor-pointer"
+          className="p-1 hover:bg-[#c9a96e]/10 rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] transition-colors cursor-pointer"
         >
           <ChevronDown size={22} />
         </button>
@@ -103,13 +103,13 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
           <h2 className="text-xs uppercase tracking-widest text-[#c9a96e] font-semibold font-sans">
             Audio Narration
           </h2>
-          <p className="text-[10px] text-neutral-500 font-sans mt-0.5 flex items-center justify-center gap-1">
+          <p className="text-[10px] text-[#8a7f72] dark:text-[#a49888] font-sans mt-0.5 flex items-center justify-center gap-1">
             <Sparkles size={9} /> Voice: {voiceName}
           </p>
         </div>
         <button
           onClick={toggleFullPlayer}
-          className="p-1 hover:bg-neutral-500/10 rounded-full text-neutral-400 hover:text-[#c9a96e] transition-colors cursor-pointer"
+          className="p-1 hover:bg-[#c9a96e]/10 rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] transition-colors cursor-pointer"
         >
           <X size={20} />
         </button>
@@ -127,14 +127,14 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
               key={pill.name}
               disabled={!isAvailable}
               onClick={() => setSection(idx)}
-              className={`px-3 py-1.5 rounded-full text-xs font-sans tracking-wide font-medium whitespace-nowrap transition-all border border-solid cursor-pointer ${
+              className={`px-3 py-1.5 rounded-sm text-xs font-sans tracking-wide font-medium whitespace-nowrap transition-all border border-solid cursor-pointer ${
                 isActive
                   ? 'bg-[#c9a96e] text-black border-transparent font-semibold shadow-md'
                   : isAvailable
                   ? isDark
                     ? 'bg-[#141310] text-[#f5f0e8] border-[#2a2520] hover:border-[#c9a96e]/30'
                     : 'bg-[#ffffff] text-[#3a3530] border-[#e8e3da] hover:border-[#c9a96e]/30'
-                  : 'bg-transparent text-neutral-500 border-transparent opacity-20 cursor-not-allowed'
+                  : 'bg-transparent text-[#8a7f72] dark:text-[#a49888] border-transparent opacity-20 cursor-not-allowed'
               }`}
             >
               {pill.label}
@@ -156,7 +156,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
         <div className="space-y-2">
           {/* Slider bar */}
           <div
-            className={`relative h-1.5 w-full rounded-full cursor-pointer group ${isDark ? 'bg-neutral-800' : 'bg-neutral-200'}`}
+            className={`relative h-1.5 w-full rounded-sm cursor-pointer group ${isDark ? 'bg-[#2a2520]' : 'bg-[#e8e3da]'}`}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const clickX = e.clientX - rect.left;
@@ -165,18 +165,18 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
             }}
           >
             <div
-              className="absolute left-0 top-0 h-full bg-[#c9a96e] rounded-full group-hover:bg-[#b0925c] transition-colors"
+              className="absolute left-0 top-0 h-full bg-[#c9a96e] rounded-sm group-hover:bg-[#b0925c] transition-colors"
               style={{ width: `${progressPct}%` }}
             />
             {/* Grab dot */}
             <div
-              className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full shadow border-2 scale-0 group-hover:scale-100 transition-transform ${
+              className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-sm shadow border-2 scale-0 group-hover:scale-100 transition-transform ${
                 isDark ? 'bg-[#f5f0e8] border-[#0c0b09]' : 'bg-[#3a3530] border-[#faf8f4]'
               }`}
               style={{ left: `calc(${progressPct}% - 7px)` }}
             />
           </div>
-          <div className="flex justify-between text-[11px] font-sans text-neutral-500 font-mono">
+          <div className="flex justify-between text-[11px] font-sans text-[#8a7f72] dark:text-[#a49888] font-mono">
             <span>{formatTime(currentTime)}</span>
             <span>{formatTime(sectionDuration)}</span>
           </div>
@@ -186,7 +186,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
         <div className="flex items-center gap-3 max-w-sm mx-auto px-2 select-none">
           <button 
             onClick={() => setVolume(volume === 0 ? 0.5 : 0)}
-            className="text-neutral-400 hover:text-[#c9a96e] transition-colors cursor-pointer border-none bg-transparent"
+            className="text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] transition-colors cursor-pointer border-none bg-transparent"
             title={volume === 0 ? "Unmute" : "Mute"}
           >
             {volume === 0 ? <VolumeX size={16} /> : volume < 0.5 ? <Volume1 size={16} /> : <Volume2 size={16} />}
@@ -198,12 +198,12 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
             step="0.05"
             value={volume}
             onChange={(e) => setVolume(parseFloat(e.target.value))}
-            className="w-full h-1 bg-neutral-200 dark:bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-[#c9a96e] hover:accent-[#b0925c] focus:outline-none"
+            className="w-full h-1 bg-[#e8e3da] dark:bg-[#2a2520] rounded-sm appearance-none cursor-pointer accent-[#c9a96e] hover:accent-[#b0925c] focus:outline-none"
             style={{
               background: `linear-gradient(to right, #c9a96e 0%, #c9a96e ${volume * 100}%, ${isDark ? '#2a2520' : '#e8e3da'} ${volume * 100}%, ${isDark ? '#2a2520' : '#e8e3da'} 100%)`
             }}
           />
-          <span className="text-[10px] font-sans text-neutral-500 font-mono w-8 text-right">
+          <span className="text-[10px] font-sans text-[#8a7f72] dark:text-[#a49888] font-mono w-8 text-right">
             {Math.round(volume * 100)}%
           </span>
         </div>
@@ -229,8 +229,8 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
             {/* Skip Backward */}
             <button
               onClick={skipBackward}
-              className={`p-2 rounded-full transition-colors cursor-pointer ${
-                isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-neutral-600 hover:text-black hover:bg-neutral-200'
+              className={`p-2 rounded-sm transition-colors cursor-pointer ${
+                isDark ? 'text-[#a49888] hover:text-[#f5f0e8] hover:bg-[#c9a96e]/10' : 'text-[#8a7f72] hover:text-[#3a3530] hover:bg-[#c9a96e]/10'
               }`}
               title="Rewind 15 seconds"
             >
@@ -240,7 +240,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
             {/* Play/Pause */}
             <button
               onClick={isPlaying ? pause : play}
-              className="w-14 h-14 rounded-full bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-lg hover:scale-105 active:scale-95 border-none"
+              className="w-14 h-14 rounded-sm bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-lg hover:scale-105 active:scale-95 border-none"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? <Pause size={24} fill="black" /> : <Play size={24} fill="black" className="ml-1" />}
@@ -249,8 +249,8 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
             {/* Skip Forward */}
             <button
               onClick={skipForward}
-              className={`p-2 rounded-full transition-colors cursor-pointer ${
-                isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-neutral-600 hover:text-black hover:bg-neutral-200'
+              className={`p-2 rounded-sm transition-colors cursor-pointer ${
+                isDark ? 'text-[#a49888] hover:text-[#f5f0e8] hover:bg-[#c9a96e]/10' : 'text-[#8a7f72] hover:text-[#3a3530] hover:bg-[#c9a96e]/10'
               }`}
               title="Fast Forward 15 seconds"
             >

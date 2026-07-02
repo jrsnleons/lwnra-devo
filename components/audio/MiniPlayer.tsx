@@ -54,7 +54,7 @@ export default function MiniPlayer() {
       {/* ────────────────── MOBILE MINI PLAYER (Bottom bar) ────────────────── */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#faf8f4]/95 dark:bg-[#141310]/95 border-t border-[#e8e3da] dark:border-[#2a2520] h-16 px-4 sm:px-6 flex flex-col justify-between select-none shadow-[0_-5px_15px_rgba(0,0,0,0.1)] dark:shadow-[0_-5px_15px_rgba(0,0,0,0.5)] lg:hidden transition-colors duration-300">
         {/* Progress Track */}
-        <div className="absolute top-0 left-0 right-0 h-0.5 bg-neutral-200 dark:bg-neutral-900">
+        <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#e8e3da] dark:bg-[#2a2520]">
           <div
             className="bg-[#c9a96e] h-0.5 transition-all duration-75"
             style={{ width: `${progressPct}%` }}
@@ -67,14 +67,14 @@ export default function MiniPlayer() {
             onClick={toggleFullPlayer}
             className="flex items-center gap-3 min-w-0 text-left hover:opacity-90 transition-opacity cursor-pointer border-none bg-transparent"
           >
-            <div className="w-9 h-9 rounded bg-[#c9a96e]/10 border border-[#c9a96e]/30 flex items-center justify-center text-[#c9a96e] flex-shrink-0 animate-pulse">
+            <div className="w-9 h-9 rounded-sm bg-[#c9a96e]/10 border border-[#c9a96e]/30 flex items-center justify-center text-[#c9a96e] flex-shrink-0 animate-pulse">
               <Headphones size={16} />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] tracking-wider uppercase font-sans text-neutral-400 font-semibold leading-none">
+              <p className="text-[10px] tracking-wider uppercase font-sans text-[#8a7f72] dark:text-[#a49888] font-semibold leading-none">
                 Now Playing
               </p>
-              <p className="text-xs font-serif text-[#3a3530] dark:text-[#f5f0e8] mt-1 font-medium truncate">
+              <p className="text-xs font-serif text-[#3a3530] dark:text-[#f5f0e8] mt-1.5 font-medium truncate">
                 {currentLabel}
               </p>
             </div>
@@ -84,14 +84,14 @@ export default function MiniPlayer() {
           <div className="flex items-center gap-3">
             <button
               onClick={isPlaying ? pause : play}
-              className="w-10 h-10 rounded-full bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-105 active:scale-95 border-none"
+              className="w-10 h-10 rounded-sm bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-105 active:scale-95 border-none"
               title={isPlaying ? 'Pause' : 'Play Narration'}
             >
               {isPlaying ? <Pause size={16} fill="black" /> : <Play size={16} fill="black" className="ml-0.5" />}
             </button>
             <button
               onClick={toggleFullPlayer}
-              className="w-8 h-8 rounded-full hover:bg-neutral-500/10 text-neutral-500 dark:text-neutral-400 hover:text-[#c9a96e] flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent"
+              className="w-8 h-8 rounded-sm hover:bg-[#c9a96e]/10 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent"
               title="Open Full Player"
             >
               <Maximize2 size={15} />
@@ -100,23 +100,23 @@ export default function MiniPlayer() {
         </div>
       </div>
 
-      {/* ────────────────── DESKTOP MINI PLAYER (Floating Pill) ────────────────── */}
+      {/* ────────────────── DESKTOP MINI PLAYER (Floating Card) ────────────────── */}
       <div 
-        className="hidden lg:flex fixed bottom-6 right-6 z-40 w-64 h-12 rounded-full bg-[#faf8f4]/95 dark:bg-[#141310]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-[0_4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.4)] items-center justify-between px-3 select-none transition-all duration-300 hover:shadow-xl hover:scale-[1.02]"
+        className="hidden lg:flex fixed bottom-6 right-6 z-40 w-64 h-14 rounded-sm bg-[#faf8f4]/95 dark:bg-[#141310]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-[0_4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.4)] items-center justify-between px-3 select-none transition-all duration-300 hover:shadow-xl hover:scale-[1.02]"
       >
         {/* Clickable info to expand player */}
         <div 
           onClick={toggleFullPlayer}
           className="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1"
         >
-          <div className="w-7 h-7 rounded-full bg-[#c9a96e]/10 border border-[#c9a96e]/30 flex items-center justify-center text-[#c9a96e] flex-shrink-0">
+          <div className="w-7 h-7 rounded-sm bg-[#c9a96e]/10 border border-[#c9a96e]/30 flex items-center justify-center text-[#c9a96e] flex-shrink-0">
             <Headphones size={13} className={isPlaying ? 'animate-bounce' : ''} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] tracking-wider uppercase font-sans text-neutral-400 font-semibold leading-none">
+            <p className="text-[9px] tracking-wider uppercase font-sans text-[#8a7f72] dark:text-[#a49888] font-semibold leading-none">
               {isPlaying ? 'Listening' : 'Paused'}
             </p>
-            <p className="text-[11px] font-serif text-[#3a3530] dark:text-[#f5f0e8] mt-0.5 font-medium truncate">
+            <p className="text-[11px] font-serif text-[#3a3530] dark:text-[#f5f0e8] mt-1 font-medium truncate">
               {currentLabel}
             </p>
           </div>
@@ -125,7 +125,7 @@ export default function MiniPlayer() {
         {/* Small Play/Pause Trigger */}
         <button
           onClick={isPlaying ? pause : play}
-          className="w-8 h-8 rounded-full bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center flex-shrink-0 cursor-pointer shadow-sm hover:scale-105 active:scale-95 border-none"
+          className="w-8 h-8 rounded-sm bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center flex-shrink-0 cursor-pointer shadow-sm hover:scale-105 active:scale-95 border-none"
           title={isPlaying ? 'Pause' : 'Play'}
         >
           {isPlaying ? <Pause size={12} fill="black" /> : <Play size={12} fill="black" className="ml-0.5" />}
