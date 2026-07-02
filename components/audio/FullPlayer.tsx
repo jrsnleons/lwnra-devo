@@ -5,7 +5,12 @@ import { useAudioPlayer } from './AudioPlayerProvider';
 import SentenceScroller from './SentenceScroller';
 import { X, Play, Pause, SkipForward, SkipBack, ChevronDown, Sparkles } from 'lucide-react';
 
-export default function FullPlayer() {
+interface FullPlayerProps {
+  isDark?: boolean;
+  fontTheme?: 'serif' | 'sans';
+}
+
+export default function FullPlayer({ isDark = true, fontTheme = 'serif' }: FullPlayerProps) {
   const {
     isPlaying,
     currentSectionIndex,
@@ -46,18 +51,27 @@ export default function FullPlayer() {
     { name: 'OUTRO', label: 'Outro' },
   ];
 
+  // Theme-aware styles
+  const bgClass = isDark ? 'bg-[#14120f] text-[#e8e0d0]' : 'bg-[#faf8f4] text-[#1a1612]';
+  const borderClass = isDark ? 'border-[#2a2520]/40' : 'border-[#e8e3da]/40';
+  const headerBgClass = isDark ? 'bg-[#0c0b09]/40' : 'bg-[#f5f0e6]/40';
+  const textMutedClass = isDark ? 'text-neutral-500' : 'text-neutral-400';
+  const selectBgClass = isDark ? 'bg-[#14120f] text-neutral-400' : 'bg-[#faf8f4] text-[#1a1612]';
+
   return (
-    <div className="fixed inset-0 z-50 bg-[#0e0c0a] text-[#f0e8d8] flex flex-col font-sans select-none animate-slide-up">
+    <div 
+      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 lg:h-screen lg:border-l z-50 flex flex-col select-none animate-slide-up shadow-2xl ${bgClass} ${borderClass} ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}
+    >
       {/* Top Header */}
-      <header className="h-16 px-6 flex items-center justify-between border-b border-neutral-900 bg-black/40">
+      <header className={`h-16 px-6 flex items-center justify-between border-b ${borderClass} ${headerBgClass}`}>
         <button
           onClick={toggleFullPlayer}
-          className="p-1 hover:bg-neutral-800 rounded-full text-neutral-400 hover:text-white transition-colors cursor-pointer"
+          className="p-1 hover:bg-neutral-500/10 rounded-full text-neutral-400 hover:text-[#c9a96e] transition-colors cursor-pointer"
         >
           <ChevronDown size={22} />
         </button>
         <div className="text-center min-w-0">
-          <h2 className="text-xs uppercase tracking-widest text-[#c9a96e] font-semibold">
+          <h2 className="text-xs uppercase tracking-widest text-[#c9a96e] font-semibold font-sans">
             Audio Narration
           </h2>
           <p className="text-[10px] text-neutral-500 font-sans mt-0.5 flex items-center justify-center gap-1">
@@ -66,14 +80,14 @@ export default function FullPlayer() {
         </div>
         <button
           onClick={toggleFullPlayer}
-          className="p-1 hover:bg-neutral-800 rounded-full text-neutral-400 hover:text-white transition-colors cursor-pointer"
+          className="p-1 hover:bg-neutral-500/10 rounded-full text-neutral-400 hover:text-[#c9a96e] transition-colors cursor-pointer"
         >
           <X size={20} />
         </button>
       </header>
 
       {/* Section navigation tabs */}
-      <div className="bg-black/20 py-3.5 px-4 overflow-x-auto scrollbar-none flex justify-start sm:justify-center gap-2 border-b border-neutral-900/50">
+      <div className={`py-3.5 px-4 overflow-x-auto scrollbar-none flex justify-start gap-2 border-b ${borderClass}`}>
         {sectionPills.map((pill, idx) => {
           const matchingData = sections.find((s) => s.section === pill.name);
           const isAvailable = !!matchingData;
@@ -88,8 +102,10 @@ export default function FullPlayer() {
                 isActive
                   ? 'bg-[#c9a96e] text-black border-transparent font-semibold shadow-md'
                   : isAvailable
-                  ? 'bg-neutral-900/50 text-[#d8d0c0] border-neutral-800/80 hover:border-neutral-700'
-                  : 'bg-neutral-950/20 text-neutral-700 border-transparent opacity-30 cursor-not-allowed'
+                  ? isDark
+                    ? 'bg-[#1c1a16] text-[#e8e0d0] border-[#2a2520] hover:border-[#c9a96e]/30'
+                    : 'bg-[#faf8f4] text-[#1a1612] border-[#e8e3da] hover:border-[#c9a96e]/30'
+                  : 'bg-transparent text-neutral-700 border-transparent opacity-20 cursor-not-allowed'
               }`}
             >
               {pill.label}
@@ -106,12 +122,12 @@ export default function FullPlayer() {
       />
 
       {/* Bottom Controls Panel */}
-      <footer className="bg-black/50 border-t border-neutral-900 p-6 sm:p-8 space-y-6 flex-shrink-0">
+      <footer className={`border-t p-6 sm:p-8 space-y-6 flex-shrink-0 ${borderClass} ${headerBgClass}`}>
         {/* Progress Bar & Timestamps */}
         <div className="space-y-2">
           {/* Slider bar */}
           <div
-            className="relative h-1.5 w-full bg-neutral-800 rounded-full cursor-pointer group"
+            className={`relative h-1.5 w-full rounded-full cursor-pointer group ${isDark ? 'bg-neutral-800' : 'bg-neutral-200'}`}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const clickX = e.clientX - rect.left;
@@ -125,7 +141,9 @@ export default function FullPlayer() {
             />
             {/* Grab dot */}
             <div
-              className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-[#f0e8d8] rounded-full shadow border-2 border-black scale-0 group-hover:scale-100 transition-transform"
+              className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full shadow border-2 scale-0 group-hover:scale-100 transition-transform ${
+                isDark ? 'bg-[#f0e8d8] border-black' : 'bg-[#1a1612] border-white'
+              }`}
               style={{ left: `calc(${progressPct}% - 7px)` }}
             />
           </div>
@@ -142,7 +160,7 @@ export default function FullPlayer() {
             <select
               value={playbackRate}
               onChange={(e) => setSpeed(Number(e.target.value))}
-              className="bg-transparent text-neutral-400 hover:text-white font-sans text-[11px] font-bold border-none focus:outline-none cursor-pointer"
+              className={`bg-transparent font-sans text-[11px] font-bold border-none focus:outline-none cursor-pointer ${selectBgClass}`}
             >
               <option value="0.8">0.8x</option>
               <option value="1">1.0x</option>
@@ -156,7 +174,9 @@ export default function FullPlayer() {
             {/* Skip Backward */}
             <button
               onClick={skipBackward}
-              className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-full transition-colors cursor-pointer"
+              className={`p-2 rounded-full transition-colors cursor-pointer ${
+                isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-neutral-600 hover:text-black hover:bg-neutral-200'
+              }`}
               title="Rewind 15 seconds"
             >
               <SkipBack size={20} />
@@ -174,7 +194,9 @@ export default function FullPlayer() {
             {/* Skip Forward */}
             <button
               onClick={skipForward}
-              className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-full transition-colors cursor-pointer"
+              className={`p-2 rounded-full transition-colors cursor-pointer ${
+                isDark ? 'text-neutral-400 hover:text-white hover:bg-neutral-800' : 'text-neutral-600 hover:text-black hover:bg-neutral-200'
+              }`}
               title="Fast Forward 15 seconds"
             >
               <SkipForward size={20} />

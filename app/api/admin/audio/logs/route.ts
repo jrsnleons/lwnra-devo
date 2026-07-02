@@ -32,6 +32,26 @@ export async function GET(req: NextRequest) {
 
     const currentMonthChars = monthlyAggregation._sum.charactersUsed || 0;
 
+    // Get real-time limit from ElevenLabs API, default to 10,000 (Free plan)
+    let monthlyLimit = 10000;
+    const apiKey = process.env.ELEVENLABS_API_KEY;
+    if (apiKey) {
+      try {
+        const elRes = await fetch('https://api.elevenlabs.io/v1/user/subscription', {
+          headers: { 'xi-api-key': apiKey },
+          next: { revalidate: 60 },
+        });
+        if (elRes.ok) {
+          const elData = await elRes.json();
+          if (elData.character_limit) {
+            monthlyLimit = elData.character_limit;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to fetch ElevenLabs subscription limit in logs:', e);
+      }
+    }
+
     return NextResponse.json({
       logs: logs.map((l) => ({
         id: l.id,
@@ -47,8 +67,8 @@ export async function GET(req: NextRequest) {
       })),
       stats: {
         currentMonthChars,
-        monthlyLimit: 100000, // ElevenLabs Creator Tier base limit
-        usagePct: Math.min((currentMonthChars / 100000) * 100, 100),
+        monthlyLimit,
+        usagePct: Math.min((currentMonthChars / monthlyLimit) * 100, 100),
       },
     });
   } catch (err) {

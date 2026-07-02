@@ -175,11 +175,15 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     const audio = audioRef.current;
     if (!audio) return;
 
+    let timer: NodeJS.Timeout;
+
     audio.onended = () => {
       if (currentSectionIndex < sections.length - 1) {
-        // Auto-advance to next section seamlessly
+        // Auto-advance to next section after a brief 1.5s pause
         const nextIndex = currentSectionIndex + 1;
-        loadAndPlaySection(nextIndex, true);
+        timer = setTimeout(() => {
+          loadAndPlaySection(nextIndex, true);
+        }, 1500);
       } else {
         // Devotional audio finished completely
         setIsPlaying(false);
@@ -190,6 +194,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
 
     return () => {
       audio.onended = null;
+      if (timer) clearTimeout(timer);
     };
   }, [currentSectionIndex, sections]);
 

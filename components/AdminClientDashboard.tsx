@@ -246,7 +246,8 @@ function PageHeader({ title, description, children }: { title: string; descripti
 // ─── Overview View ────────────────────────────────────────────────────────────
 
 function OverviewView({
-  logs, devotionals, tokenCreatedAt, dbStatus, totalDevotionals, onSync, onBackfill, isSyncing, isBackfilling
+  logs, devotionals, tokenCreatedAt, dbStatus, totalDevotionals, onSync, onBackfill, isSyncing, isBackfilling,
+  connections, isLoadingConnections
 }: {
   logs: CronLog[];
   devotionals: Devotional[];
@@ -257,6 +258,8 @@ function OverviewView({
   onBackfill: () => void;
   isSyncing: boolean;
   isBackfilling: boolean;
+  connections: any;
+  isLoadingConnections: boolean;
 }) {
   const [isMounted, setIsMounted] = useState(false);
   const [mountedAt, setMountedAt] = useState<number | null>(null);
@@ -281,6 +284,14 @@ function OverviewView({
   };
 
   const tokenLife = (isMounted && mountedAt) ? getTokenLife(mountedAt) : { text: 'Loading...', status: 'neutral' as const };
+
+  const formatSize = (bytes: number) => {
+    if (!bytes || bytes === 0) return '0 MB';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
 
   return (
     <div className="space-y-8">
@@ -331,6 +342,80 @@ function OverviewView({
           sub="Long-lived page token · 60d lifespan"
           status={tokenLife.status}
         />
+      </div>
+
+      {/* Audio Pipeline Health */}
+      <div>
+        <h3 className="text-[10px] tracking-[0.2em] font-sans font-semibold uppercase text-[#c9a96e] mb-4">
+          Audio Pipeline Status
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Cloudflare R2 Card */}
+          <div className="relative bg-[#111009] border border-[#1e1c18] rounded p-5 overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-3">Cloudflare R2 Bucket</p>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.r2.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+                <span className="text-xl font-serif font-normal text-[#f0e8d8]">
+                  {isLoadingConnections ? 'Checking...' : connections?.r2.connected ? 'Connected' : 'Disconnected'}
+                </span>
+              </div>
+              {!isLoadingConnections && connections?.r2.connected && (
+                <span className="text-xs text-[#5a5550] font-sans">
+                  {connections.r2.fileCount} files · {formatSize(connections.r2.totalSizeBytes)}
+                </span>
+              )}
+            </div>
+            {!isLoadingConnections && !connections?.r2.connected && (
+              <p className="text-[10px] font-sans text-red-400 mt-2 truncate" title={connections?.r2.error}>{connections?.r2.error || 'Connection failed'}</p>
+            )}
+            {!isLoadingConnections && connections?.r2.connected && (
+              <div className="mt-3">
+                <div className="w-full bg-[#1c1a14] rounded-full h-1 overflow-hidden">
+                  <div className="bg-[#c9a96e] h-1 rounded-full" style={{ width: `${connections.r2.usagePct}%` }} />
+                </div>
+                <div className="flex justify-between text-[8px] font-sans text-[#4a4540] mt-1.5">
+                  <span>{connections.r2.usagePct.toFixed(2)}% of free tier used</span>
+                  <span>Limit: 10 GB</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ElevenLabs Card */}
+          <div className="relative bg-[#111009] border border-[#1e1c18] rounded p-5 overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-3">ElevenLabs TTS API</p>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.elevenlabs.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+                <span className="text-xl font-serif font-normal text-[#f0e8d8]">
+                  {isLoadingConnections ? 'Checking...' : connections?.elevenlabs.connected ? 'Connected' : 'Disconnected'}
+                </span>
+              </div>
+              {!isLoadingConnections && connections?.elevenlabs.connected && (
+                <span className="text-xs text-[#5a5550] font-sans capitalize">
+                  Tier: {connections.elevenlabs.tier}
+                </span>
+              )}
+            </div>
+            {!isLoadingConnections && !connections?.elevenlabs.connected && (
+              <p className="text-[10px] font-sans text-red-400 mt-2 truncate" title={connections?.elevenlabs.error}>{connections?.elevenlabs.error || 'Connection failed'}</p>
+            )}
+            {!isLoadingConnections && connections?.elevenlabs.connected && (
+              <div className="mt-3">
+                <div className="w-full bg-[#1c1a14] rounded-full h-1 overflow-hidden">
+                  <div className="bg-[#c9a96e] h-1 rounded-full" style={{ width: `${connections.elevenlabs.usagePct}%` }} />
+                </div>
+                <div className="flex justify-between text-[8px] font-sans text-[#4a4540] mt-1.5">
+                  <span>{connections.elevenlabs.characterCount.toLocaleString()} / {connections.elevenlabs.characterLimit.toLocaleString()} characters</span>
+                  <span>{connections.elevenlabs.usagePct.toFixed(1)}% used</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Sync histogram */}
@@ -1505,6 +1590,32 @@ export default function AdminClientDashboard({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [devotionals, setDevotionals] = useState<Devotional[]>(initialDevotionals);
 
+  // Connection check states
+  const [connections, setConnections] = useState<{
+    r2: { connected: boolean; error: string; bucketName: string; totalSizeBytes: number; fileCount: number; usagePct: number };
+    elevenlabs: { connected: boolean; error: string; characterCount: number; characterLimit: number; usagePct: number; tier: string };
+  } | null>(null);
+  const [isLoadingConnections, setIsLoadingConnections] = useState(true);
+
+  const fetchConnections = useCallback(async () => {
+    setIsLoadingConnections(true);
+    try {
+      const res = await fetch('/api/admin/audio/connection-status');
+      const data = await res.json();
+      if (res.ok) {
+        setConnections(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch connection statuses:', err);
+    } finally {
+      setIsLoadingConnections(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchConnections();
+  }, [fetchConnections]);
+
   // Toast system
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info') => {
@@ -1581,9 +1692,26 @@ export default function AdminClientDashboard({
             <ChevronRight size={11} />
             <span className="text-[11px] font-sans text-[#9a8f82] capitalize">{navItems.find(n => n.id === activeView)?.label}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className={`w-1.5 h-1.5 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-emerald-500 shadow-[0_0_5px_#22c55e]' : 'bg-red-500'}`} />
-            <span className="text-[10px] font-sans text-[#4a4540]">{dbStatus}</span>
+          
+          {/* Health connection statuses */}
+          <div className="flex items-center gap-4 text-[10px] font-sans">
+            <div className="flex items-center gap-1.5">
+              <span className={`w-1.5 h-1.5 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+              <span className="text-[#5a5550]">DB:</span>
+              <span className="text-[#9a8f82] uppercase">{dbStatus === 'CONNECTED' ? 'OK' : 'FAIL'}</span>
+            </div>
+            
+            <div className="flex items-center gap-1.5">
+              <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.r2.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+              <span className="text-[#5a5550]">R2:</span>
+              <span className="text-[#9a8f82] uppercase">{isLoadingConnections ? 'PEND' : connections?.r2.connected ? 'OK' : 'FAIL'}</span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.elevenlabs.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+              <span className="text-[#5a5550]">TTS:</span>
+              <span className="text-[#9a8f82] uppercase">{isLoadingConnections ? 'PEND' : connections?.elevenlabs.connected ? 'OK' : 'FAIL'}</span>
+            </div>
           </div>
         </div>
 
@@ -1600,6 +1728,8 @@ export default function AdminClientDashboard({
               onBackfill={handleBackfill}
               isSyncing={isSyncing}
               isBackfilling={isBackfilling}
+              connections={connections}
+              isLoadingConnections={isLoadingConnections}
             />
           )}
           {activeView === 'cms' && (
