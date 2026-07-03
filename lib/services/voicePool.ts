@@ -12,10 +12,17 @@ import { prisma } from '../db';
 // Types
 // ---------------------------------------------------------------------------
 
+export interface WordTimestamp {
+  word: string;
+  startTime: number;
+  endTime: number;
+}
+
 export interface SentenceTimestamp {
   text: string;
   startTime: number;
   endTime: number;
+  words?: WordTimestamp[];
 }
 
 export interface VoicePoolEntry {

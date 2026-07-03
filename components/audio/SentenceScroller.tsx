@@ -6,12 +6,14 @@ import { SentenceTimestamp } from './AudioPlayerProvider';
 interface SentenceScrollerProps {
   sentences: SentenceTimestamp[];
   currentSentenceIndex: number;
+  currentTime: number;
   onSentenceClick?: (time: number) => void;
 }
 
 export default function SentenceScroller({
   sentences,
   currentSentenceIndex,
+  currentTime,
   onSentenceClick,
 }: SentenceScrollerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -83,7 +85,44 @@ export default function SentenceScroller({
                 lineHeight: '1.6',
               }}
             >
-              {sent.text}
+              {isActive && sent.words && sent.words.length > 0 ? (
+                (() => {
+                  const tokens = sent.text.split(/([a-zA-Z0-9'\u2019-]+)/);
+                  let wordIndex = 0;
+                  return tokens.map((token, tokenIdx) => {
+                    const isWord = /[a-zA-Z0-9'\u2019-]/.test(token);
+                    if (isWord) {
+                      const wordTiming = sent.words?.[wordIndex];
+                      wordIndex++;
+                      if (wordTiming) {
+                        const isWordActive =
+                          currentTime >= wordTiming.startTime &&
+                          currentTime <= wordTiming.endTime;
+                        return (
+                          <span
+                            key={tokenIdx}
+                            className={`transition-colors duration-150 ${
+                              isWordActive
+                                ? 'text-white dark:text-white font-bold'
+                                : 'text-[#c9a96e]/50'
+                            }`}
+                          >
+                            {token}
+                          </span>
+                        );
+                      }
+                      return <span key={tokenIdx}>{token}</span>;
+                    }
+                    return (
+                      <span key={tokenIdx} className="text-[#c9a96e]/70">
+                        {token}
+                      </span>
+                    );
+                  });
+                })()
+              ) : (
+                sent.text
+              )}
             </button>
           );
         })}

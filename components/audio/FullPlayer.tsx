@@ -145,6 +145,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
       <SentenceScroller
         sentences={currentSection?.sentences || []}
         currentSentenceIndex={currentSentenceIndex}
+        currentTime={currentTime}
         onSentenceClick={(time) => seek(time)}
       />
 

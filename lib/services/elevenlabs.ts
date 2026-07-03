@@ -26,10 +26,17 @@ export interface TimestampedAudio {
   duration: number;
 }
 
+export interface WordTimestamp {
+  word: string;
+  startTime: number;
+  endTime: number;
+}
+
 export interface SentenceTimestamp {
   text: string;
   startTime: number;
   endTime: number;
+  words?: WordTimestamp[];
 }
 
 export interface TTSOptions {
@@ -95,7 +102,7 @@ export async function generateWithTimestamps(
 ): Promise<TimestampedAudio> {
   const apiKey = getApiKey();
   const modelId = options?.modelId ?? getDefaultModel();
-  const stability = options?.stability ?? 0.5;
+  const stability = options?.stability ?? 0.45;
   const similarity = options?.similarity ?? 0.75;
   const outputFormat = options?.outputFormat ?? 'mp3_44100_128';
 
@@ -106,7 +113,7 @@ export async function generateWithTimestamps(
     voice_settings: {
       stability,
       similarity_boost: similarity,
-      style: 0.5,
+      style: 0.70,
     },
     output_format: outputFormat,
   });
@@ -212,6 +219,55 @@ export async function generateWithTimestamps(
  * @param fullText  - The original script text sent to ElevenLabs (with SSML).
  * @param alignment - Character-level alignment from ElevenLabs response.
  */
+function extractWords(
+  alignStart: number,
+  alignEnd: number,
+  alignment: TimestampedAudio['alignment']
+): WordTimestamp[] {
+  const words: WordTimestamp[] = [];
+  const chars = alignment.characters;
+  const startTimes = alignment.character_start_times_seconds;
+  const endTimes = alignment.character_end_times_seconds;
+
+  let currentWordChars: string[] = [];
+  let currentStart = 0;
+  let currentEnd = 0;
+
+  for (let i = alignStart; i <= alignEnd; i++) {
+    const char = chars[i];
+    // Treat alphanumeric characters, apostrophes, and hyphens as word components
+    const isWordChar = /[a-zA-Z0-9'\u2019-]/.test(char);
+
+    if (isWordChar) {
+      if (currentWordChars.length === 0) {
+        currentStart = startTimes[i] ?? 0;
+      }
+      currentWordChars.push(char);
+      currentEnd = endTimes[i] ?? startTimes[i] ?? 0;
+    } else {
+      if (currentWordChars.length > 0) {
+        words.push({
+          word: currentWordChars.join(''),
+          startTime: currentStart,
+          endTime: currentEnd,
+        });
+        currentWordChars = [];
+      }
+    }
+  }
+
+  // Add the last word if exists
+  if (currentWordChars.length > 0) {
+    words.push({
+      word: currentWordChars.join(''),
+      startTime: currentStart,
+      endTime: currentEnd,
+    });
+  }
+
+  return words;
+}
+
 export function mapToSentences(
   sentences: string[],
   fullText: string,
@@ -266,10 +322,13 @@ export function mapToSentences(
       alignLen - 1
     );
 
+    const words = extractWords(alignStart, alignEnd, alignment);
+
     result.push({
       text: sentence,
       startTime: startTimes[alignStart] ?? 0,
       endTime: endTimes[alignEnd] ?? startTimes[alignStart] ?? 0,
+      words,
     });
 
     searchFrom = sentenceIdx + sentence.length;

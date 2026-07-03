@@ -2,10 +2,17 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 
+export interface WordTimestamp {
+  word: string;
+  startTime: number;
+  endTime: number;
+}
+
 export interface SentenceTimestamp {
   text: string;
   startTime: number;
   endTime: number;
+  words?: WordTimestamp[];
 }
 
 export interface AudioSectionData {
