@@ -89,7 +89,7 @@ export async function uploadAudio(
     })
   );
 
-  const publicUrl = `${getPublicUrl()}/${key}`;
+  const publicUrl = `${getPublicUrl().replace(/\/$/, '')}/${key}`;
   console.log(`R2: Uploaded ${key} (${(audioBuffer.length / 1024).toFixed(1)} KB)`);
   return publicUrl;
 }

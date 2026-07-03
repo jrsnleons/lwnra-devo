@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAudioPlayer } from './AudioPlayerProvider';
 import SentenceScroller from './SentenceScroller';
-import { X, Play, Pause, SkipForward, SkipBack, ChevronDown, Sparkles, Volume2, Volume1, VolumeX } from 'lucide-react';
+import { X, Play, Pause, SkipForward, SkipBack, ChevronDown, Sparkles } from 'lucide-react';
 
 interface FullPlayerProps {
   isDark?: boolean;
@@ -29,8 +29,6 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
     toggleFullPlayer,
     skipForward,
     skipBackward,
-    volume,
-    setVolume,
   } = useAudioPlayer();
 
   const [isVisible, setIsVisible] = useState(false);
@@ -182,31 +180,7 @@ export default function FullPlayer({ isDark = true, fontTheme = 'serif', onVisib
           </div>
         </div>
 
-        {/* Volume Control Row */}
-        <div className="flex items-center gap-3 max-w-sm mx-auto px-2 select-none">
-          <button 
-            onClick={() => setVolume(volume === 0 ? 0.5 : 0)}
-            className="text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] transition-colors cursor-pointer border-none bg-transparent"
-            title={volume === 0 ? "Unmute" : "Mute"}
-          >
-            {volume === 0 ? <VolumeX size={16} /> : volume < 0.5 ? <Volume1 size={16} /> : <Volume2 size={16} />}
-          </button>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={volume}
-            onChange={(e) => setVolume(parseFloat(e.target.value))}
-            className="w-full h-1 bg-[#e8e3da] dark:bg-[#2a2520] rounded-sm appearance-none cursor-pointer accent-[#c9a96e] hover:accent-[#b0925c] focus:outline-none"
-            style={{
-              background: `linear-gradient(to right, #c9a96e 0%, #c9a96e ${volume * 100}%, ${isDark ? '#2a2520' : '#e8e3da'} ${volume * 100}%, ${isDark ? '#2a2520' : '#e8e3da'} 100%)`
-            }}
-          />
-          <span className="text-[10px] font-sans text-[#8a7f72] dark:text-[#a49888] font-mono w-8 text-right">
-            {Math.round(volume * 100)}%
-          </span>
-        </div>
+
 
         {/* Action Controls */}
         <div className="flex items-center justify-between max-w-sm mx-auto pt-1">

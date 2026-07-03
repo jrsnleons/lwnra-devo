@@ -180,8 +180,8 @@ function buildReflection(d: DevotionalInput): string {
 }
 
 function buildExposition(d: DevotionalInput): string {
-  const title = d.title || 'Daily Reflection';
-  const intro = `Today's devotional reading is entitled, "${title}":`;
+  const title = (d.title || 'Daily Reflection').replace(/:/g, ' ');
+  const intro = `Today's devotional reading is entitled, "${title}".`;
 
   if (!d.content) {
     return intro;
@@ -190,7 +190,7 @@ function buildExposition(d: DevotionalInput): string {
   // Split content into paragraphs (double newline separated)
   const paragraphs = d.content
     .split(/\n\n+/)
-    .map((p) => p.replace(/\n/g, ' ').trim())
+    .map((p) => p.replace(/\n/g, ' ').replace(/:/g, ' ').trim())
     .filter((p) => p.length > 0);
 
   if (paragraphs.length === 0) {
@@ -253,10 +253,14 @@ export function buildAudioSections(
 
   return SECTION_ORDER.map((section, sectionIndex) => {
     // Use override if available, otherwise auto-build
-    const scriptText =
+    let scriptText =
       scriptOverrides && scriptOverrides[section]
         ? scriptOverrides[section]
         : builders[section]();
+
+    if (section === 'EXPOSITION') {
+      scriptText = scriptText.replace(/:/g, ' ');
+    }
 
     const sentences = splitSentences(scriptText);
 

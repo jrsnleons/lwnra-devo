@@ -126,7 +126,10 @@ export default function AudioManagementPanel({
     audio.addEventListener('ended', () => {
       setPlayingUrl(null);
     });
-    audio.play();
+    audio.play().catch((err) => {
+      console.error('Audio preview playback failed:', err);
+      setPlayingUrl(null);
+    });
     setAudioEl(audio);
     setPlayingUrl(url);
   };
