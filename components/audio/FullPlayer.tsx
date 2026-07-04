@@ -28,6 +28,8 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
     toggleFullPlayer,
     skipForward,
     skipBackward,
+    errorMessage,
+    clearError,
   } = useAudioPlayer();
 
   const [isVisible, setIsVisible] = useState(false);
@@ -155,6 +157,23 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
           <X size={20} />
         </button>
       </header>
+
+      {/* Playback error banner — surfaces the real iOS failure reason on-screen
+          (MediaError code or play() rejection) since phones have no console. */}
+      {errorMessage && (
+        <div className="px-4 py-2.5 bg-red-500/10 border-b border-red-500/30 flex items-start gap-2">
+          <p className="flex-1 text-[11px] leading-snug font-mono text-red-600 dark:text-red-400 break-words">
+            {errorMessage}
+          </p>
+          <button
+            onClick={clearError}
+            className="shrink-0 w-6 h-6 flex items-center justify-center rounded-sm text-red-500 hover:bg-red-500/10 cursor-pointer"
+            title="Dismiss"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
 
       {/* Section navigation tabs — right-edge fade hints at horizontal overflow */}
       <div className="relative border-b border-[#e8e3da] dark:border-[#2a2520]">

@@ -37,7 +37,9 @@ interface AudioPlayerContextType {
   isLoading: boolean;
   hasInteracted: boolean;
   volume: number;
-  
+  errorMessage: string | null;
+  clearError: () => void;
+
   play: () => void;
   pause: () => void;
   seek: (time: number) => void;
@@ -72,7 +74,9 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const [hasAudio, setHasAudio] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasInteracted, setHasInteracted] = useState(false);
-  
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const clearError = () => setErrorMessage(null);
+
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
@@ -99,16 +103,37 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
       audio.playbackRate = playbackRate;
       audio.volume = volume;
       
+      // iOS often refuses playback via a MediaError on the element rather than
+      // a play() rejection (decode / network / CORS / unsupported source). Surface
+      // the real code+message so we can diagnose from the device.
+      audio.onerror = () => {
+        const err = audio.error;
+        const codeName =
+          err?.code === 1 ? 'ABORTED'
+          : err?.code === 2 ? 'NETWORK'
+          : err?.code === 3 ? 'DECODE'
+          : err?.code === 4 ? 'SRC_NOT_SUPPORTED'
+          : 'UNKNOWN';
+        const src = audio.currentSrc || audio.src || '(no src)';
+        setErrorMessage(
+          `Media ${codeName} (code ${err?.code ?? '?'})` +
+          (err?.message ? `: ${err.message}` : '') +
+          ` — src: ${src}`
+        );
+        setIsPlaying(false);
+      };
+
       // Mirror native audio events into React states
       audio.onplay = () => {
         setIsPlaying(true);
+        setErrorMessage(null);
         startTick();
       };
       audio.onpause = () => {
         setIsPlaying(false);
         stopTick();
       };
-      
+
       audioRef.current = audio;
     }
     return audioRef.current;
@@ -249,8 +274,10 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     if (shouldPlay) {
       setHasInteracted(true);
       audio.volume = volume;
-      audio.play().catch((err) => {
+      audio.play().catch((err: unknown) => {
+        const e = err as Error;
         console.error('Autoplay blocked or playback failed:', err);
+        setErrorMessage(`play() rejected [${e?.name || 'Error'}]: ${e?.message || String(err)}`);
         setIsPlaying(false);
       });
     } else {
@@ -267,10 +294,18 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     if (!hasAudio) return;
     const audio = getAudioElement();
     setHasInteracted(true);
-    
+
+    // Safety net: if no src ever got primed, playback silently no-ops on iOS.
+    if (!audio.src && sections[currentSectionIndex]) {
+      audio.src = sections[currentSectionIndex].audioUrl;
+      audio.load();
+    }
+
     audio.volume = volume;
-    audio.play().catch((err) => {
+    audio.play().catch((err: unknown) => {
+      const e = err as Error;
       console.error('Playback failed:', err);
+      setErrorMessage(`play() rejected [${e?.name || 'Error'}]: ${e?.message || String(err)}`);
     });
   };
 
@@ -365,6 +400,8 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
         isLoading,
         hasInteracted,
         volume,
+        errorMessage,
+        clearError,
         play,
         pause,
         seek,
