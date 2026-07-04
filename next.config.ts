@@ -14,6 +14,13 @@ const withPWA = withPWAInit({
   customWorkerSrc: "worker",
   extendDefaultRuntimeCaching: true,
   workboxOptions: {
+    exclude: [
+      /\/_next\/static\/.*(?<!\.p)\.woff2/,
+      /\.map$/,
+      /^manifest.*\.js$/,
+      /_buildManifest\.js$/,
+      /_ssgManifest\.js$/,
+    ],
     runtimeCaching: [
       {
         urlPattern: /^https:\/\/.*\.r2\.dev\/.*/,
