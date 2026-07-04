@@ -12,6 +12,19 @@ const withPWA = withPWAInit({
     document: "/~offline",
   },
   customWorkerSrc: "worker",
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    runtimeCaching: [
+      {
+        urlPattern: /^https:\/\/.*\.r2\.dev\/.*/,
+        handler: "NetworkOnly",
+      },
+      {
+        urlPattern: /\.(?:mp3|wav|ogg)(?:\?.*)?$/,
+        handler: "NetworkOnly",
+      },
+    ],
+  },
 });
 
 const nextConfig: NextConfig = {
