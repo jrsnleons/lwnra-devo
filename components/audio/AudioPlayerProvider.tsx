@@ -23,6 +23,34 @@ export interface AudioSectionData {
   sentences: SentenceTimestamp[];
 }
 
+// How the currently-spoken word is emphasised.
+//   off        — no per-word emphasis
+//   color      — brighten the word only (no background)
+//   background — gold highlight pill only (no color shift)
+//   both       — brighten + pill (the default, current look)
+export type WordHighlightStyle = 'off' | 'color' | 'background' | 'both';
+
+// Read-along layout.
+//   scroller  — one sentence at a time, auto-centred (default)
+//   paragraph — active section as one flowing formatted block (mobile only)
+export type ViewMode = 'scroller' | 'paragraph';
+
+export interface AudioSettings {
+  autoScroll: boolean;
+  lineHighlight: boolean;
+  wordHighlight: WordHighlightStyle;
+  viewMode: ViewMode;
+}
+
+const DEFAULT_SETTINGS: AudioSettings = {
+  autoScroll: true,
+  lineHighlight: true,
+  wordHighlight: 'both',
+  viewMode: 'scroller',
+};
+
+const SETTINGS_STORAGE_KEY = 'lwnra_audio_settings';
+
 interface AudioPlayerContextType {
   isPlaying: boolean;
   currentSectionIndex: number; // 0-5
@@ -39,6 +67,8 @@ interface AudioPlayerContextType {
   volume: number;
   errorMessage: string | null;
   clearError: () => void;
+  settings: AudioSettings;
+  updateSettings: (patch: Partial<AudioSettings>) => void;
 
   play: () => void;
   pause: () => void;
@@ -76,6 +106,28 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const [hasInteracted, setHasInteracted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const clearError = () => setErrorMessage(null);
+
+  // Read-along customization, persisted to localStorage. Merge over defaults so
+  // adding a new setting later doesn't break saved payloads from older builds.
+  const [settings, setSettings] = useState<AudioSettings>(() => {
+    if (typeof window === 'undefined') return DEFAULT_SETTINGS;
+    try {
+      const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  });
+
+  const updateSettings = (patch: Partial<AudioSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      }
+      return next;
+    });
+  };
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -402,6 +454,8 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
         volume,
         errorMessage,
         clearError,
+        settings,
+        updateSettings,
         play,
         pause,
         seek,

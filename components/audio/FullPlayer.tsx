@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAudioPlayer } from './AudioPlayerProvider';
 import SentenceScroller from './SentenceScroller';
-import { X, Play, Pause, SkipForward, SkipBack, ChevronDown } from 'lucide-react';
+import { X, Play, Pause, SkipForward, SkipBack, Settings2 } from 'lucide-react';
+import type { AudioSettings, WordHighlightStyle } from './AudioPlayerProvider';
 
 interface FullPlayerProps {
   fontTheme?: 'serif' | 'sans';
@@ -17,20 +18,22 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
     currentSentenceIndex,
     sections,
     currentTime,
-    playbackRate,
     isFullPlayerOpen,
     voiceName,
     play,
     pause,
     seek,
     setSection,
-    setSpeed,
     toggleFullPlayer,
     skipForward,
     skipBackward,
     errorMessage,
     clearError,
+    settings,
+    updateSettings,
   } = useAudioPlayer();
+
+  const [showSettings, setShowSettings] = useState(false);
 
   const [isVisible, setIsVisible] = useState(false);
 
@@ -126,19 +129,20 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
     <div
       className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-2xl bg-[#faf8f4] dark:bg-[#0c0b09] text-[#3a3530] dark:text-[#f5f0e8] border-[#e8e3da] dark:border-[#2a2520] ${animClasses} ${fontTheme === 'serif' ? 'font-serif' : 'font-sans'}`}
     >
-      {/* Top Header */}
+      {/* Top Header — gear (settings) left, close right */}
       <header className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-[#e8e3da] dark:border-[#2a2520] bg-white/95 dark:bg-[#141310]/95 backdrop-blur-sm">
-        {/* Close control — chevron (minimize) on mobile, X on desktop. One per
-            viewport avoids the redundant double close button. */}
         <button
-          onClick={toggleFullPlayer}
-          className="lg:hidden w-11 h-11 -ml-2 flex items-center justify-center hover:bg-[#c9a96e]/10 rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] transition-colors cursor-pointer"
-          title="Minimize player"
+          onClick={() => setShowSettings((s) => !s)}
+          className={`w-11 h-11 -ml-2 flex items-center justify-center rounded-sm transition-colors cursor-pointer ${
+            showSettings
+              ? 'bg-[#c9a96e]/15 text-[#c9a96e]'
+              : 'text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:bg-[#c9a96e]/10'
+          }`}
+          title="Read-along settings"
+          aria-expanded={showSettings}
         >
-          <ChevronDown size={22} />
+          <Settings2 size={19} />
         </button>
-        {/* Spacer to keep the title centered on desktop where the left control is hidden */}
-        <div className="hidden lg:block w-11" />
 
         <div className="text-center min-w-0">
           <h2 className="text-xs uppercase tracking-widest text-[#c9a96e] font-semibold font-sans">
@@ -157,6 +161,14 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
           <X size={20} />
         </button>
       </header>
+
+      {/* Settings panel — slides down under the header; backdrop closes it */}
+      <SettingsPanel
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+        settings={settings}
+        updateSettings={updateSettings}
+      />
 
       {/* Playback error banner — surfaces the real iOS failure reason on-screen
           (MediaError code or play() rejection) since phones have no console. */}
@@ -250,54 +262,180 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
           </div>
         </div>
 
-        {/* Action Controls — 3-column grid keeps the transport truly centered
-            regardless of the speed control's width. */}
-        <div className="grid grid-cols-3 items-center max-w-sm mx-auto pt-1">
-          {/* Speed Control (left) */}
-          <div className="flex items-center justify-self-start">
-            <select
-              value={playbackRate}
-              onChange={(e) => setSpeed(Number(e.target.value))}
-              className="bg-transparent font-sans text-[11px] font-bold border-none focus:outline-none cursor-pointer text-[#8a7f72] dark:text-[#a49888] py-2"
-            >
-              <option value="0.8">0.8x</option>
-              <option value="1">1.0x</option>
-              <option value="1.2">1.2x</option>
-              <option value="1.5">1.5x</option>
-            </select>
-          </div>
+        {/* Action Controls — the three transport buttons own the full row now
+            that speed is gone. shrink-0 on every control means the round play
+            button keeps its square footprint and never gets squeezed thin. */}
+        <div className="flex items-center justify-between max-w-xs mx-auto pt-1">
+          <button
+            onClick={skipBackward}
+            className="w-12 h-12 shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer text-[#8a7f72] dark:text-[#a49888] hover:text-[#3a3530] dark:hover:text-[#f5f0e8] hover:bg-[#c9a96e]/10"
+            title="Rewind 15 seconds"
+          >
+            <SkipBack size={22} />
+          </button>
 
-          {/* Transport (center) */}
-          <div className="flex items-center justify-center gap-5">
-            <button
-              onClick={skipBackward}
-              className="w-11 h-11 flex items-center justify-center rounded-sm transition-colors cursor-pointer text-[#8a7f72] dark:text-[#a49888] hover:text-[#3a3530] dark:hover:text-[#f5f0e8] hover:bg-[#c9a96e]/10"
-              title="Rewind 15 seconds"
-            >
-              <SkipBack size={20} />
-            </button>
+          <button
+            onClick={isPlaying ? pause : play}
+            className="w-16 h-16 shrink-0 rounded-sm bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-lg hover:scale-105 active:scale-95 border-none"
+            title={isPlaying ? 'Pause' : 'Play'}
+          >
+            {isPlaying ? <Pause size={26} fill="black" /> : <Play size={26} fill="black" className="ml-1" />}
+          </button>
 
-            <button
-              onClick={isPlaying ? pause : play}
-              className="w-14 h-14 rounded-sm bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-lg hover:scale-105 active:scale-95 border-none"
-              title={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? <Pause size={24} fill="black" /> : <Play size={24} fill="black" className="ml-1" />}
-            </button>
-
-            <button
-              onClick={skipForward}
-              className="w-11 h-11 flex items-center justify-center rounded-sm transition-colors cursor-pointer text-[#8a7f72] dark:text-[#a49888] hover:text-[#3a3530] dark:hover:text-[#f5f0e8] hover:bg-[#c9a96e]/10"
-              title="Fast Forward 15 seconds"
-            >
-              <SkipForward size={20} />
-            </button>
-          </div>
-
-          {/* Right column intentionally empty to balance the grid */}
-          <div />
+          <button
+            onClick={skipForward}
+            className="w-12 h-12 shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer text-[#8a7f72] dark:text-[#a49888] hover:text-[#3a3530] dark:hover:text-[#f5f0e8] hover:bg-[#c9a96e]/10"
+            title="Fast Forward 15 seconds"
+          >
+            <SkipForward size={22} />
+          </button>
         </div>
       </footer>
+    </div>
+  );
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Settings panel — read-along customization
+// ───────────────────────────────────────────────────────────────────────────
+
+interface SettingsPanelProps {
+  open: boolean;
+  onClose: () => void;
+  settings: AudioSettings;
+  updateSettings: (patch: Partial<AudioSettings>) => void;
+}
+
+function SettingsPanel({ open, onClose, settings, updateSettings }: SettingsPanelProps) {
+  if (!open) return null;
+
+  return (
+    <>
+      {/* Click-away backdrop */}
+      <div
+        className="absolute inset-0 top-16 z-10 cursor-default"
+        onClick={onClose}
+        aria-hidden
+      />
+      <div className="absolute left-0 right-0 top-16 z-20 border-b border-[#e8e3da] dark:border-[#2a2520] bg-white dark:bg-[#141310] shadow-xl px-5 py-4 space-y-4 animate-fade-in-up">
+        <p className="text-[10px] uppercase tracking-widest text-[#8a7f72] dark:text-[#a49888] font-sans font-semibold">
+          Read-along
+        </p>
+
+        <ToggleRow
+          label="Auto-scroll"
+          hint="Follow the narration automatically"
+          value={settings.autoScroll}
+          onChange={(v) => updateSettings({ autoScroll: v })}
+        />
+
+        <ToggleRow
+          label="Line highlight"
+          hint="Emphasise the current line"
+          value={settings.lineHighlight}
+          onChange={(v) => updateSettings({ lineHighlight: v })}
+        />
+
+        <SegmentRow
+          label="Word highlight"
+          value={settings.wordHighlight}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'color', label: 'Color' },
+            { value: 'background', label: 'Fill' },
+            { value: 'both', label: 'Both' },
+          ]}
+          onChange={(v) => updateSettings({ wordHighlight: v as WordHighlightStyle })}
+        />
+
+        {/* View mode is mobile-only — the desktop sidebar is too narrow for the
+            flowing paragraph layout, so hide the control there. */}
+        <div className="lg:hidden">
+          <SegmentRow
+            label="View"
+            value={settings.viewMode}
+            options={[
+              { value: 'scroller', label: 'Scroller' },
+              { value: 'paragraph', label: 'Paragraph' },
+            ]}
+            onChange={(v) => updateSettings({ viewMode: v as AudioSettings['viewMode'] })}
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ToggleRow({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-sm font-sans font-medium text-[#3a3530] dark:text-[#f5f0e8]">{label}</p>
+        {hint && (
+          <p className="text-[11px] font-sans text-[#8a7f72] dark:text-[#a49888]">{hint}</p>
+        )}
+      </div>
+      <button
+        role="switch"
+        aria-checked={value}
+        aria-label={label}
+        onClick={() => onChange(!value)}
+        className={`relative w-11 h-6 shrink-0 rounded-full transition-colors cursor-pointer ${
+          value ? 'bg-[#c9a96e]' : 'bg-[#e8e3da] dark:bg-[#2a2520]'
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+            value ? 'translate-x-5' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
+function SegmentRow({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-sans font-medium text-[#3a3530] dark:text-[#f5f0e8]">{label}</p>
+      <div className="flex gap-1 p-0.5 rounded-sm bg-[#faf8f4] dark:bg-[#0c0b09] border border-[#e8e3da] dark:border-[#2a2520]">
+        {options.map((opt) => {
+          const active = opt.value === value;
+          return (
+            <button
+              key={opt.value}
+              onClick={() => onChange(opt.value)}
+              className={`flex-1 px-2 py-1.5 rounded-sm text-[11px] font-sans font-medium transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#c9a96e] text-black shadow-sm'
+                  : 'text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
