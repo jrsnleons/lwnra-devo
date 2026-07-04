@@ -2467,7 +2467,7 @@ export default function DevotionalClientWrapper({
       </div>
     </SwipeableDrawer>
     <MiniPlayer />
-    <FullPlayer isDark={isDark} fontTheme={fontTheme} onVisibilityChange={setIsAudioPlayerOpen} />
+    <FullPlayer fontTheme={fontTheme} onVisibilityChange={setIsAudioPlayerOpen} />
     </AudioPlayerProvider>
   );
 }

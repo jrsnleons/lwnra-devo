@@ -52,7 +52,12 @@ export default function MiniPlayer() {
   return (
     <>
       {/* ────────────────── MOBILE MINI PLAYER (Bottom bar) ────────────────── */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#faf8f4]/95 dark:bg-[#141310]/95 border-t border-[#e8e3da] dark:border-[#2a2520] h-16 px-4 sm:px-6 flex flex-col justify-between select-none shadow-[0_-5px_15px_rgba(0,0,0,0.1)] dark:shadow-[0_-5px_15px_rgba(0,0,0,0.5)] lg:hidden transition-colors duration-300">
+      {/* Safe-area padding keeps controls above the iOS home indicator in PWA
+          standalone mode; the 64px content row sits on top of that inset. */}
+      <div
+        className="fixed bottom-0 left-0 right-0 z-50 bg-[#faf8f4]/95 dark:bg-[#141310]/95 border-t border-[#e8e3da] dark:border-[#2a2520] px-4 sm:px-6 select-none shadow-[0_-5px_15px_rgba(0,0,0,0.1)] dark:shadow-[0_-5px_15px_rgba(0,0,0,0.5)] lg:hidden transition-colors duration-300"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
         {/* Progress Track */}
         <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#e8e3da] dark:bg-[#2a2520]">
           <div
@@ -61,7 +66,7 @@ export default function MiniPlayer() {
           />
         </div>
 
-        <div className="flex-1 flex items-center justify-between">
+        <div className="h-16 flex items-center justify-between">
           {/* Left info click triggers slide drawer */}
           <button
             onClick={toggleFullPlayer}
@@ -80,21 +85,21 @@ export default function MiniPlayer() {
             </div>
           </button>
 
-          {/* Right controls */}
-          <div className="flex items-center gap-3">
+          {/* Right controls — 44px minimum tap targets (Apple HIG / WCAG 2.5.5) */}
+          <div className="flex items-center gap-2">
             <button
               onClick={isPlaying ? pause : play}
-              className="w-10 h-10 rounded-sm bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-105 active:scale-95 border-none"
+              className="w-11 h-11 rounded-sm bg-[#c9a96e] hover:bg-[#b0925c] text-black flex items-center justify-center transition-all cursor-pointer shadow-md hover:scale-105 active:scale-95 border-none"
               title={isPlaying ? 'Pause' : 'Play Narration'}
             >
               {isPlaying ? <Pause size={16} fill="black" /> : <Play size={16} fill="black" className="ml-0.5" />}
             </button>
             <button
               onClick={toggleFullPlayer}
-              className="w-8 h-8 rounded-sm hover:bg-[#c9a96e]/10 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent"
+              className="w-11 h-11 rounded-sm hover:bg-[#c9a96e]/10 text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent"
               title="Open Full Player"
             >
-              <Maximize2 size={15} />
+              <Maximize2 size={16} />
             </button>
           </div>
         </div>

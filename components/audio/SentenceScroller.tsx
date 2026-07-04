@@ -73,16 +73,15 @@ export default function SentenceScroller({
                 sentenceRefs.current[index] = el;
               }}
               onClick={() => onSentenceClick && onSentenceClick(sent.startTime)}
-              className={`w-full text-center transition-all duration-500 ease-out select-none border-none bg-transparent block focus:outline-none cursor-pointer ${
+              className={`w-full text-center transition-all duration-500 ease-out select-none border-none bg-transparent block focus:outline-none cursor-pointer font-serif text-lg sm:text-xl ${
                 isActive
-                  ? 'text-[#c9a96e] font-serif text-lg sm:text-xl font-medium scale-[1.03] opacity-100'
+                  ? 'text-[#c9a96e] opacity-100'
                   : isPast
-                  ? 'text-neutral-500 font-serif text-base opacity-40 scale-[0.97]'
-                  : 'text-neutral-400 font-serif text-base opacity-60'
+                  ? 'text-neutral-500 opacity-40'
+                  : 'text-neutral-400 opacity-60'
               }`}
               style={{
-                transformOrigin: 'center center',
-                lineHeight: '1.6',
+                lineHeight: '1.7',
               }}
             >
               {isActive && sent.words && sent.words.length > 0 ? (
@@ -98,14 +97,28 @@ export default function SentenceScroller({
                         const isWordActive =
                           currentTime >= wordTiming.startTime &&
                           currentTime <= wordTiming.endTime;
+                        const isWordPast = currentTime > wordTiming.endTime;
+                        // Reflow-free highlight: box-shadow spread pads the pill
+                        // beyond the glyphs without touching the box model, and we
+                        // never change font-weight — so no word ever reflows.
                         return (
                           <span
                             key={tokenIdx}
-                            className={`transition-colors duration-150 ${
+                            className={`transition-colors duration-150 rounded-[4px] ${
                               isWordActive
-                                ? 'text-white dark:text-white font-bold'
-                                : 'text-[#c9a96e]/50'
+                                ? 'text-[#2a2520] dark:text-[#fdfbf7]'
+                                : isWordPast
+                                ? 'text-[#c9a96e]'
+                                : 'text-[#c9a96e]/40'
                             }`}
+                            style={
+                              isWordActive
+                                ? {
+                                    backgroundColor: 'rgba(201,169,110,0.30)',
+                                    boxShadow: '0 0 0 3px rgba(201,169,110,0.30)',
+                                  }
+                                : undefined
+                            }
                           >
                             {token}
                           </span>
