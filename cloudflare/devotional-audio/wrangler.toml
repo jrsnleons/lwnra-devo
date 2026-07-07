@@ -11,4 +11,4 @@ bucket_name = "lwnra-devo-audio"
 # Comma-separated list of hostnames allowed to embed the audio (hotlink guard).
 # Add a custom domain here later without redeploying code.
 [vars]
-ALLOWED_HOSTS = "devo.livingwordnra.com,staging.livingwordnra.com,localhost:3000"
+ALLOWED_HOSTS = "devo.livingwordnra.com,staging.devo.livingwordnra.com,localhost:3000"
