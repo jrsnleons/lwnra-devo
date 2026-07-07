@@ -27,6 +27,11 @@ const withPWA = withPWAInit({
         handler: "NetworkOnly",
       },
       {
+        // Audio Worker (direct R2 binding) — never let Workbox cache it.
+        urlPattern: /^https:\/\/.*\.workers\.dev\/.*/,
+        handler: "NetworkOnly",
+      },
+      {
         urlPattern: /\.(?:mp3|wav|ogg)(?:\?.*)?$/,
         handler: "NetworkOnly",
       },

@@ -1,0 +1,14 @@
+name = "devotional-audio"
+main = "src/index.ts"
+compatibility_date = "2025-07-01"
+
+# Direct R2 binding — requests hit the bucket over Cloudflare's internal
+# network, NOT the throttled public r2.dev endpoint.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "lwnra-devo-audio"
+
+# Comma-separated list of hostnames allowed to embed the audio (hotlink guard).
+# Add a custom domain here later without redeploying code.
+[vars]
+ALLOWED_HOSTS = "devo.livingwordnra.com,staging.livingwordnra.com,localhost:3000"

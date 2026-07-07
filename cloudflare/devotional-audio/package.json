@@ -1,0 +1,16 @@
+{
+  "name": "devotional-audio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker serving LWNRA devotional audio from an R2 binding",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250701.0",
+    "typescript": "^5.5.0",
+    "wrangler": "^4.20.0"
+  }
+}

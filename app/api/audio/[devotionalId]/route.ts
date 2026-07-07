@@ -7,6 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { toWorkerAudioUrl } from '@/lib/services/audioUrl';
 
 export async function GET(
   _req: NextRequest,
@@ -28,6 +29,7 @@ export async function GET(
         audioDuration: true,
         sentences: true,
         voiceId: true,
+        updatedAt: true,
       },
     });
 
@@ -54,7 +56,9 @@ export async function GET(
       sections: sections.map((s) => ({
         section: s.section,
         sectionIndex: s.sectionIndex,
-        audioUrl: s.audioUrl,
+        // Rewrite the stored r2.dev URL to serve through the audio Worker
+        // (bypasses r2.dev rate limits). Cache-busted by updatedAt.
+        audioUrl: toWorkerAudioUrl(s.audioUrl, s.updatedAt),
         duration: s.audioDuration,
         sentences: s.sentences,
       })),
