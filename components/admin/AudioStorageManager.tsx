@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Database, Trash2, Calendar, Loader2, CheckSquare, Square, HardDrive } from 'lucide-react';
+import { Database, Trash2, Calendar, Loader2, CheckSquare, Square, HardDrive, Activity, AlertTriangle } from 'lucide-react';
 import { formatShortDate } from '@/lib/format/date';
 
 interface DevotionalGroup {
@@ -22,6 +22,17 @@ interface StorageStats {
   usagePct: number;
 }
 
+interface WorkerUsage {
+  configured: boolean;
+  scriptName: string;
+  requestsToday: number;
+  errorsToday: number;
+  dailyLimit: number;
+  usagePct: number;
+  dayStart: string;
+  message?: string;
+}
+
 interface AudioStorageManagerProps {
   onToast: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
@@ -29,6 +40,7 @@ interface AudioStorageManagerProps {
 export default function AudioStorageManager({ onToast }: AudioStorageManagerProps) {
   const [devotionals, setDevotionals] = useState<DevotionalGroup[]>([]);
   const [stats, setStats] = useState<StorageStats | null>(null);
+  const [workerUsage, setWorkerUsage] = useState<WorkerUsage | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -141,8 +153,21 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
     }
   };
 
+  const fetchWorkerUsage = async () => {
+    try {
+      const res = await fetch('/api/admin/cloudflare/worker-usage');
+      const data = await res.json();
+      if (res.ok) {
+        setWorkerUsage(data);
+      }
+    } catch {
+      // Non-fatal: the card renders a graceful fallback if this stays null.
+    }
+  };
+
   useEffect(() => {
     fetchStorageData();
+    fetchWorkerUsage();
   }, []);
 
   const handleSelectAll = () => {
@@ -278,7 +303,7 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
       </div>
 
       {/* Overview stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
           <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-2">R2 Storage Used</p>
@@ -318,6 +343,58 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
           <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-2">Devotionals with Audio</p>
           <span className="text-xl font-serif text-[#f0e8d8]">{devotionals.length}</span>
           <p className="text-[10px] font-sans text-[#3a3530] mt-1">Average {(stats && devotionals.length > 0 ? formatSize(stats.totalSizeBytes / devotionals.length) : '0 MB')} per day</p>
+        </div>
+
+        {/* Cloudflare Workers requests today */}
+        <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-2 flex items-center gap-1.5">
+            <Activity size={11} className="text-[#c9a96e]" />
+            Worker Requests Today
+          </p>
+
+          {workerUsage && workerUsage.configured ? (
+            <>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl font-serif text-[#f0e8d8]">
+                  {workerUsage.requestsToday.toLocaleString()}
+                </span>
+                <span className="text-[10px] text-[#5a5550] font-sans">
+                  / {workerUsage.dailyLimit.toLocaleString()} (Free Tier)
+                </span>
+              </div>
+              <div className="mt-3 space-y-1">
+                <div className="w-full bg-[#1c1a14] rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className={`h-1.5 rounded-full transition-all duration-500 ${
+                      workerUsage.usagePct >= 90
+                        ? 'bg-red-500'
+                        : workerUsage.usagePct >= 70
+                        ? 'bg-amber-500'
+                        : 'bg-[#c9a96e]'
+                    }`}
+                    style={{ width: `${Math.min(workerUsage.usagePct, 100)}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[9px] font-sans text-[#4a4540]">
+                  <span>{workerUsage.usagePct.toFixed(2)}% used</span>
+                  <span>
+                    {workerUsage.errorsToday > 0
+                      ? `${workerUsage.errorsToday.toLocaleString()} errors`
+                      : 'resets 00:00 UTC'}
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-start gap-2 mt-1">
+              <AlertTriangle size={13} className="text-amber-500/70 mt-0.5 shrink-0" />
+              <p className="text-[10px] font-sans text-[#5a5550] leading-relaxed">
+                {workerUsage?.message ||
+                  'Add CLOUDFLARE_API_TOKEN (Account Analytics → Read) to track Worker request usage.'}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
