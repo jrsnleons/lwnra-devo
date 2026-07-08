@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { toWorkerAudioUrl } from '@/lib/services/audioUrl';
+import { SECTION_ORDER } from '@/lib/services/audioScriptBuilder';
 
 export async function GET(
   _req: NextRequest,
@@ -33,7 +34,15 @@ export async function GET(
       },
     });
 
-    if (sections.length === 0) {
+    // Gate playback on ALL sections being ready. While a devotional is still
+    // generating (or mid-regeneration), earlier sections flip to READY before
+    // PRAYER/OUTRO exist — returning a partial set makes the play button appear
+    // and then stall when it reaches an ungenerated section. Only expose audio
+    // once every section in SECTION_ORDER has a READY record.
+    const readySectionNames = new Set(sections.map((s) => s.section));
+    const allSectionsReady = SECTION_ORDER.every((name) => readySectionNames.has(name));
+
+    if (sections.length === 0 || !allSectionsReady) {
       return NextResponse.json(
         { error: 'No audio available for this devotional' },
         { status: 404 }
