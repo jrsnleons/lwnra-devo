@@ -12,6 +12,31 @@ const withPWA = withPWAInit({
     document: "/~offline",
   },
   customWorkerSrc: "worker",
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    exclude: [
+      /\/_next\/static\/.*(?<!\.p)\.woff2/,
+      /\.map$/,
+      /^manifest.*\.js$/,
+      /_buildManifest\.js$/,
+      /_ssgManifest\.js$/,
+    ],
+    runtimeCaching: [
+      {
+        urlPattern: /^https:\/\/.*\.r2\.dev\/.*/,
+        handler: "NetworkOnly",
+      },
+      {
+        // Audio Worker (direct R2 binding) — never let Workbox cache it.
+        urlPattern: /^https:\/\/.*\.workers\.dev\/.*/,
+        handler: "NetworkOnly",
+      },
+      {
+        urlPattern: /\.(?:mp3|wav|ogg)(?:\?.*)?$/,
+        handler: "NetworkOnly",
+      },
+    ],
+  },
 });
 
 const nextConfig: NextConfig = {

@@ -1,23 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { jwtVerify } from "jose";
+import { requireAdmin } from "@/lib/auth";
 
-const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
+// Only accept Discord webhook hosts — the scraper later POSTs to this URL
+// server-side, so we must not let it become an arbitrary SSRF target.
+function isValidDiscordWebhook(url: string): boolean {
+  if (url === "") return true; // allow clearing the webhook
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "discord.com" ||
+        u.hostname === "discordapp.com" ||
+        u.hostname.endsWith(".discord.com")) &&
+      u.pathname.startsWith("/api/webhooks/")
+    );
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(request: NextRequest) {
-  // 1. Verify session
-  const sessionToken = request.cookies.get("admin_session")?.value;
-  if (!sessionToken) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
 
-  try {
-    await jwtVerify(sessionToken, SECRET);
-  } catch (err) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  // 2. Save settings to DB
+  // Save settings to DB
   try {
     const { fbAccessToken, discordWebhookUrl, announcementText, announcementActive } = await request.json();
 
@@ -37,6 +44,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (discordWebhookUrl !== undefined) {
+      if (!isValidDiscordWebhook(discordWebhookUrl)) {
+        return NextResponse.json(
+          { success: false, error: "Discord webhook URL must be a valid https discord.com webhook." },
+          { status: 400 }
+        );
+      }
       await prisma.systemMeta.upsert({
         where: { key: "DISCORD_WEBHOOK_URL" },
         update: { value: discordWebhookUrl },
@@ -63,6 +76,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error("update-settings error:", error);
+    return NextResponse.json({ success: false, error: "Failed to save settings" }, { status: 500 });
   }
 }

@@ -27,11 +27,20 @@ import {
   ChevronLeft,
   ChevronDown,
   Loader2,
+  DownloadCloud,
   BookMarked,
   Zap,
   Activity,
   Menu,
+  CalendarClock,
+  BarChart3,
+  Volume2,
 } from 'lucide-react';
+import { formatScheduleStamp, formatShortDate, formatCountdown } from '@/lib/format/date';
+import AudioManagementPanel from './admin/AudioManagementPanel';
+import AudioStorageManager from './admin/AudioStorageManager';
+import VoicePoolManager from './admin/VoicePoolManager';
+import AudioGenerationLogs from './admin/AudioGenerationLogs';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -62,11 +71,25 @@ interface Devotional {
   permalinkUrl?: string;
   scriptureVerses?: ScriptureVerse[];
   publishAt?: string | null;  // ADD THIS
+  audioStatus?: string | null;
+  audioVoiceId?: string | null;
+}
+
+interface PushCampaign {
+  id: string;
+  title: string;
+  body: string;
+  url: string | null;
+  recipients: number;
+  delivered: number;
+  clicked: number;
+  createdAt: string;
 }
 
 interface AdminClientDashboardProps {
   logs: CronLog[];
   devotionals: Devotional[];
+  pushCampaigns: PushCampaign[];
   tokenCreatedAt: string | null;
   dbStatus: string;
   totalDevotionals: number;
@@ -75,7 +98,7 @@ interface AdminClientDashboardProps {
   configuredAnnouncementText: string;
 }
 
-type View = 'overview' | 'cms' | 'create' | 'settings' | 'tester' | 'logs';
+type View = 'overview' | 'cms' | 'scheduled' | 'create' | 'settings' | 'tester' | 'logs' | 'push' | 'audio';
 
 // ─── Notification Banner ──────────────────────────────────────────────────────
 
@@ -112,9 +135,12 @@ function Toast({ message, type, onDismiss }: { message: string; type: 'success' 
 const navItems: { id: View; label: string; icon: React.ReactNode; description: string }[] = [
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={16} />, description: 'System health & stats' },
   { id: 'cms', label: 'Content Manager', icon: <BookOpen size={16} />, description: 'Edit devotionals' },
+  { id: 'scheduled', label: 'Scheduled', icon: <CalendarClock size={16} />, description: 'Upcoming publish queue' },
   { id: 'create', label: 'New Devotional', icon: <Plus size={16} />, description: 'Manually create entry' },
   { id: 'tester', label: 'Parser Tester', icon: <FlaskConical size={16} />, description: 'Test scraper regex' },
   { id: 'logs', label: 'Sync Logs', icon: <History size={16} />, description: 'Execution history' },
+  { id: 'push', label: 'Push Analytics', icon: <BarChart3 size={16} />, description: 'Notification stats' },
+  { id: 'audio', label: 'Audio Narration', icon: <Volume2 size={16} />, description: 'TTS pool & file CRUD' },
   { id: 'settings', label: 'Settings', icon: <Settings size={16} />, description: 'Tokens & webhooks' },
 ];
 
@@ -126,7 +152,7 @@ function Sidebar({ activeView, setView, onLogout, isCollapsed, setIsCollapsed }:
   setIsCollapsed: (v: boolean) => void;
 }) {
   return (
-    <aside className={`flex flex-col border-r border-[#1e1c18] bg-[#0c0b09] transition-all duration-300 ${isCollapsed ? 'w-[60px]' : 'w-[220px]'} flex-shrink-0`}>
+    <aside className={`hidden lg:flex flex-col border-r border-[#1e1c18] bg-[#0c0b09] transition-all duration-300 ${isCollapsed ? 'w-[60px]' : 'w-[220px]'} flex-shrink-0`}>
       {/* Logo / Header */}
       <div className={`flex items-center border-b border-[#1e1c18] h-14 px-3 gap-3 ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
         {!isCollapsed && (
@@ -207,12 +233,12 @@ function StatCard({ label, value, sub, status }: { label: string; value: string;
 
 function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 pb-6 border-b border-[#1e1c18]">
+    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6 border-b border-[#1e1c18]">
       <div>
         <h1 className="text-2xl font-serif font-normal text-[#f0e8d8] tracking-tight">{title}</h1>
         {description && <p className="text-sm font-sans text-[#5a5550] mt-1">{description}</p>}
       </div>
-      {children && <div className="flex items-center gap-2 flex-shrink-0">{children}</div>}
+      {children && <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">{children}</div>}
     </div>
   );
 }
@@ -220,7 +246,8 @@ function PageHeader({ title, description, children }: { title: string; descripti
 // ─── Overview View ────────────────────────────────────────────────────────────
 
 function OverviewView({
-  logs, devotionals, tokenCreatedAt, dbStatus, totalDevotionals, onSync, onBackfill, isSyncing, isBackfilling
+  logs, devotionals, tokenCreatedAt, dbStatus, totalDevotionals, onSync, onBackfill, isSyncing, isBackfilling,
+  connections, isLoadingConnections
 }: {
   logs: CronLog[];
   devotionals: Devotional[];
@@ -231,6 +258,8 @@ function OverviewView({
   onBackfill: () => void;
   isSyncing: boolean;
   isBackfilling: boolean;
+  connections: any;
+  isLoadingConnections: boolean;
 }) {
   const [isMounted, setIsMounted] = useState(false);
   const [mountedAt, setMountedAt] = useState<number | null>(null);
@@ -255,6 +284,14 @@ function OverviewView({
   };
 
   const tokenLife = (isMounted && mountedAt) ? getTokenLife(mountedAt) : { text: 'Loading...', status: 'neutral' as const };
+
+  const formatSize = (bytes: number) => {
+    if (!bytes || bytes === 0) return '0 MB';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
 
   return (
     <div className="space-y-8">
@@ -305,6 +342,80 @@ function OverviewView({
           sub="Long-lived page token · 60d lifespan"
           status={tokenLife.status}
         />
+      </div>
+
+      {/* Audio Pipeline Health */}
+      <div>
+        <h3 className="text-[10px] tracking-[0.2em] font-sans font-semibold uppercase text-[#c9a96e] mb-4">
+          Audio Pipeline Status
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Cloudflare R2 Card */}
+          <div className="relative bg-[#111009] border border-[#1e1c18] rounded p-5 overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-3">Cloudflare R2 Bucket</p>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.r2.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+                <span className="text-xl font-serif font-normal text-[#f0e8d8]">
+                  {isLoadingConnections ? 'Checking...' : connections?.r2.connected ? 'Connected' : 'Disconnected'}
+                </span>
+              </div>
+              {!isLoadingConnections && connections?.r2.connected && (
+                <span className="text-xs text-[#5a5550] font-sans">
+                  {connections.r2.fileCount} files · {formatSize(connections.r2.totalSizeBytes)}
+                </span>
+              )}
+            </div>
+            {!isLoadingConnections && !connections?.r2.connected && (
+              <p className="text-[10px] font-sans text-red-400 mt-2 truncate" title={connections?.r2.error}>{connections?.r2.error || 'Connection failed'}</p>
+            )}
+            {!isLoadingConnections && connections?.r2.connected && (
+              <div className="mt-3">
+                <div className="w-full bg-[#1c1a14] rounded-full h-1 overflow-hidden">
+                  <div className="bg-[#c9a96e] h-1 rounded-full" style={{ width: `${connections.r2.usagePct}%` }} />
+                </div>
+                <div className="flex justify-between text-[8px] font-sans text-[#4a4540] mt-1.5">
+                  <span>{connections.r2.usagePct.toFixed(2)}% of free tier used</span>
+                  <span>Limit: 10 GB</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ElevenLabs Card */}
+          <div className="relative bg-[#111009] border border-[#1e1c18] rounded p-5 overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+            <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-3">ElevenLabs TTS API</p>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.elevenlabs.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+                <span className="text-xl font-serif font-normal text-[#f0e8d8]">
+                  {isLoadingConnections ? 'Checking...' : connections?.elevenlabs.connected ? 'Connected' : 'Disconnected'}
+                </span>
+              </div>
+              {!isLoadingConnections && connections?.elevenlabs.connected && (
+                <span className="text-xs text-[#5a5550] font-sans capitalize">
+                  Tier: {connections.elevenlabs.tier}
+                </span>
+              )}
+            </div>
+            {!isLoadingConnections && !connections?.elevenlabs.connected && (
+              <p className="text-[10px] font-sans text-red-400 mt-2 truncate" title={connections?.elevenlabs.error}>{connections?.elevenlabs.error || 'Connection failed'}</p>
+            )}
+            {!isLoadingConnections && connections?.elevenlabs.connected && (
+              <div className="mt-3">
+                <div className="w-full bg-[#1c1a14] rounded-full h-1 overflow-hidden">
+                  <div className="bg-[#c9a96e] h-1 rounded-full" style={{ width: `${connections.elevenlabs.usagePct}%` }} />
+                </div>
+                <div className="flex justify-between text-[8px] font-sans text-[#4a4540] mt-1.5">
+                  <span>{connections.elevenlabs.characterCount.toLocaleString()} / {connections.elevenlabs.characterLimit.toLocaleString()} characters</span>
+                  <span>{connections.elevenlabs.usagePct.toFixed(1)}% used</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Sync histogram */}
@@ -368,8 +479,10 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
   const perPage = 15;
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isFetchingVerses, setIsFetchingVerses] = useState(false);
   const [activeVerseTab, setActiveVerseTab] = useState('ESV');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [openAudioId, setOpenAudioId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     title: '', scripture: '', content: '', prayer: '',
@@ -403,6 +516,39 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
   };
 
   const closeEdit = () => setEditingId(null);
+
+  // Fetch all translations for the current scripture reference and fill the
+  // verse text fields. Non-destructive: the admin reviews, then Saves.
+  const handleFetchVerses = async () => {
+    if (!form.scripture.trim() || isFetchingVerses) return;
+    setIsFetchingVerses(true);
+    try {
+      const res = await fetch('/api/admin/scrape-devotional', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference: form.scripture.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        onToast(data.error || 'Could not fetch verses for that reference.', 'error');
+        return;
+      }
+      const verses: Record<string, string> = data.verses || {};
+      setForm(f => ({ ...f, scriptureVersesRecord: { ...f.scriptureVersesRecord, ...verses } }));
+
+      const fetched = Object.keys(verses);
+      const failed = Object.keys(data.errors || {});
+      if (failed.length > 0) {
+        onToast(`Fetched ${fetched.join(', ')}. Failed: ${failed.join(', ')}. Review, then Save.`, 'info');
+      } else {
+        onToast(`Fetched ${fetched.join(', ')}. Review, then Save to persist.`, 'success');
+      }
+    } catch {
+      onToast('Network error while fetching verses.', 'error');
+    } finally {
+      setIsFetchingVerses(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!editingId) return;
@@ -482,9 +628,12 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
           </div>
 
           <div className="bg-[#111009] border border-[#1e1c18] rounded overflow-hidden">
-            <div className="grid grid-cols-[110px_1fr_90px] gap-3 px-4 py-2.5 bg-[#0c0b09] border-b border-[#1e1c18]">
-              <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Date</span>
+            <div className="overflow-x-auto">
+              <div className="min-w-[620px] lg:min-w-0">
+                <div className="grid grid-cols-[110px_1fr_80px_90px] gap-3 px-4 py-2.5 bg-[#0c0b09] border-b border-[#1e1c18]">
+                  <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Date</span>
               <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530]">Title</span>
+              <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530] text-center">Audio</span>
               <span className="text-[9px] tracking-[0.2em] uppercase font-sans text-[#3a3530] text-right">Actions</span>
             </div>
 
@@ -493,48 +642,97 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
                 <div className="px-4 py-10 text-center text-[#3a3530] font-sans text-sm italic">No devotionals found.</div>
               ) : paginated.map((dev) => {
                 const isActive = editingId === dev.id;
+                const isAudioOpen = openAudioId === dev.id;
                 return (
-                  <div
-                    key={dev.id}
-                    className={`grid grid-cols-[110px_1fr_90px] gap-3 px-4 py-3 items-center transition-colors ${isActive ? 'bg-[#c9a96e]/5 border-l-2 border-[#c9a96e]' : 'hover:bg-[#141210]'}`}
-                  >
-                    <span className="text-[11px] font-sans text-[#4a4540]">
-                      {new Date(dev.createdTime).toLocaleDateString('en-PH', { month: 'short', day: '2-digit', year: 'numeric' })}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-serif text-[#d8d0c0] truncate">{dev.title}</p>
-                      {dev.scripture && (
-                        <p className="text-[10px] font-sans text-[#5a5550] truncate mt-0.5">{dev.scripture}</p>
-                      )}
-                      {dev.publishAt && new Date(dev.publishAt) > new Date() && (
-                        <p className="text-[9px] font-sans text-amber-500/80 mt-0.5 flex items-center gap-1">
-                          <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500/70" />
-                          Scheduled — {new Date(dev.publishAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </p>
-                      )}
+                  <div key={dev.id} className="border-b border-[#141210]/50 last:border-b-0">
+                    <div
+                      className={`grid grid-cols-[110px_1fr_80px_90px] gap-3 px-4 py-3 items-center transition-colors ${isActive ? 'bg-[#c9a96e]/5 border-l-2 border-[#c9a96e]' : 'hover:bg-[#141210]'}`}
+                    >
+                      <span className="text-[11px] font-sans text-[#4a4540]">
+                        {new Date(dev.createdTime).toLocaleDateString('en-PH', { month: 'short', day: '2-digit', year: 'numeric' })}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-serif text-[#d8d0c0] truncate">{dev.title}</p>
+                        {dev.scripture && (
+                          <p className="text-[10px] font-sans text-[#5a5550] truncate mt-0.5">{dev.scripture}</p>
+                        )}
+                        {dev.publishAt && new Date(dev.publishAt) > new Date() && (
+                          <p className="text-[9px] font-sans text-amber-500/80 mt-0.5 flex items-center gap-1">
+                            <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500/70" />
+                            Scheduled — {new Date(dev.publishAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Audio Status Column */}
+                      <div className="text-center">
+                        <button
+                          onClick={() => setOpenAudioId(isAudioOpen ? null : dev.id)}
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans border transition-all cursor-pointer ${
+                            dev.audioStatus === 'READY'
+                              ? 'bg-emerald-950/40 text-emerald-400 border-emerald-900/30'
+                              : dev.audioStatus === 'GENERATING'
+                              ? 'bg-amber-950/20 text-amber-500 border-amber-900/10 animate-pulse'
+                              : dev.audioStatus === 'FAILED'
+                              ? 'bg-red-950/40 text-red-400 border-red-900/30'
+                              : dev.audioStatus === 'PARTIAL'
+                              ? 'bg-yellow-950/20 text-yellow-500 border-yellow-900/10'
+                              : 'bg-black/40 border-[#1e1c18] text-[#4a4540] hover:border-[#c9a96e]/30'
+                          }`}
+                        >
+                          {dev.audioStatus || 'NONE'}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1 justify-end">
+                        <button
+                          onClick={() => isActive ? closeEdit() : openEdit(dev)}
+                          className={`p-1.5 rounded transition-colors ${isActive ? 'text-[#c9a96e] bg-[#c9a96e]/10' : 'text-[#4a4540] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5'}`}
+                          title={isActive ? 'Close editor' : 'Edit'}
+                        >
+                          {isActive ? <ChevronRight size={13} /> : <Edit3 size={13} />}
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(dev.id)}
+                          className="p-1.5 rounded text-[#4a4540] hover:text-red-400 hover:bg-red-900/10 transition-colors"
+                          title="Delete"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 justify-end">
-                      <button
-                        onClick={() => isActive ? closeEdit() : openEdit(dev)}
-                        className={`p-1.5 rounded transition-colors ${isActive ? 'text-[#c9a96e] bg-[#c9a96e]/10' : 'text-[#4a4540] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5'}`}
-                        title={isActive ? 'Close editor' : 'Edit'}
-                      >
-                        {isActive ? <ChevronRight size={13} /> : <Edit3 size={13} />}
-                      </button>
-                      <button
-                        onClick={() => setConfirmDeleteId(dev.id)}
-                        className="p-1.5 rounded text-[#4a4540] hover:text-red-400 hover:bg-red-900/10 transition-colors"
-                        title="Delete"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
+                    {isAudioOpen && (
+                      <div className="px-4 pb-4">
+                        <AudioManagementPanel
+                          devotionalId={dev.id}
+                          title={dev.title}
+                          onToast={onToast}
+                          onStatusChange={async () => {
+                            try {
+                              const res = await fetch(`/api/admin/audio/status/${dev.id}`);
+                              const data = await res.json();
+                              if (res.ok) {
+                                setDevotionals(prev =>
+                                  prev.map(d =>
+                                    d.id === dev.id
+                                      ? { ...d, audioStatus: data.audioStatus, audioVoiceId: data.voiceId }
+                                      : d
+                                  )
+                                );
+                              }
+                            } catch {}
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
+          </div>
+        </div>
 
-            {totalPages > 1 && (
+        {totalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-2.5 bg-[#0c0b09] border-t border-[#1e1c18]">
                 <span className="text-[10px] font-sans text-[#3a3530]">
                   {(page - 1) * perPage + 1}–{Math.min(page * perPage, filtered.length)} of {filtered.length}
@@ -601,7 +799,21 @@ function CMSView({ devotionals, setDevotionals, onToast }: {
                 {/* Scripture Verses Tabs */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Scripture Text</label>
+                    <div className="flex items-center gap-2">
+                      <label className="block text-[10px] font-sans font-semibold tracking-widest uppercase text-[#6a6058]">Scripture Text</label>
+                      <button
+                        type="button"
+                        onClick={handleFetchVerses}
+                        disabled={isFetchingVerses || !form.scripture.trim()}
+                        title="Fetch all translations from the scripture reference"
+                        className="flex items-center gap-1 text-[9px] font-sans font-semibold tracking-widest uppercase px-2 py-1 rounded bg-[#1a1815] text-[#c9a96e] hover:bg-[#c9a96e] hover:text-[#141310] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#1a1815] disabled:hover:text-[#c9a96e] transition-colors"
+                      >
+                        {isFetchingVerses
+                          ? <Loader2 size={11} className="animate-spin" />
+                          : <DownloadCloud size={11} />}
+                        {isFetchingVerses ? 'Fetching' : 'Fetch verses'}
+                      </button>
+                    </div>
                     <div className="flex gap-1">
                       {['ESV', 'NIV', 'NLT'].map(t => (
                         <button key={t} onClick={() => setActiveVerseTab(t)}
@@ -1172,11 +1384,204 @@ function SettingsView({
   );
 }
 
+// ─── Scheduled Publish Queue ──────────────────────────────────────────────────
+
+function ScheduledView({ devotionals, onGoToContent }: {
+  devotionals: Devotional[];
+  onGoToContent: () => void;
+}) {
+  // Snapshot "now" once per mount. Reading Date.now() directly during render is
+  // impure (unstable across re-renders); a lazy state initializer is stable.
+  const [now] = useState(() => Date.now());
+  const scheduled = devotionals
+    .filter(d => d.publishAt && new Date(d.publishAt).getTime() > now)
+    .sort((a, b) => new Date(a.publishAt!).getTime() - new Date(b.publishAt!).getTime());
+
+  const fmt = (iso: string) => formatScheduleStamp(iso);
+  const countdown = (iso: string) => formatCountdown(iso, now);
+
+  return (
+    <div className="max-w-3xl">
+      <div className="mb-6">
+        <h2 className="text-lg font-semibold text-[#e8e0d0]">Scheduled Queue</h2>
+        <p className="text-xs text-[#5a5550] mt-1">
+          Devotionals with a future publish date. They stay hidden from the public site until their time arrives.
+        </p>
+      </div>
+
+      {scheduled.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[#1e1c18] rounded-lg">
+          <CalendarClock size={28} className="text-[#3a3530] mb-3" />
+          <p className="text-sm text-[#5a5550]">No scheduled devotionals.</p>
+          <p className="text-[11px] text-[#3a3530] mt-1">
+            Set a future <span className="text-[#c9a96e]">Publish At</span> date in the Content Manager to queue one.
+          </p>
+          <button
+            onClick={onGoToContent}
+            className="mt-4 text-[11px] font-medium text-[#c9a96e] hover:text-[#e8d5a5] flex items-center gap-1 transition-colors"
+          >
+            Go to Content Manager <ChevronRight size={12} />
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {scheduled.map(d => (
+            <div
+              key={d.id}
+              className="flex items-center justify-between gap-4 px-4 py-3 rounded-lg border border-[#1e1c18] bg-[#0c0b09] hover:border-[#2a2620] transition-colors"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-serif text-[#e8e0d0] truncate">{d.title}</p>
+                <p className="text-[11px] text-[#7a7066] mt-0.5">{d.scripture}</p>
+              </div>
+              <div className="flex flex-col items-end flex-shrink-0">
+                <span className="flex items-center gap-1.5 text-[11px] font-sans font-medium text-amber-400/90">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500/70" />
+                  {fmt(d.publishAt!)}
+                </span>
+                <span className="text-[10px] text-[#5a5550] mt-0.5">{countdown(d.publishAt!)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Push Analytics ───────────────────────────────────────────────────────────
+
+function PushAnalyticsView({ campaigns }: { campaigns: PushCampaign[] }) {
+  const totals = campaigns.reduce(
+    (acc, c) => {
+      acc.recipients += c.recipients;
+      acc.delivered += c.delivered;
+      acc.clicked += c.clicked;
+      return acc;
+    },
+    { recipients: 0, delivered: 0, clicked: 0 }
+  );
+
+  const pct = (num: number, denom: number) => (denom > 0 ? Math.round((num / denom) * 100) : 0);
+
+  const fmt = (iso: string) => formatShortDate(iso);
+
+  return (
+    <div className="max-w-4xl">
+      <div className="mb-6">
+        <h2 className="text-lg font-semibold text-[#e8e0d0]">Push Analytics</h2>
+        <p className="text-xs text-[#5a5550] mt-1">
+          Delivery and engagement for the last {campaigns.length} notification {campaigns.length === 1 ? 'send' : 'sends'}.
+          Delivered and clicked counts are reported by subscribers&apos; devices, so they trail the send.
+        </p>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-3 gap-3 mb-8">
+        <div className="px-4 py-4 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+          <div className="flex items-center gap-2 text-[#7a7066]"><Bell size={13} /><span className="text-[10px] uppercase tracking-wider">Sent</span></div>
+          <p className="text-2xl font-semibold text-[#e8e0d0] mt-2">{totals.recipients.toLocaleString()}</p>
+        </div>
+        <div className="px-4 py-4 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+          <div className="flex items-center gap-2 text-[#7a7066]"><Check size={13} /><span className="text-[10px] uppercase tracking-wider">Delivered</span></div>
+          <p className="text-2xl font-semibold text-emerald-400 mt-2">{totals.delivered.toLocaleString()}</p>
+          <p className="text-[10px] text-[#5a5550] mt-0.5">{pct(totals.delivered, totals.recipients)}% of sent</p>
+        </div>
+        <div className="px-4 py-4 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+          <div className="flex items-center gap-2 text-[#7a7066]"><Zap size={13} /><span className="text-[10px] uppercase tracking-wider">Clicked</span></div>
+          <p className="text-2xl font-semibold text-[#c9a96e] mt-2">{totals.clicked.toLocaleString()}</p>
+          <p className="text-[10px] text-[#5a5550] mt-0.5">{pct(totals.clicked, totals.delivered)}% CTR</p>
+        </div>
+      </div>
+
+      {/* Campaign list */}
+      {campaigns.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[#1e1c18] rounded-lg">
+          <BarChart3 size={28} className="text-[#3a3530] mb-3" />
+          <p className="text-sm text-[#5a5550]">No notifications sent yet.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {campaigns.map(c => (
+            <div key={c.id} className="px-4 py-3 rounded-lg border border-[#1e1c18] bg-[#0c0b09]">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-[#e8e0d0] truncate">{c.title}</p>
+                  <p className="text-[11px] text-[#7a7066] mt-0.5 truncate">{c.body}</p>
+                </div>
+                <span className="text-[10px] text-[#5a5550] flex-shrink-0 mt-0.5">{fmt(c.createdAt)}</span>
+              </div>
+              <div className="flex items-center gap-5 mt-2.5 text-[11px] font-sans">
+                <span className="text-[#7a7066]"><span className="text-[#9a8f82] font-medium">{c.recipients}</span> sent</span>
+                <span className="text-emerald-400/80"><span className="font-medium">{c.delivered}</span> delivered</span>
+                <span className="text-[#c9a96e]"><span className="font-medium">{c.clicked}</span> clicked</span>
+                <span className="text-[#5a5550] ml-auto">{pct(c.clicked, c.delivered)}% CTR</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Audio View ────────────────────────────────────────────────────────────────
+
+function AudioView({ onToast }: { onToast: (message: string, type: 'success' | 'error' | 'info') => void }) {
+  const [subTab, setSubTab] = useState<'voices' | 'storage' | 'logs'>('voices');
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Audio Narration Dashboard" description="Configure ElevenLabs TTS voices, manage public audio files in Cloudflare R2, and track generation history." />
+      
+      {/* Sub-tabs */}
+      <div className="flex border-b border-[#1e1c18] text-xs font-sans font-semibold">
+        <button
+          onClick={() => setSubTab('voices')}
+          className={`px-4 py-2.5 border-b-2 -mb-px transition-colors ${
+            subTab === 'voices'
+              ? 'border-[#c9a96e] text-[#c9a96e]'
+              : 'border-transparent text-[#5a5550] hover:text-[#a09080]'
+          }`}
+        >
+          Voice Pool
+        </button>
+        <button
+          onClick={() => setSubTab('storage')}
+          className={`px-4 py-2.5 border-b-2 -mb-px transition-colors ${
+            subTab === 'storage'
+              ? 'border-[#c9a96e] text-[#c9a96e]'
+              : 'border-transparent text-[#5a5550] hover:text-[#a09080]'
+          }`}
+        >
+          Storage Manager (R2)
+        </button>
+        <button
+          onClick={() => setSubTab('logs')}
+          className={`px-4 py-2.5 border-b-2 -mb-px transition-colors ${
+            subTab === 'logs'
+              ? 'border-[#c9a96e] text-[#c9a96e]'
+              : 'border-transparent text-[#5a5550] hover:text-[#a09080]'
+          }`}
+        >
+          Generation History
+        </button>
+      </div>
+
+      <div className="pt-2">
+        {subTab === 'voices' && <VoicePoolManager onToast={onToast} />}
+        {subTab === 'storage' && <AudioStorageManager onToast={onToast} />}
+        {subTab === 'logs' && <AudioGenerationLogs />}
+      </div>
+    </div>
+  );
+}
+
 // ─── Root Dashboard ───────────────────────────────────────────────────────────
 
 export default function AdminClientDashboard({
   logs,
   devotionals: initialDevotionals,
+  pushCampaigns,
   tokenCreatedAt,
   dbStatus,
   totalDevotionals,
@@ -1187,7 +1592,34 @@ export default function AdminClientDashboard({
   const router = useRouter();
   const [activeView, setActiveView] = useState<View>('overview');
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [devotionals, setDevotionals] = useState<Devotional[]>(initialDevotionals);
+
+  // Connection check states
+  const [connections, setConnections] = useState<{
+    r2: { connected: boolean; error: string; bucketName: string; totalSizeBytes: number; fileCount: number; usagePct: number };
+    elevenlabs: { connected: boolean; error: string; characterCount: number; characterLimit: number; usagePct: number; tier: string };
+  } | null>(null);
+  const [isLoadingConnections, setIsLoadingConnections] = useState(true);
+
+  const fetchConnections = useCallback(async () => {
+    setIsLoadingConnections(true);
+    try {
+      const res = await fetch('/api/admin/audio/connection-status');
+      const data = await res.json();
+      if (res.ok) {
+        setConnections(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch connection statuses:', err);
+    } finally {
+      setIsLoadingConnections(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchConnections();
+  }, [fetchConnections]);
 
   // Toast system
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
@@ -1248,6 +1680,77 @@ export default function AdminClientDashboard({
     <div className="flex h-screen bg-[#0a0908] text-[#e8e0d0] overflow-hidden" style={{ fontFamily: "'Inter', 'system-ui', sans-serif" }}>
       {toast && <Toast message={toast.message} type={toast.type} onDismiss={dismissToast} />}
 
+      {/* Mobile Sidebar Slide-Over Menu */}
+      {isMobileSidebarOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+            onClick={() => setIsMobileSidebarOpen(false)}
+          />
+          
+          {/* Sidebar Drawer Container */}
+          <div className="relative flex flex-col w-64 max-w-xs bg-[#0c0b09] border-r border-[#1e1c18] h-full z-50 animate-slide-right flex-shrink-0">
+            {/* Mobile Header */}
+            <div className="flex items-center justify-between border-b border-[#1e1c18] h-14 px-4">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-sm bg-[#c9a96e]/10 border border-[#c9a96e]/30 flex items-center justify-center flex-shrink-0">
+                  <BookMarked size={11} className="text-[#c9a96e]" />
+                </div>
+                <span className="text-[11px] font-sans font-semibold tracking-widest uppercase text-[#c9a96e] truncate">Admin Menu</span>
+              </div>
+              <button
+                onClick={() => setIsMobileSidebarOpen(false)}
+                className="p-1 hover:bg-[#1e1c18] rounded text-[#5a5550] hover:text-white transition-colors cursor-pointer border-none bg-transparent"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Mobile Nav Links */}
+            <nav className="flex-1 py-3 space-y-0.5 px-2 overflow-y-auto">
+              {navItems.map((item) => {
+                const isActive = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveView(item.id);
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-sm text-left transition-all duration-150 group border border-solid ${
+                      isActive
+                        ? 'bg-[#c9a96e]/10 text-[#c9a96e] border-[#c9a96e]/20'
+                        : 'text-[#5a5550] hover:text-[#a09080] hover:bg-[#1a1815] border-transparent bg-transparent'
+                    }`}
+                  >
+                    <span className={`flex-shrink-0 transition-colors ${isActive ? 'text-[#c9a96e]' : 'text-[#4a4540] group-hover:text-[#8a7f72]'}`}>
+                      {item.icon}
+                    </span>
+                    <span className="text-[11px] font-sans font-medium tracking-wide truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Mobile Footer / Logout */}
+            <div className="border-t border-[#1e1c18] p-2">
+              <button
+                onClick={() => {
+                  setIsMobileSidebarOpen(false);
+                  handleLogout();
+                }}
+                className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-sm text-[#5a5550] hover:text-red-400 hover:bg-red-900/10 transition-all duration-150 border-none bg-transparent"
+              >
+                <LogOut size={15} className="flex-shrink-0" />
+                <span className="text-[11px] font-sans font-medium tracking-wide">Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Sidebar */}
       <Sidebar
         activeView={activeView}
         setView={setActiveView}
@@ -1259,20 +1762,45 @@ export default function AdminClientDashboard({
       {/* Main content area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top bar */}
-        <div className="flex items-center justify-between h-14 px-6 border-b border-[#1e1c18] bg-[#0c0b09] flex-shrink-0">
-          <div className="flex items-center gap-2 text-[#5a5550]">
-            <span className="text-[10px] font-sans uppercase tracking-widest">Admin</span>
-            <ChevronRight size={11} />
-            <span className="text-[11px] font-sans text-[#9a8f82] capitalize">{navItems.find(n => n.id === activeView)?.label}</span>
+        <div className="flex items-center justify-between h-14 px-4 sm:px-6 border-b border-[#1e1c18] bg-[#0c0b09] flex-shrink-0">
+          <div className="flex items-center gap-2 text-[#5a5550] min-w-0">
+            {/* Hamburger trigger */}
+            <button
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className="lg:hidden p-1.5 -ml-1.5 rounded hover:bg-[#1e1c18] text-[#5a5550] hover:text-[#c9a96e] transition-colors cursor-pointer border-none bg-transparent"
+              title="Open admin navigation menu"
+            >
+              <Menu size={16} />
+            </button>
+            <span className="text-[10px] font-sans uppercase tracking-widest hidden xs:inline">Admin</span>
+            <ChevronRight size={11} className="hidden xs:inline" />
+            <span className="text-[11px] font-sans text-[#9a8f82] capitalize truncate">{navItems.find(n => n.id === activeView)?.label}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className={`w-1.5 h-1.5 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-emerald-500 shadow-[0_0_5px_#22c55e]' : 'bg-red-500'}`} />
-            <span className="text-[10px] font-sans text-[#4a4540]">{dbStatus}</span>
+          
+          {/* Health connection statuses */}
+          <div className="flex items-center gap-3 sm:gap-4 text-[10px] font-sans flex-shrink-0">
+            <div className="flex items-center gap-1">
+              <span className={`w-1.5 h-1.5 rounded-full ${dbStatus === 'CONNECTED' ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+              <span className="text-[#5a5550] hidden sm:inline">DB:</span>
+              <span className="text-[#9a8f82] uppercase text-[9px] sm:text-[10px]">{dbStatus === 'CONNECTED' ? 'OK' : 'FAIL'}</span>
+            </div>
+            
+            <div className="flex items-center gap-1">
+              <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.r2.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+              <span className="text-[#5a5550] hidden sm:inline">R2:</span>
+              <span className="text-[#9a8f82] uppercase text-[9px] sm:text-[10px]">{isLoadingConnections ? 'PEND' : connections?.r2.connected ? 'OK' : 'FAIL'}</span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <span className={`w-1.5 h-1.5 rounded-full ${isLoadingConnections ? 'bg-amber-500 animate-pulse' : connections?.elevenlabs.connected ? 'bg-emerald-500 shadow-[0_0_5px_#10b981]' : 'bg-red-500'}`} />
+              <span className="text-[#5a5550] hidden sm:inline">TTS:</span>
+              <span className="text-[#9a8f82] uppercase text-[9px] sm:text-[10px]">{isLoadingConnections ? 'PEND' : connections?.elevenlabs.connected ? 'OK' : 'FAIL'}</span>
+            </div>
           </div>
         </div>
 
         {/* Page body */}
-        <div className="flex-1 overflow-y-auto px-8 py-8">
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-8 sm:py-8">
           {activeView === 'overview' && (
             <OverviewView
               logs={logs}
@@ -1284,6 +1812,8 @@ export default function AdminClientDashboard({
               onBackfill={handleBackfill}
               isSyncing={isSyncing}
               isBackfilling={isBackfilling}
+              connections={connections}
+              isLoadingConnections={isLoadingConnections}
             />
           )}
           {activeView === 'cms' && (
@@ -1291,6 +1821,12 @@ export default function AdminClientDashboard({
               devotionals={devotionals}
               setDevotionals={setDevotionals}
               onToast={showToast}
+            />
+          )}
+          {activeView === 'scheduled' && (
+            <ScheduledView
+              devotionals={devotionals}
+              onGoToContent={() => setActiveView('cms')}
             />
           )}
           {activeView === 'create' && (
@@ -1304,6 +1840,12 @@ export default function AdminClientDashboard({
           )}
           {activeView === 'logs' && (
             <LogsView logs={logs} />
+          )}
+          {activeView === 'push' && (
+            <PushAnalyticsView campaigns={pushCampaigns} />
+          )}
+          {activeView === 'audio' && (
+            <AudioView onToast={showToast} />
           )}
           {activeView === 'settings' && (
             <SettingsView

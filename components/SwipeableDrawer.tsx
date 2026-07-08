@@ -40,6 +40,11 @@ export default function SwipeableDrawer({
   const peekHeight = useRef(200);  // Default fallback
   const currentTranslateY = useRef(0);
 
+  // Render reads these (not the refs) so the inline transform stays a pure
+  // function of state. The refs above are the source of truth for imperative
+  // (drag/snap) updates; this state mirrors them for paint after measurement.
+  const [measured, setMeasured] = useState({ total: 350, peek: 200 });
+
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Helper to find the nearest scrollable parent
@@ -103,6 +108,7 @@ export default function SwipeableDrawer({
         } else {
           peekHeight.current = height;
         }
+        setMeasured({ total: totalHeight.current, peek: peekHeight.current });
 
         // Apply position update if not dragging
         if (!isDragging.current) {
@@ -318,9 +324,9 @@ export default function SwipeableDrawer({
 
   const showOverlay = isAnimatingIn;
   const expandedY = 0;
-  const peekY = totalHeight.current - peekHeight.current;
-  const closedY = totalHeight.current;
-  const initialY = isOpen 
+  const peekY = measured.total - measured.peek;
+  const closedY = measured.total;
+  const initialY = isOpen
     ? (snapState === 'expanded' ? expandedY : peekY)
     : closedY;
 

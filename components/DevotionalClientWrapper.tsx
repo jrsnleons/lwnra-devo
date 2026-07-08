@@ -20,7 +20,11 @@ import {
   Info,
   Search,
   ArrowUp,
-  Copy
+  Copy,
+  Image as ImageIcon,
+  AlertCircle,
+  Loader2,
+  Headphones
 } from 'lucide-react';
 import { Cross, SectionLabel } from '@/app/DashboardComponents';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -28,6 +32,11 @@ import PushNotificationButton from '@/components/PushNotificationButton';
 import { useTheme } from '@/components/ThemeProvider';
 import dynamic from 'next/dynamic';
 import SwipeableDrawer from './SwipeableDrawer';
+import { stripVerseNumbers, tokenizeHighlights } from '@/lib/text/highlight';
+import { formatLongDate, formatMonthYear } from '@/lib/format/date';
+import { AudioPlayerProvider, useAudioPlayer } from './audio/AudioPlayerProvider';
+import MiniPlayer from './audio/MiniPlayer';
+import FullPlayer from './audio/FullPlayer';
 
 const LookupModal = dynamic(() => import('@/components/LookupModal'), { ssr: false });
 const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
@@ -52,6 +61,11 @@ const renderTextWithNotes = (text: string) => {
 };
 
 const GOLD = '#c9a96e';
+
+// Feature flag: the "Image" share button (highlight → branded image) is built
+// and working but hidden from users for now. Flip to true to re-enable —
+// handleShareImage and the /api/og route are fully intact.
+const ENABLE_SHARE_IMAGE = false;
 
 const TEXT_COLORS = {
   default: {
@@ -109,6 +123,33 @@ interface DevotionalClientWrapperProps {
 }
 
 const TRANSLATION_ORDER = ['ESV', 'NIV', 'NLT'] as const;
+
+function ReaderPlayButton() {
+  const { hasAudio, isPlaying, play, pause, isFullPlayerOpen, toggleFullPlayer } = useAudioPlayer();
+  
+  if (!hasAudio) return null;
+  
+  const handleClick = () => {
+    if (isPlaying) {
+      pause();
+    } else {
+      play();
+      if (!isFullPlayerOpen) {
+        toggleFullPlayer();
+      }
+    }
+  };
+  
+  return (
+    <button
+      onClick={handleClick}
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-sans font-semibold uppercase tracking-wider bg-[#c9a96e]/10 hover:bg-[#c9a96e]/20 border border-[#c9a96e]/30 text-[#c9a96e] rounded-full transition-all cursor-pointer select-none"
+    >
+      <Headphones size={11} className={isPlaying ? 'animate-bounce' : ''} />
+      {isPlaying ? 'Pause' : 'Listen'}
+    </button>
+  );
+}
 
 export default function DevotionalClientWrapper({
   initialDevotional,
@@ -180,6 +221,7 @@ export default function DevotionalClientWrapper({
   }, [isArchiveOpen, devotionalsList]);
   const archiveCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [archiveTab, setArchiveTab] = useState<'list' | 'calendar' | 'favorites'>('list');
+  const [archiveSearch, setArchiveSearch] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // Font Size states & Streaks
@@ -199,8 +241,9 @@ export default function DevotionalClientWrapper({
   const [verseBookmarks, setVerseBookmarks] = useState<Array<{reference: string; text: string; devotionalTitle: string; savedAt: string}>>([]);
   const [showBookmarkToast, setShowBookmarkToast] = useState<string | null>(null);
 
-  // Bible Lookup States
+  // Bible Lookup & Audio Player States
   const [isLookupOpen, setIsLookupOpen] = useState(false);
+  const [isAudioPlayerOpen, setIsAudioPlayerOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [activeTranslation, setActiveTranslation] = useState<string>('ESV');
   const [cachedTranslations, setCachedTranslations] = useState<ScriptureTranslation[]>(scriptureTranslations);
@@ -208,8 +251,15 @@ export default function DevotionalClientWrapper({
 
   // Highlights states & selection coordinates
   const [highlights, setHighlights] = useState<string[]>([]);
+  // Which highlight's "Remove" pill is currently revealed by a tap. Hover shows
+  // it on desktop; touch has no hover, so tapping a highlight toggles this.
+  const [activeHighlightKey, setActiveHighlightKey] = useState<string | null>(null);
   const [selectedText, setSelectedText] = useState('');
+  // Which article region the current selection sits in — drives the share-image
+  // citation: 'verse' → scripture reference, 'exposition' → devotional title.
+  const [selectedRegion, setSelectedRegion] = useState<'verse' | 'exposition' | null>(null);
   const [selectionCoords, setSelectionCoords] = useState<{ top: number; left: number } | null>(null);
+  const [isSharingImage, setIsSharingImage] = useState(false);
 
   // Verse Popup Modal
   const [activeVerseModal, setActiveVerseModal] = useState<{ reference: string; text: string | null; verses?: { verse: number; text: string }[] } | null>(null);
@@ -529,16 +579,86 @@ export default function DevotionalClientWrapper({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Monitor text selections
+  // Walk up from the selection anchor; return the highlightable region it sits
+  // in ('verse' | 'exposition'), or null if the selection isn't highlightable.
+  const getSelectionRegion = (selection: Selection): 'verse' | 'exposition' | null => {
+    let node: Node | null = selection.anchorNode;
+    while (node) {
+      if (node instanceof HTMLElement && node.classList.contains('highlightable-content')) {
+        const region = node.dataset.region;
+        return region === 'verse' || region === 'exposition' ? region : 'exposition';
+      }
+      node = node.parentNode;
+    }
+    return null;
+  };
+
+  const captureSelection = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) {
+      setSelectedText('');
+      setSelectedRegion(null);
+      return;
+    }
+
+    const text = selection.toString().trim();
+    if (text.length < 3) {
+      setSelectedText('');
+      setSelectedRegion(null);
+      return;
+    }
+
+    const region = getSelectionRegion(selection);
+    if (!region) {
+      setSelectedText('');
+      setSelectedRegion(null);
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+
+    // On some mobile browsers the rect can be empty mid-gesture; skip until valid.
+    if (rect.width === 0 && rect.height === 0) return;
+
+    // Clamp horizontally so the toolbar never overflows the viewport edge.
+    const clampedLeft = Math.min(Math.max(rect.left + rect.width / 2, 80), window.innerWidth - 80);
+    // Position above the selection, or below it if there isn't room at the top.
+    const top = rect.top - 45 < 8 ? rect.bottom + 12 : rect.top - 45;
+
+    setSelectionCoords({ top, left: clampedLeft });
+    setSelectedText(text);
+    setSelectedRegion(region);
+  };
+
+  // Monitor text selections. Driven by `selectionchange` so it works on touch
+  // devices too (mobile fires neither mouseup nor keyup for text selection).
+  // Debounced so the toolbar appears once the selection settles rather than
+  // flickering during an active drag.
   useEffect(() => {
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
     const handleSelectionChange = () => {
       const selection = window.getSelection();
-      if (!selection || selection.isCollapsed) {
+      // Collapsed/empty selection: hide the toolbar immediately.
+      if (!selection || selection.isCollapsed || selection.toString().trim().length < 3) {
+        if (settleTimer) clearTimeout(settleTimer);
         setSelectedText('');
+        return;
       }
+      // Wait for the selection to stop changing before capturing it.
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        captureSelection();
+      }, 350);
     };
+
     document.addEventListener('selectionchange', handleSelectionChange);
-    return () => document.removeEventListener('selectionchange', handleSelectionChange);
+    return () => {
+      if (settleTimer) clearTimeout(settleTimer);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Keyboard shortcuts
@@ -590,44 +710,8 @@ export default function DevotionalClientWrapper({
     archiveCloseTimer.current = setTimeout(() => setIsArchiveOpen(false), 340);
   };
 
-  const isSelectionInHighlightable = (selection: Selection) => {
-    let anchorParent: Node | null = selection.anchorNode;
-    while (anchorParent) {
-      if (anchorParent instanceof HTMLElement && anchorParent.classList.contains('highlightable-content')) {
-        return true;
-      }
-      anchorParent = anchorParent.parentNode;
-    }
-    return false;
-  };
-
-  const handleTextSelection = () => {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed) {
-      setSelectedText('');
-      return;
-    }
-
-    const text = selection.toString().trim();
-    if (text.length < 3) {
-      setSelectedText('');
-      return;
-    }
-
-    if (!isSelectionInHighlightable(selection)) {
-      setSelectedText('');
-      return;
-    }
-
-    const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-
-    setSelectionCoords({
-      top: rect.top - 45,
-      left: rect.left + rect.width / 2,
-    });
-    setSelectedText(text);
-  };
+  // Alias retained for the desktop mouseup/keyup handlers.
+  const handleTextSelection = captureSelection;
 
   const addHighlight = () => {
     if (!selectedText || !currentDevotional?.id) return;
@@ -655,9 +739,9 @@ export default function DevotionalClientWrapper({
 
   const handleQuickShare = async () => {
     if (!selectedText || !currentDevotional) return;
-    
+
     const formattedQuote = `"${selectedText}"\n— ${currentDevotional.title} | LWNRA Devotionals`;
-    
+
     try {
       await navigator.clipboard.writeText(formattedQuote);
       setCopySuccess(true);
@@ -671,7 +755,77 @@ export default function DevotionalClientWrapper({
     }
   };
 
-  // Swipe gesture handlers — triggers animation then navigates
+  // Render the selected text as a branded square image (via /api/og verse mode)
+  // and offer it through the native share sheet, falling back to a download.
+  const handleShareImage = async () => {
+    if (!selectedText || !currentDevotional || isSharingImage) return;
+    setIsSharingImage(true);
+    try {
+      const isExposition = selectedRegion === 'exposition';
+      const quoteText = isExposition ? selectedText : stripVerseNumbers(selectedText);
+
+      const params = new URLSearchParams();
+      params.set('mode', 'verse');
+      params.set('text', quoteText);
+      if (isExposition) {
+        // Exposition highlight → cite the devotional title in italic serif.
+        params.set('reference', currentDevotional.title);
+        params.set('citationStyle', 'title');
+      } else if (currentDevotional.scripture && currentDevotional.scripture !== 'Scripture Reading') {
+        // Verse highlight → cite the scripture reference in gold caps.
+        params.set('reference', currentDevotional.scripture);
+      }
+      params.set('attribution', `${currentDevotional.title} · LWNRA Devotionals`);
+
+      // Abort the image request if it stalls, so the button never gets stuck
+      // in a permanent loading state (the spinner is driven by isSharingImage).
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      let res: Response;
+      try {
+        res = await fetch(`/api/og?${params.toString()}`, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!res.ok) throw new Error('Image generation failed');
+      const blob = await res.blob();
+      const file = new File([blob], 'lwnra-verse.png', { type: 'image/png' });
+
+      // Prefer the native share sheet with the image file attached.
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'LWNRA Devotional',
+          text: `"${selectedText}"`,
+        });
+      } else {
+        // Fallback: download the image so the user can share it manually.
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = 'lwnra-verse.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(objectUrl);
+      }
+
+      setSelectedText('');
+      window.getSelection()?.removeAllRanges();
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') {
+        console.error('Failed to share image:', err);
+      }
+    } finally {
+      setIsSharingImage(false);
+    }
+  };
+
+  // Swipe gesture handlers — triggers animation then navigates.
+  // The swipe must START within EDGE_ZONE px of the left/right screen edge, so
+  // dragging to highlight text anywhere in the middle never changes devotionals.
+  const EDGE_ZONE = 40;
+
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
@@ -679,8 +833,20 @@ export default function DevotionalClientWrapper({
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartX.current === null || touchStartY.current === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
-    const dy = e.changedTouches[0].clientY - touchStartY.current;
+    const startX = touchStartX.current;
+    const startY = touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+
+    // Never navigate while the user is selecting or has selected text.
+    if (selectedText || (window.getSelection()?.toString().trim().length ?? 0) > 0) return;
+
+    // Only edge-initiated swipes count — the middle is a safe zone for selection.
+    const startedAtEdge = startX <= EDGE_ZONE || startX >= window.innerWidth - EDGE_ZONE;
+    if (!startedAtEdge) return;
+
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
     // Only register horizontal swipes (must be more horizontal than vertical)
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       if (dx < 0 && hasNewer && newerUrl && !isOffline) {
@@ -694,8 +860,6 @@ export default function DevotionalClientWrapper({
         setTimeout(() => { router.push(olderUrl); }, 280);
       }
     }
-    touchStartX.current = null;
-    touchStartY.current = null;
   };
 
   // Fetch Verse on Click
@@ -754,18 +918,22 @@ export default function DevotionalClientWrapper({
 
         if (isMatched) {
           const matchedHighlight = highlights.find(h => h.toLowerCase() === part.toLowerCase() || h.toLowerCase().includes(part.toLowerCase())) || part;
+          const hlKey = `verse-hl-${index}`;
+          const isActive = activeHighlightKey === hlKey;
           return (
             <mark
-              key={`verse-hl-${index}`}
-              className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline-block"
+              key={hlKey}
+              onClick={(e) => { e.stopPropagation(); setActiveHighlightKey(isActive ? null : hlKey); }}
+              className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline-block cursor-pointer"
             >
               {buttonEl}
-              <span 
+              <span
                 onClick={(e) => {
                   e.stopPropagation();
                   removeHighlight(matchedHighlight);
+                  setActiveHighlightKey(null);
                 }}
-                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none"
+                className={`absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 ${isActive ? 'flex' : 'hidden group-hover:flex'} items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none`}
               >
                 Remove
               </span>
@@ -778,40 +946,40 @@ export default function DevotionalClientWrapper({
       // If no highlights, just return part
       if (highlights.length === 0) return renderTextWithNotes(part);
 
-      const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
-      const escaped = sortedHighlights
-          .map(h => h.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'))
-          .filter(Boolean);
+      // Split into matched / unmatched segments (word-boundary aware). See
+      // lib/text/highlight.ts for the tokenizer and its tests.
+      const segments = tokenizeHighlights(part, highlights);
 
-      if (escaped.length === 0) return renderTextWithNotes(part);
-
-      const hlRegex = new RegExp(`(${escaped.join('|')})`, 'gi');
-      const hlParts = part.split(hlRegex);
+      if (segments.length === 0) return renderTextWithNotes(part);
 
       return (
         <React.Fragment key={`part-hl-group-${index}`}>
-          {hlParts.map((hp, hlIndex) => {
-            const isMatched = highlights.some(h => h.toLowerCase() === hp.toLowerCase());
-            if (isMatched) {
+          {segments.map((seg, hlIndex) => {
+            if (seg.matched) {
+              const hp = seg.text;
+              const hlKey = `hl-${index}-${hlIndex}`;
+              const isActive = activeHighlightKey === hlKey;
               return (
                 <mark
-                  key={`hl-${index}-${hlIndex}`}
-                  className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline"
+                  key={hlKey}
+                  onClick={(e) => { e.stopPropagation(); setActiveHighlightKey(isActive ? null : hlKey); }}
+                  className="bg-[#c9a96e]/25 dark:bg-[#c9a96e]/35 text-inherit px-0.5 rounded-[2px] transition-all relative group inline cursor-pointer"
                 >
                   {hp}
-                  <span 
+                  <span
                     onClick={(e) => {
                       e.stopPropagation();
                       removeHighlight(hp);
+                      setActiveHighlightKey(null);
                     }}
-                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none"
+                    className={`absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 ${isActive ? 'flex' : 'hidden group-hover:flex'} items-center gap-1 bg-[#1a1612] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1a1612] text-[9px] uppercase tracking-wider font-sans font-semibold px-2 py-0.5 rounded-sm shadow-md cursor-pointer hover:bg-[#b25b49] hover:text-white dark:hover:bg-[#d38b7c] dark:hover:text-[#1a1612] transition-colors z-30 whitespace-nowrap select-none`}
                   >
                     Remove
                   </span>
                 </mark>
               );
             }
-            return renderTextWithNotes(hp);
+            return renderTextWithNotes(seg.text);
           })}
         </React.Fragment>
       );
@@ -835,9 +1003,7 @@ export default function DevotionalClientWrapper({
     router.push(`/?id=${id}`);
   };
 
-  const formattedDate = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila'
-  });
+  const formattedDate = formatLongDate(currentDevotional.createdTime);
 
   // Calendar builder helper
   const getDaysInMonth = (year: number, month: number) => {
@@ -969,7 +1135,7 @@ export default function DevotionalClientWrapper({
   };
 
   return (
-    <>
+    <AudioPlayerProvider devotionalId={currentDevotional.id}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -979,9 +1145,17 @@ export default function DevotionalClientWrapper({
         className="fixed top-0 left-0 h-[3px] bg-[#c9a96e] z-[100] transition-all duration-75 ease-out" 
         style={{ width: `${scrollProgress}%` }}
       />
-      <main className={`min-h-screen transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] ${
+      <main className={`min-h-dvh transition-all duration-300 bg-[#faf8f4] dark:bg-[#14120f] text-[#1a1612] dark:text-[#e8e0d0] pb-16 ${
         fontTheme === 'serif' ? 'font-serif' : 'font-sans'
-      } ${isLookupOpen ? 'lg:pr-80 xl:pr-96' : ''}`}>
+      } ${
+        isLookupOpen && isAudioPlayerOpen
+          ? 'lg:pr-[704px] xl:pr-[768px]'
+          : isLookupOpen
+          ? 'lg:pr-80 xl:pr-96'
+          : isAudioPlayerOpen
+          ? 'lg:pr-96'
+          : ''
+      }`}>
       <div className="h-px w-full bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
       
       <div 
@@ -1335,12 +1509,6 @@ export default function DevotionalClientWrapper({
           </div>
         </header>
 
-        {tokenStatus === 'EXPIRED' && (
-          <div className="flex items-center gap-3 px-4 py-3 rounded-sm bg-[#b25b49]/10 border border-[#b25b49]/20 text-[#b25b49] dark:text-[#d38b7c]">
-            <Info size={13} />
-            <p className="text-[10px] tracking-[0.18em] uppercase font-sans">Sync Offline</p>
-          </div>
-        )}
 
         {/* Mobile nav — hidden on desktop (sidebar replaces this) */}
         <nav className="flex items-center justify-between px-2 py-2 rounded-sm border border-[#e8e3da] dark:border-[#3a3530] bg-white dark:bg-[#1a1815] shadow-sm lg:hidden">
@@ -1409,7 +1577,7 @@ export default function DevotionalClientWrapper({
           {/* Bible Lookup Modal Button */}
           <button
             onClick={() => setIsLookupOpen(true)}
-            className="flex items-center gap-1.5 h-9 px-3 bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-xs font-sans font-semibold transition-all cursor-pointer shadow-xs active:scale-98"
+            className="flex items-center gap-1.5 h-11 px-3 bg-white dark:bg-[#1a1815] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-xs font-sans font-semibold transition-all cursor-pointer shadow-xs active:scale-98"
             title="Open Scripture Lookup Tool"
           >
             <Search size={13} className="text-[#c9a96e]" />
@@ -1420,7 +1588,7 @@ export default function DevotionalClientWrapper({
             {/* Appearance settings modal toggle */}
             <button
               onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
+              className={`flex items-center justify-center h-11 w-11 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
                 isSettingsOpen
                   ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
                   : 'border-[#e8e3da] dark:border-[#3a3530] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e]'
@@ -1433,7 +1601,7 @@ export default function DevotionalClientWrapper({
             {/* Bookmark */}
             <button
               onClick={toggleFavorite}
-              className={`flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
+              className={`flex items-center justify-center h-11 w-11 bg-white dark:bg-[#1a1815] border transition-all cursor-pointer active:scale-98 rounded-sm ${
                 isFavorite
                   ? 'bg-[#c9a96e]/10 border-[#c9a96e]/30 text-[#c9a96e]'
                   : 'border-[#e8e3da] dark:border-[#3a3530] text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5'
@@ -1446,7 +1614,7 @@ export default function DevotionalClientWrapper({
             {/* Share */}
             <button
               onClick={handleShare}
-              className="flex items-center justify-center h-9 w-9 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 transition-all cursor-pointer active:scale-98"
+              className="flex items-center justify-center h-11 w-11 bg-white dark:bg-[#1a1815] border border-[#e8e3da] dark:border-[#3a3530] rounded-sm text-[#8a7f72] dark:text-[#a49888] hover:text-[#c9a96e] hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/5 transition-all cursor-pointer active:scale-98"
               title="Share Devotional"
             >
               <Share2 size={14} />
@@ -1471,9 +1639,14 @@ export default function DevotionalClientWrapper({
         >
           <div className="h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
           <div className="px-6 py-8 space-y-8">
-            <div className="space-y-1.5">
-              <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e]/70 font-sans">Reflections of Grace</p>
-              <h1 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h1>
+            <div className="flex justify-between items-start gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <p className="text-[9px] tracking-[0.25em] uppercase text-[#c9a96e]/70 font-sans">Reflections of Grace</p>
+                <h1 className="text-2xl font-normal leading-snug italic">{currentDevotional.title}</h1>
+              </div>
+              <div className="mt-1 flex-shrink-0">
+                <ReaderPlayButton />
+              </div>
             </div>
 
             {currentDevotional.scripture && (
@@ -1484,7 +1657,7 @@ export default function DevotionalClientWrapper({
                 
                 <div className="flex items-center justify-between gap-4 mb-4">
                   {/* Aligned Scripture Reference */}
-                  <p className="text-base text-[#c9a96e] highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
+                  <p data-region="verse" className="text-base text-[#c9a96e] highlightable-content" style={{ fontSize: `${Math.max(14, fontSize)}px` }}>
                     {cachedTranslations.find(t => t.translation === activeTranslation)?.reference || currentDevotional.scripture}
                   </p>
                   
@@ -1537,28 +1710,50 @@ export default function DevotionalClientWrapper({
 
                 <div className="transition-opacity duration-300">
                   {/* Verses Text - Bible Page Style */}
-                  <div 
+                  <div
+                    data-region="verse"
                     className={`leading-relaxed pl-4 border-l-2 border-[#c9a96e]/30 bg-[#f5f0e8] dark:bg-[#1a1815] p-4 rounded-sm highlightable-content transition-all duration-200 ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                     style={{ fontSize: `${Math.max(12, fontSize - 1)}px` }}
                   >
-                    {cachedTranslations.find(t => t.translation === activeTranslation)?.verseText.split('\n').map((v, i) => {
-                      // Extract verse number and text
-                      const match = v.match(/^(\d+)\s+(.*)$/);
-                      if (match) {
-                        const [, verseNum, verseText] = match;
+                    {(() => {
+                      const activeVerseText = cachedTranslations.find(t => t.translation === activeTranslation)?.verseText?.trim();
+
+                      // No usable verse text — show a graceful fallback instead of
+                      // rendering blank (e.g. the reference failed to scrape).
+                      if (!activeVerseText) {
                         return (
-                          <span key={i} className="mr-1.5 inline">
-                            <sup className="text-[#c9a96e] font-semibold mr-0.5" style={{ fontSize: '0.7em' }}>{verseNum}</sup>
-                            {renderHighlightedText(verseText)}
-                          </span>
+                          <div className="flex items-start gap-2.5 py-1 text-[#8a7f72] dark:text-[#a49888]" data-region="verse">
+                            <AlertCircle size={16} className="text-[#c9a96e] mt-0.5 flex-shrink-0" />
+                            <div className="font-sans not-italic">
+                              <p className="text-sm font-medium text-[#5a5550] dark:text-[#c9b896]">We couldn&rsquo;t load this passage right now</p>
+                              <p className="text-xs mt-0.5 leading-relaxed">
+                                The scripture for <span className="text-[#c9a96e]">{currentDevotional.scripture}</span> isn&rsquo;t available
+                                {cachedTranslations.length > 0 ? ` in ${activeTranslation}` : ''}. Please check back soon or try another translation.
+                              </p>
+                            </div>
+                          </div>
                         );
                       }
-                      return (
-                        <div key={i} className="mt-1.5 mb-0.5 pl-3 border-l-2 border-[#c9a96e]/20 ml-1">
-                          {renderHighlightedText(v)}
-                        </div>
-                      );
-                    })}
+
+                      return activeVerseText.split('\n').map((v, i) => {
+                        // Extract verse number and text
+                        const match = v.match(/^(\d+)\s+(.*)$/);
+                        if (match) {
+                          const [, verseNum, verseText] = match;
+                          return (
+                            <span key={i} className="mr-1.5 inline">
+                              <sup className="text-[#c9a96e] font-semibold mr-0.5" style={{ fontSize: '0.7em' }}>{verseNum}</sup>
+                              {renderHighlightedText(verseText)}
+                            </span>
+                          );
+                        }
+                        return (
+                          <div key={i} className="mt-1.5 mb-0.5 pl-3 border-l-2 border-[#c9a96e]/20 ml-1">
+                            {renderHighlightedText(v)}
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               </section>
@@ -1584,7 +1779,8 @@ export default function DevotionalClientWrapper({
 
             <section>
               <SectionLabel icon={<BookText size={13} />} label="Exposition" />
-              <div 
+              <div
+                data-region="exposition"
                 className={`leading-[1.9] space-y-4 whitespace-pre-line transition-all duration-200 highlightable-content ${TEXT_COLORS[textColorOption].light} ${TEXT_COLORS[textColorOption].dark}`}
                 style={{ fontSize: `${fontSize}px` }}
               >
@@ -1787,16 +1983,51 @@ export default function DevotionalClientWrapper({
                   </div>
                 ) : devotionalsList.length === 0 ? (
                   <p className="text-sm italic text-gray-400 text-center py-8">No devotionals archived yet.</p>
-                ) : (
-                  Object.entries(
-                    devotionalsList.reduce((acc, dev) => {
-                      const date = new Date(dev.createdTime);
-                      const groupKey = date.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
-                      if (!acc[groupKey]) acc[groupKey] = [];
-                      acc[groupKey].push(dev);
-                      return acc;
-                    }, {} as Record<string, CompactDevotional[]>)
-                  ).map(([group, list]) => (
+                ) : (() => {
+                  const query = archiveSearch.trim().toLowerCase();
+                  const filtered = query
+                    ? devotionalsList.filter(dev => {
+                        const monthYear = formatMonthYear(dev.createdTime).toLowerCase();
+                        return dev.title.toLowerCase().includes(query) || monthYear.includes(query);
+                      })
+                    : devotionalsList;
+
+                  return (
+                    <>
+                      {/* Search */}
+                      <div className="relative">
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a7f72] dark:text-[#6a6258] pointer-events-none" />
+                        <input
+                          type="text"
+                          value={archiveSearch}
+                          onChange={(e) => setArchiveSearch(e.target.value)}
+                          placeholder="Search by title or month..."
+                          className="w-full pl-9 pr-8 py-2 text-sm font-sans rounded-sm bg-[#f5f0e8] dark:bg-[#1a1815] text-[#1a1612] dark:text-[#e8e0d0] placeholder-[#a49888] dark:placeholder-[#5a5550] border border-[#e8e3da] dark:border-[#2a2520] focus:outline-none focus:border-[#c9a96e]/50"
+                        />
+                        {archiveSearch && (
+                          <button
+                            onClick={() => setArchiveSearch('')}
+                            aria-label="Clear search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8a7f72] hover:text-[#c9a96e] transition-colors"
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
+
+                      {filtered.length === 0 ? (
+                        <p className="text-sm italic text-gray-400 text-center py-8">
+                          No devotionals match &ldquo;{archiveSearch.trim()}&rdquo;.
+                        </p>
+                      ) : (
+                        Object.entries(
+                          filtered.reduce((acc, dev) => {
+                            const groupKey = formatMonthYear(dev.createdTime);
+                            if (!acc[groupKey]) acc[groupKey] = [];
+                            acc[groupKey].push(dev);
+                            return acc;
+                          }, {} as Record<string, CompactDevotional[]>)
+                        ).map(([group, list]) => (
                     <div key={group} className="space-y-2">
                       <h4 className="text-[10px] tracking-[0.2em] font-sans font-semibold uppercase text-[#c9a96e] border-b border-[#e8e3da]/40 dark:border-[#2a2520]/40 pb-1">
                         {group}
@@ -1835,8 +2066,11 @@ export default function DevotionalClientWrapper({
                         })}
                       </div>
                     </div>
-                  ))
-                )}
+                        ))
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             )}
 
@@ -1917,26 +2151,42 @@ export default function DevotionalClientWrapper({
       <div
         className="fixed z-50 -translate-x-1/2 flex items-center bg-[#faf8f4] dark:bg-[#161411] text-[#8a7f72] dark:text-[#a49888] shadow-xl rounded-sm border border-[#e8e3da] dark:border-[#2a2520] divide-x divide-[#e8e3da] dark:divide-[#2a2520] overflow-hidden"
         style={{ top: `${selectionCoords.top}px`, left: `${selectionCoords.left}px` }}
-        onMouseDown={(e) => {
-          e.preventDefault(); // Keep selection active
-        }}
+        // Fire on pointerdown (not click): on touch, tapping a button collapses
+        // the selection, which would unmount this toolbar before a click lands.
+        // preventDefault keeps the selection alive; pointerdown covers mouse+touch.
       >
         <button
-          onClick={addHighlight}
+          type="button"
+          onPointerDown={(e) => { e.preventDefault(); addHighlight(); }}
           aria-label="Highlight in gold"
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
+          className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
           title="Highlight selected text"
         >
           <span className="w-2 h-2 rounded-full bg-[#c9a96e]" />
           Highlight
         </button>
+        {ENABLE_SHARE_IMAGE && (
+          <button
+            type="button"
+            onPointerDown={(e) => { e.preventDefault(); handleShareImage(); }}
+            disabled={isSharingImage}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait touch-manipulation"
+            title="Share selection as an image"
+          >
+            {isSharingImage
+              ? <Loader2 size={11} className="text-[#c9a96e] animate-spin" />
+              : <ImageIcon size={11} className="text-[#c9a96e]" />}
+            Image
+          </button>
+        )}
         <button
-          onClick={handleQuickShare}
-          className="flex items-center gap-1.5 px-3 py-2 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors"
+          type="button"
+          onPointerDown={(e) => { e.preventDefault(); handleQuickShare(); }}
+          className="flex items-center gap-1.5 px-3.5 py-2.5 hover:bg-[#c9a96e]/5 hover:text-[#c9a96e] text-[11px] font-sans font-medium tracking-wide cursor-pointer transition-colors touch-manipulation"
           title="Copy formatted quote to clipboard"
         >
           <Copy size={11} className="text-[#c9a96e]" />
-          {copySuccess ? 'Copied!' : 'Share'}
+          {copySuccess ? 'Copied!' : 'Copy'}
         </button>
       </div>
     )}
@@ -2002,8 +2252,14 @@ export default function DevotionalClientWrapper({
     {showScrollTop && (
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className={`fixed bottom-6 z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in ${
-          isLookupOpen ? 'right-[344px] xl:right-[408px]' : 'right-6'
+        className={`fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 p-2.5 rounded-sm bg-[#faf8f4]/95 dark:bg-[#161411]/95 border border-[#e8e3da] dark:border-[#2a2520] shadow-md text-[#8a7f72] hover:text-[#c9a96e] hover:bg-[#c9a96e]/5 hover:border-[#c9a96e]/20 transition-all cursor-pointer animate-fade-in ${
+          isLookupOpen && isAudioPlayerOpen
+            ? 'right-[728px] xl:right-[792px]'
+            : isLookupOpen
+            ? 'right-[344px] xl:right-[408px]'
+            : isAudioPlayerOpen
+            ? 'right-[408px]'
+            : 'right-6'
         }`}
         title="Scroll to Top"
       >
@@ -2013,7 +2269,7 @@ export default function DevotionalClientWrapper({
 
     {/* Verse Bookmark Toast */}
     {showBookmarkToast && (
-      <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[120] flex items-center gap-2 px-4 py-2.5 bg-[#1a1815] border border-[#c9a96e]/30 rounded-full text-[12px] font-sans text-[#c9a96e] shadow-xl animate-fade-in pointer-events-none">
+      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[120] flex items-center gap-2 px-4 py-2.5 bg-[#1a1815] border border-[#c9a96e]/30 rounded-full text-[12px] font-sans text-[#c9a96e] shadow-xl animate-fade-in pointer-events-none">
         <Bookmark size={12} />
         {showBookmarkToast}
       </div>
@@ -2055,7 +2311,7 @@ export default function DevotionalClientWrapper({
                   Share This Devotional
                 </p>
                 <p className="text-[10px] font-sans text-[#8a7f72] mt-0.5 leading-relaxed truncate">
-                  Includes "{currentDevotional.title}" and reference.
+                  Includes &ldquo;{currentDevotional.title}&rdquo; and reference.
                 </p>
               </div>
             </button>
@@ -2210,6 +2466,8 @@ export default function DevotionalClientWrapper({
         </div>
       </div>
     </SwipeableDrawer>
-    </>
+    <MiniPlayer />
+    <FullPlayer fontTheme={fontTheme} onVisibilityChange={setIsAudioPlayerOpen} />
+    </AudioPlayerProvider>
   );
 }

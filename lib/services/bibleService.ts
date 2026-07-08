@@ -113,8 +113,24 @@ interface BollsVerse {
   book: number;
 }
 
+// Resilience knobs for the single upstream (bolls.life). The cron + CMS fetch
+// paths are the only place a bolls outage actually bites — already-cached verses
+// are served from our own DB. So we (1) retry transient failures with backoff
+// and a hard timeout, and (2) fall back to last-known-good text we already
+// stored for the same passage on the failure path (see findLastKnownGood).
+const FETCH_TIMEOUT_MS = 10_000;
+const MAX_ATTEMPTS = 3;
+const RETRY_BASE_DELAY_MS = 600;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A bolls.life failure that is worth retrying (network/timeout/5xx/429). */
+class RetryableBollsError extends Error {}
+
 /**
- * Fetch specific verses from Bolls.life API
+ * Fetch a chapter from Bolls.life with a per-attempt timeout and exponential
+ * backoff on transient failures. 4xx responses (other than 429) are treated as
+ * permanent — retrying a 404 for a nonexistent passage just wastes time.
  */
 async function fetchChapterFromBolls(
   translation: string,
@@ -122,16 +138,54 @@ async function fetchChapterFromBolls(
   chapter: number
 ): Promise<BollsVerse[]> {
   const url = `${BOLLS_BASE_URL}/get-chapter/${translation}/${bookId}/${chapter}/`;
-  
-  const response = await fetch(url, {
-    headers: { 'Accept': 'application/json' },
-  });
+  let lastError: unknown;
 
-  if (!response.ok) {
-    throw new Error(`Bolls.life API error: ${response.status} for ${translation} ${bookId}:${chapter}`);
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const msg = `Bolls.life API error: ${response.status} for ${translation} ${bookId}:${chapter}`;
+        // 5xx and 429 are transient; other 4xx are permanent.
+        if (response.status >= 500 || response.status === 429) {
+          throw new RetryableBollsError(msg);
+        }
+        throw new Error(msg);
+      }
+
+      return await response.json();
+    } catch (err) {
+      lastError = err;
+      // AbortError (timeout) and network TypeErrors are retryable; an explicit
+      // non-retryable Error (permanent 4xx) is not.
+      const retryable =
+        err instanceof RetryableBollsError ||
+        (err instanceof Error && err.name === 'AbortError') ||
+        err instanceof TypeError;
+
+      if (!retryable || attempt === MAX_ATTEMPTS) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          throw new Error(
+            `Bolls.life request timed out after ${FETCH_TIMEOUT_MS}ms for ${translation} ${bookId}:${chapter}`
+          );
+        }
+        throw err;
+      }
+
+      // Exponential backoff: 600ms, 1200ms, ...
+      await sleep(RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  return response.json();
+  // Unreachable (loop either returns or throws), but satisfies the type checker.
+  throw lastError instanceof Error ? lastError : new Error('Bolls.life fetch failed');
 }
 
 /**
@@ -171,12 +225,32 @@ export async function fetchVerses(
 /**
  * Fetch and cache scripture verses for a devotional across all translations
  */
-export async function fetchAndCacheScripture(devotionalId: string, reference: string): Promise<void> {
+export interface ScriptureFetchResult {
+  reference: string;
+  /** Whether the reference could be parsed into a book/chapter/verse range. */
+  parsed: boolean;
+  /** Translations fetched and cached on this run. */
+  succeeded: Translation[];
+  /** Translations already cached (left untouched). */
+  skipped: Translation[];
+  /** Translations that errored while fetching. */
+  failed: Translation[];
+}
+
+/** True when the devotional ends up with no usable verse text for any translation. */
+export function isScriptureFetchEmpty(r: ScriptureFetchResult): boolean {
+  return !r.parsed || (r.succeeded.length === 0 && r.skipped.length === 0);
+}
+
+export async function fetchAndCacheScripture(devotionalId: string, reference: string): Promise<ScriptureFetchResult> {
+  const result: ScriptureFetchResult = { reference, parsed: false, succeeded: [], skipped: [], failed: [] };
+
   const parsed = parseScriptureReference(reference);
   if (!parsed) {
     console.log(`Could not parse scripture reference: "${reference}" for devotional ${devotionalId}`);
-    return;
+    return result;
   }
+  result.parsed = true;
 
   const { bookId, chapter, startVerse, endVerse } = parsed;
 
@@ -192,7 +266,10 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
         },
       });
 
-      if (existing) continue;
+      if (existing) {
+        result.skipped.push(translation);
+        continue;
+      }
 
       const verseText = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
 
@@ -212,14 +289,49 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
         },
       });
 
+      result.succeeded.push(translation);
       console.log(`Cached ${translation} for "${reference}" (devotional: ${devotionalId})`);
     } catch (error: any) {
+      result.failed.push(translation);
       console.error(`Failed to fetch ${translation} for "${reference}": ${error.message}`);
     }
 
     // Small delay between requests to be respectful to the API
     await new Promise(resolve => setTimeout(resolve, 300));
   }
+
+  return result;
+}
+
+/**
+ * Fetch all translations for a reference WITHOUT touching the database. Used by
+ * the CMS "fetch verses" action so the editor can preview/fill verse text
+ * before the admin saves. Returns the verse text per translation plus any
+ * per-translation errors. Throws only if the reference itself is unparseable.
+ */
+export async function fetchScriptureTranslations(reference: string): Promise<{
+  verses: Partial<Record<Translation, string>>;
+  errors: Partial<Record<Translation, string>>;
+}> {
+  const parsed = parseScriptureReference(reference);
+  if (!parsed) {
+    throw new Error(`Could not parse scripture reference: "${reference}"`);
+  }
+
+  const { bookId, chapter, startVerse, endVerse } = parsed;
+  const verses: Partial<Record<Translation, string>> = {};
+  const errors: Partial<Record<Translation, string>> = {};
+
+  for (const translation of TRANSLATIONS) {
+    try {
+      verses[translation] = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
+    } catch (error: any) {
+      errors[translation] = error.message;
+    }
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+
+  return { verses, errors };
 }
 
 /**

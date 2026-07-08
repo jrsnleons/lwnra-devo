@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { after } from 'next/server';
 import { parseDevotionalFeed } from '@/lib/parsers/devotional';
 import { DevotionalService } from '@/lib/services/devotionalService';
-import { fetchAndCacheScripture } from '@/lib/services/bibleService';
-import { jwtVerify } from 'jose';
+import { fetchAndCacheScripture, isScriptureFetchEmpty } from '@/lib/services/bibleService';
+import { sendDiscordAlert, DISCORD_RED, DISCORD_AMBER } from '@/lib/services/discord';
+import { verifyAdminToken } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { DEVOTIONALS_TAG } from '@/lib/queries';
+import { generateDevotionalAudio } from '@/lib/services/audioGenerator';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v25.0';
 const PAGE_ID = '164421594332429';
-const SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || "default_fallback_secret_change_me");
 
 async function fetchWithRetry(url: string, options?: RequestInit, retries = 3, delay = 1000): Promise<Response> {
   try {
@@ -28,41 +31,6 @@ async function fetchWithRetry(url: string, options?: RequestInit, retries = 3, d
       return fetchWithRetry(url, options, retries - 1, delay * 2);
     }
     throw err;
-  }
-}
-
-async function sendDiscordAlert(errorMessage: string) {
-  let webhookUrl = process.env.DISCORD_WEBHOOK_URL;
-  try {
-    const meta = await prisma.systemMeta.findUnique({ where: { key: 'DISCORD_WEBHOOK_URL' } });
-    if (meta?.value) {
-      webhookUrl = meta.value;
-    }
-  } catch (_) {}
-
-  if (!webhookUrl) return;
-
-  try {
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: 'LWNRA Sync Monitor',
-        embeds: [
-          {
-            title: '🔴 Scraper Pipeline Failed',
-            color: 12853075, // Red
-            description: `The daily devotional scraper failed with the following error:\n\n\`\`\`\n${errorMessage}\n\`\`\``,
-            timestamp: new Date().toISOString(),
-            footer: {
-              text: 'LWNRA Devotional Operations Dashboard'
-            }
-          }
-        ]
-      })
-    });
-  } catch (e) {
-    console.error("Failed to send Discord alert:", e);
   }
 }
 
@@ -99,6 +67,7 @@ async function runScraperPipeline() {
     if (todayDevotional) {
       await DevotionalService.logCronExecution('SUCCESS', 0);
       revalidatePath('/');
+    revalidateTag(DEVOTIONALS_TAG, {});
       return NextResponse.json({
         success: true,
         message: `Skipped Facebook scrape — devotional for today (Manila date: ${manilaDateStr}) already exists (id: ${todayDevotional.id}).`,
@@ -158,13 +127,50 @@ async function runScraperPipeline() {
       });
     }
 
-    // Fetch and cache multi-translation scripture verses
+    // Fetch and cache multi-translation scripture verses. Collect any problems
+    // so we can alert once per run rather than spamming per devotional.
+    const emptyVerses: { title: string; reference: string; reason: string }[] = [];
+    const partialVerses: { title: string; reference: string; failed: string[] }[] = [];
+
     for (const item of parsedItems) {
       try {
-        await fetchAndCacheScripture(item.id, item.scripture);
+        const result = await fetchAndCacheScripture(item.id, item.scripture);
+        if (isScriptureFetchEmpty(result)) {
+          emptyVerses.push({
+            title: item.title,
+            reference: item.scripture || '(none)',
+            reason: result.parsed ? 'every translation failed to fetch' : 'reference could not be parsed',
+          });
+        } else if (result.failed.length > 0) {
+          partialVerses.push({ title: item.title, reference: item.scripture, failed: result.failed });
+        }
       } catch (err: any) {
         console.error(`Scripture caching failed for ${item.id}: ${err.message}`);
+        emptyVerses.push({ title: item.title, reference: item.scripture || '(none)', reason: err.message });
       }
+    }
+
+    if (emptyVerses.length > 0) {
+      const lines = emptyVerses
+        .map((e) => `• **${e.title}** — \`${e.reference}\` (${e.reason})`)
+        .join('\n');
+      await sendDiscordAlert({
+        title: '🔴 Scripture Verses Missing',
+        description:
+          `These devotional(s) scraped with **no usable verse text** — the reader will show a fallback notice. ` +
+          `Check the reference in the CMS and re-fetch:\n\n${lines}`,
+        color: DISCORD_RED,
+      });
+    }
+    if (partialVerses.length > 0) {
+      const lines = partialVerses
+        .map((p) => `• **${p.title}** — \`${p.reference}\` (missing: ${p.failed.join(', ')})`)
+        .join('\n');
+      await sendDiscordAlert({
+        title: '🟠 Some Translations Missing',
+        description: `Partial scripture fetch — some translations failed:\n\n${lines}`,
+        color: DISCORD_AMBER,
+      });
     }
 
     // Prune old devotionals (retaining last 180 days to stay within Neon free tier limits)
@@ -184,8 +190,22 @@ async function runScraperPipeline() {
     await DevotionalService.updateTokenStatus('ACTIVE');
     await DevotionalService.logCronExecution('SUCCESS', parsedItems.length);
 
+    if (newItems.length > 0) {
+      after(async () => {
+        for (const item of newItems) {
+          try {
+            console.log(`Auto-generating audio for new devotional: ${item.id}`);
+            await generateDevotionalAudio(item.id);
+          } catch (audioErr: any) {
+            console.error(`Auto audio generation failed for ${item.id}:`, audioErr);
+          }
+        }
+      });
+    }
+
     // Revalidate landing page cache for on-demand ISR
     revalidatePath('/');
+    revalidateTag(DEVOTIONALS_TAG, {});
 
     return NextResponse.json({ 
       success: true, 
@@ -195,17 +215,26 @@ async function runScraperPipeline() {
   } catch (error: any) {
     await DevotionalService.updateTokenStatus('EXPIRED');
     await DevotionalService.logCronExecution('FAILED', 0, error.message);
-    await sendDiscordAlert(error.message);
+    await sendDiscordAlert({
+      title: '🔴 Scraper Pipeline Failed',
+      description: `The daily devotional scraper failed with the following error:\n\n\`\`\`\n${error.message}\n\`\`\``,
+      color: DISCORD_RED,
+    });
     
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
 export async function GET(request: NextRequest) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    // Fail closed: without a configured secret we cannot authenticate the cron.
+    console.error("Scrape cron invoked but CRON_SECRET is not set.");
+    return NextResponse.json({ success: false, error: "Server not configured" }, { status: 500 });
+  }
+
   const authHeader = request.headers.get('authorization');
-  const isHeaderValid = authHeader === `Bearer ${process.env.CRON_SECRET}`;
-  
-  if (!isHeaderValid) {
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 
@@ -213,16 +242,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  // Check for admin session cookie for manual syncs
+  // Admin session cookie required for manual syncs.
   const sessionToken = request.cookies.get('admin_session')?.value;
-  
-  if (!sessionToken) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    await jwtVerify(sessionToken, SECRET);
-  } catch (err) {
+  if (!(await verifyAdminToken(sessionToken))) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 
