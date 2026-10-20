@@ -106,15 +106,20 @@ export async function pickRandomVoice(): Promise<VoicePoolEntry> {
 // OUTRO cache
 // ---------------------------------------------------------------------------
 
-/**
- * Check if a cached OUTRO exists for the given voice.
- */
-export async function getOutroCache(voiceId: string): Promise<OutroCache | null> {
-  const voice = await prisma.voicePool.findUnique({
-    where: { voiceId },
-  });
+// Which model made a voice's cached OUTRO. Kept in SystemMeta (no migration);
+// a cache with no record predates model choice and is regenerated once.
+const outroModelKey = (voiceId: string) => `OUTRO_MODEL:${voiceId}`;
 
-  if (!voice || !voice.outroAudioUrl || !voice.outroDuration) {
+/**
+ * Check if a cached OUTRO exists for the given voice, made with the given model.
+ */
+export async function getOutroCache(voiceId: string, modelId: string): Promise<OutroCache | null> {
+  const [voice, madeWith] = await Promise.all([
+    prisma.voicePool.findUnique({ where: { voiceId } }),
+    prisma.systemMeta.findUnique({ where: { key: outroModelKey(voiceId) } }),
+  ]);
+
+  if (!voice || !voice.outroAudioUrl || !voice.outroDuration || madeWith?.value !== modelId) {
     return null;
   }
 
@@ -131,6 +136,7 @@ export async function getOutroCache(voiceId: string): Promise<OutroCache | null>
  */
 export async function cacheOutro(
   voiceId: string,
+  modelId: string,
   audioUrl: string,
   duration: number,
   sentences: SentenceTimestamp[]
@@ -142,6 +148,11 @@ export async function cacheOutro(
       outroDuration: duration,
       outroSentences: JSON.parse(JSON.stringify(sentences)),
     },
+  });
+  await prisma.systemMeta.upsert({
+    where: { key: outroModelKey(voiceId) },
+    update: { value: modelId },
+    create: { key: outroModelKey(voiceId), value: modelId },
   });
 
   console.log(`Voice pool: Cached OUTRO for voice ${voiceId}`);

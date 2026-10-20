@@ -14,7 +14,9 @@ import { prisma } from '../db';
 import { buildAudioSections, OUTRO_TEXT, type SectionName, SECTION_ORDER } from './audioScriptBuilder';
 import { generateWithTimestamps, mapToSentences, stripSSML } from './elevenlabs';
 import { uploadAudio, deleteDevotionalAudio } from './r2Storage';
-import { pickRandomVoice, getOutroCache, cacheOutro } from './voicePool';
+import { pickRandomVoice, getOutroCache, cacheOutro, getVoiceByElevenLabsId } from './voicePool';
+import { getNarrationDefaults } from './narrationSettings';
+import { modelName } from './ttsModels';
 import { sendDiscordAlert, DISCORD_RED, DISCORD_GREEN } from './discord';
 import type { SentenceTimestamp } from './elevenlabs';
 
@@ -52,7 +54,8 @@ export interface SectionResult {
 export async function generateDevotionalAudio(
   devotionalId: string,
   options?: {
-    voiceId?: string; // Force a specific voice instead of random
+    voiceId?: string; // Force a specific voice instead of the default
+    modelId?: string; // Force a specific ElevenLabs model instead of the default
     sections?: SectionName[]; // Only generate specific sections
   }
 ): Promise<GenerationResult> {
@@ -78,15 +81,18 @@ export async function generateDevotionalAudio(
     devotional.verses = esvVerse.verseText.split('\n').filter(Boolean);
   }
 
-  // 2. Pick voice
+  // 2. Pick voice and model: what this run asked for, else the admin's
+  // defaults, else a random active voice from the pool.
+  const defaults = await getNarrationDefaults();
   let voice;
   if (options?.voiceId) {
-    const { getVoiceByElevenLabsId } = await import('./voicePool');
     voice = await getVoiceByElevenLabsId(options.voiceId);
     if (!voice) throw new Error(`Voice ${options.voiceId} not found in pool`);
   } else {
-    voice = await pickRandomVoice();
+    const preferred = defaults.voiceId ? await getVoiceByElevenLabsId(defaults.voiceId) : null;
+    voice = preferred?.isActive ? preferred : await pickRandomVoice();
   }
+  const modelId = options?.modelId || defaults.modelId;
 
   // 3. Set devotional status
   await prisma.devotional.update({
@@ -103,7 +109,6 @@ export async function generateDevotionalAudio(
     ? allSections.filter((s) => options.sections!.includes(s.section))
     : allSections;
 
-  const modelId = process.env.ELEVENLABS_MODEL_ID || 'eleven_flash_v2_5';
   const results: SectionResult[] = [];
   let totalCharacters = 0;
 
@@ -134,7 +139,7 @@ export async function generateDevotionalAudio(
 
       // Check OUTRO cache
       if (section === 'OUTRO') {
-        const cache = await getOutroCache(voice.voiceId);
+        const cache = await getOutroCache(voice.voiceId, modelId);
         if (cache) {
           // Reuse cached OUTRO — no ElevenLabs call, no credits spent!
           await prisma.devotionalAudio.update({
@@ -209,6 +214,7 @@ export async function generateDevotionalAudio(
       if (section === 'OUTRO') {
         await cacheOutro(
           voice.voiceId,
+          modelId,
           audioUrl,
           ttsResult.duration,
           sentenceTimestamps
@@ -307,7 +313,7 @@ export async function generateDevotionalAudio(
       title: '🔇 Audio Generation Failed',
       description:
         `**Devotional:** ${devotional.title}\n` +
-        `**Voice:** ${voice.name}\n` +
+        `**Voice:** ${voice.name} · ${modelName(modelId)}\n` +
         `**Failed sections:** ${failedSections}\n` +
         `**Successful:** ${readyCount}/${totalSections}`,
       color: failedCount === totalSections ? DISCORD_RED : DISCORD_RED,
@@ -342,6 +348,7 @@ export async function regenerateSection(
   section: SectionName,
   options?: {
     voiceId?: string;
+    modelId?: string;
     customScript?: string;
   }
 ): Promise<SectionResult> {
@@ -387,8 +394,15 @@ export async function regenerateSection(
   }
 
   // Generate using the full orchestrator for just this section
+  // Keep the part in the same model as the rest of the narration unless asked
+  // otherwise, so one devotional doesn't switch voices' character midway.
+  const sibling = await prisma.devotionalAudio.findFirst({
+    where: { devotionalId, status: 'READY', section: { not: section } },
+    select: { modelId: true },
+  });
   const result = await generateDevotionalAudio(devotionalId, {
     voiceId,
+    modelId: options?.modelId || sibling?.modelId || undefined,
     sections: [section],
   });
 

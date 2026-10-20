@@ -1,5 +1,5 @@
 // Pure text helpers for the devotional reader — verse-number cleanup and the
-// highlight tokenizer. Extracted from DevotionalClientWrapper so the regex-heavy
+// highlight tokenizer. Kept out of the reader components so the regex-heavy
 // logic is unit-testable in isolation. No React, no DOM.
 
 /**

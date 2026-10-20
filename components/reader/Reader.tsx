@@ -1,0 +1,507 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Bookmark, CalendarDays, ChevronLeft, ChevronRight, Search, Share } from 'lucide-react';
+import { AudioPlayerProvider, useAudioPlayer } from '@/components/audio/AudioPlayerProvider';
+import FullPlayer from '@/components/audio/FullPlayer';
+import { formatLongDate, formatScheduleStamp } from '@/lib/format/date';
+import ReaderShell, { ReaderProviders, iconButton } from './ReaderShell';
+import Popover from './Popover';
+import TextSettings from './TextSettings';
+import RichText, { normalize, paragraphs } from './RichText';
+import { ListenButton, NowPlaying, NowReadingTag } from './Listening';
+import { useNotice } from './Notice';
+import { TRANSLATIONS, useVerseLookup, type Translation } from './VerseDialog';
+import SelectionMenu from './SelectionMenu';
+import { KEYS, readJSON, readString, useFavorites, useMarkRead, useTextSettings, write, type SavedDevotional } from './storage';
+
+export interface ReaderDevotional {
+  id: string;
+  title: string;
+  scripture: string;
+  createdTime: string;
+  content: string;
+  prayer: string;
+  reflectionQuestions: string[];
+  permalinkUrl?: string;
+  verses?: string[];
+}
+
+export interface Neighbor {
+  id: string;
+  title: string;
+  createdTime: string;
+}
+
+export interface ReaderProps {
+  devotional: ReaderDevotional;
+  translations: { translation: string; reference: string; verseText: string }[];
+  older: Neighbor | null;
+  newer: Neighbor | null;
+  announcement?: string;
+  /** Set when an admin is previewing a devotional that isn't live yet. */
+  scheduledFor?: string;
+  /** Where day links point. Defaults to the shareable `/?id=` form. */
+  hrefFor?: (id: string) => string;
+}
+
+const MANILA = 'Asia/Manila';
+const weekday = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { weekday: 'long', timeZone: MANILA });
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: MANILA });
+const defaultHref = (id: string) => `/?id=${encodeURIComponent(id)}`;
+
+function readingMinutes(d: ReaderDevotional) {
+  const words = [d.content, d.prayer, ...d.reflectionQuestions].join(' ').split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
+
+// ─── Day navigation ─────────────────────────────────────────────────────────
+
+function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: ReaderDevotional; older: Neighbor | null; newer: Neighbor | null; hrefFor: (id: string) => string; compact?: boolean }) {
+  return (
+    <nav aria-label="Choose a day" className="flex items-center gap-0.5">
+      {older ? (
+        <Link href={hrefFor(older.id)} className={iconButton} aria-label={`Previous day: ${older.title}`}>
+          <ChevronLeft size={18} aria-hidden="true" />
+        </Link>
+      ) : (
+        <span className={`${iconButton} text-r-rule-2 hover:bg-transparent`} aria-hidden="true"><ChevronLeft size={18} /></span>
+      )}
+      <Link href="/archive" className={`${iconButton} tnum ${compact ? 'px-1.5 text-[15px]' : 'gap-2.5 text-[15px]'}`} aria-label={`${formatLongDate(devotional.createdTime)}. Open the calendar of all devotionals.`}>
+        {!compact && <CalendarDays size={17} aria-hidden="true" className="text-r-ink-2" />}
+        {compact ? shortDay(devotional.createdTime) : formatLongDate(devotional.createdTime)}
+      </Link>
+      {newer ? (
+        <Link href={hrefFor(newer.id)} className={iconButton} aria-label={`Next day: ${newer.title}`}>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      ) : (
+        <span className={`${iconButton} text-r-rule-2 hover:bg-transparent`} title="The next devotional arrives tomorrow morning" aria-hidden="true">
+          <ChevronRight size={18} />
+        </span>
+      )}
+    </nav>
+  );
+}
+
+// ─── Page body ──────────────────────────────────────────────────────────────
+
+type Block = { section: 'SCRIPTURE' | 'REFLECTION' | 'EXPOSITION' | 'PRAYER'; index: number; norm: string };
+
+function ReaderBody({ devotional, translations, older, newer, announcement, scheduledFor, hrefFor = defaultHref }: ReaderProps) {
+  const router = useRouter();
+  const notify = useNotice();
+  const lookup = useVerseLookup();
+  const audio = useAudioPlayer();
+  const text = useTextSettings();
+  const streak = useMarkRead(devotional.id);
+  const [favorites, setFavorites] = useFavorites();
+  const [textOpen, setTextOpen] = useState(false);
+  const [textOpenPhone, setTextOpenPhone] = useState(false);
+  const [playerClosed, setPlayerClosed] = useState(false);
+  const [highlights, setHighlights] = useState<string[]>([]);
+  const available = TRANSLATIONS.filter(t => translations.some(x => x.translation === t && x.verseText?.trim()));
+  const [translation, setTranslation] = useState<Translation>('ESV');
+
+  useEffect(() => {
+    const saved = readString(KEYS.translation);
+    if (saved && (TRANSLATIONS as readonly string[]).includes(saved)) setTranslation(saved as Translation);
+  }, []);
+
+  useEffect(() => {
+    setHighlights(readJSON<string[]>(KEYS.highlights(devotional.id), []));
+  }, [devotional.id]);
+
+  useEffect(() => {
+    if (audio.isPlaying) setPlayerClosed(false);
+  }, [audio.isPlaying]);
+
+  const chooseTranslation = (t: Translation) => {
+    setTranslation(t);
+    write(KEYS.translation, t);
+  };
+
+  const saveHighlights = (next: string[]) => {
+    setHighlights(next);
+    write(KEYS.highlights(devotional.id), next);
+  };
+  const addHighlight = (s: string) => {
+    if (highlights.some(h => h.toLowerCase() === s.toLowerCase())) return;
+    saveHighlights([...highlights, s]);
+    notify('Highlighted. Tap the highlight to remove it.');
+  };
+  const removeHighlight = (s: string) => {
+    saveHighlights(highlights.filter(h => h.toLowerCase() !== s.toLowerCase()));
+    notify('Highlight removed.');
+  };
+
+  const isSaved = favorites.some(f => f.id === devotional.id);
+  const toggleSaved = () => {
+    if (isSaved) {
+      setFavorites(prev => prev.filter(f => f.id !== devotional.id));
+      notify('Removed from your saved devotionals.');
+    } else {
+      const entry: SavedDevotional = { ...devotional };
+      setFavorites(prev => [...prev, entry]);
+      notify('Saved. You can read it later, even offline.');
+    }
+  };
+
+  const share = async () => {
+    const url = `${window.location.origin}/?id=${encodeURIComponent(devotional.id)}`;
+    const data = { title: devotional.title, text: devotional.scripture ? `${devotional.title} · ${devotional.scripture}` : devotional.title, url };
+    if (navigator.share) {
+      try {
+        await navigator.share(data);
+      } catch {
+        // Cancelled by the reader.
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      notify('Link copied.');
+    } catch {
+      notify('Could not copy the link.');
+    }
+  };
+
+  // Arrow keys move between days; edge swipes do the same on touch screens.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || el.closest('input, textarea, select, [contenteditable="true"], dialog[open]')) return;
+      if (e.key === 'ArrowLeft' && older) router.push(hrefFor(older.id));
+      if (e.key === 'ArrowRight' && newer) router.push(hrefFor(newer.id));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [older, newer, router, hrefFor]);
+
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    // Only swipes that start at the screen edge, so selecting text never changes the day.
+    touch.current = t.clientX <= 32 || t.clientX >= window.innerWidth - 32 ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || (window.getSelection()?.toString().trim().length ?? 0) > 0) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx > 0 && older) router.push(hrefFor(older.id));
+    if (dx < 0 && newer) router.push(hrefFor(newer.id));
+  };
+
+  // ── Content blocks, and which one the narration is reading ──
+  const passage = translations.find(t => t.translation === translation && t.verseText?.trim()) ?? translations.find(t => t.verseText?.trim());
+  const verseLines = useMemo(() => (passage?.verseText.trim().split('\n').filter(l => l.trim()) ?? []), [passage]);
+  const body = useMemo(() => paragraphs(devotional.content), [devotional.content]);
+  const prayer = useMemo(() => paragraphs(devotional.prayer), [devotional.prayer]);
+
+  const blocks = useMemo<Block[]>(
+    () => [
+      ...verseLines.map((l, index) => ({ section: 'SCRIPTURE' as const, index, norm: normalize(l.replace(/^\d+\s+/, '')) })),
+      ...devotional.reflectionQuestions.map((q, index) => ({ section: 'REFLECTION' as const, index, norm: normalize(q) })),
+      ...body.map((p, index) => ({ section: 'EXPOSITION' as const, index, norm: normalize(p) })),
+      ...prayer.map((p, index) => ({ section: 'PRAYER' as const, index, norm: normalize(p) })),
+    ],
+    [verseLines, devotional.reflectionQuestions, body, prayer]
+  );
+
+  const listening = audio.hasInteracted && !playerClosed;
+  const nowSection = listening ? audio.sections[audio.currentSectionIndex]?.section : undefined;
+  const sentence = listening ? audio.sections[audio.currentSectionIndex]?.sentences?.[audio.currentSentenceIndex]?.text : undefined;
+  const now = useMemo(() => {
+    if (!nowSection || !sentence) return null;
+    const probe = normalize(sentence).slice(0, 48);
+    if (probe.length < 8) return null;
+    const hit = blocks.find(b => b.section === nowSection && b.norm.includes(probe));
+    return hit ? `${hit.section}:${hit.index}` : null;
+  }, [blocks, nowSection, sentence]);
+
+  // Bring the paragraph being read into view if it has scrolled away, unless
+  // the reader turned auto-scroll off in the read-along settings.
+  useEffect(() => {
+    if (!now || !audio.isPlaying || !audio.settings.autoScroll || audio.isFullPlayerOpen) return;
+    const el = document.querySelector<HTMLElement>(`[data-block="${now}"]`);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 80 || r.bottom > window.innerHeight - 200) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }, [now, audio.isPlaying, audio.settings.autoScroll, audio.isFullPlayerOpen]);
+
+  const at = (section: Block['section'], index: number) => ({
+    'data-block': `${section}:${index}`,
+    'data-now': now === `${section}:${index}` ? 'true' : undefined,
+  });
+
+  const rich = useCallback(
+    (s: string) => <RichText text={s} highlights={highlights} onReference={r => lookup(r, devotional.title)} onRemoveHighlight={removeHighlight} />,
+    // removeHighlight closes over highlights, which is already a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [highlights, lookup, devotional.title]
+  );
+
+  const sectionHead = (id: string, label: string, section: string, extra?: React.ReactNode) => (
+    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+      <h2 id={id} className="r-rubric">{label}</h2>
+      {nowSection === section && audio.isPlaying ? <NowReadingTag /> : extra}
+    </div>
+  );
+
+  const readStyle = {
+    ['--r-size' as string]: `${text.size}px`,
+    ['--r-face' as string]: text.face === 'sans' ? 'var(--r-sans)' : 'var(--r-serif)',
+  } as React.CSSProperties;
+
+  const actionBtn = 'flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 text-[13px] font-medium text-r-ink';
+
+  return (
+    <ReaderShell
+      announcement={announcement}
+      center={<DayNav devotional={devotional} older={older} newer={newer} hrefFor={hrefFor} />}
+      phoneCenter={<DayNav devotional={devotional} older={older} newer={newer} hrefFor={hrefFor} compact />}
+      actions={
+        <>
+          <ListenButton className={iconButton} />
+          <div className="relative">
+            <button type="button" className={`${iconButton} font-r-serif text-[17px]`} aria-label="Text size, typeface and page colour" aria-expanded={textOpen} onClick={() => setTextOpen(o => !o)}>
+              Aa
+            </button>
+            <Popover open={textOpen} onClose={() => setTextOpen(false)} label="Text settings">
+              <TextSettings {...text} />
+            </Popover>
+          </div>
+          <button type="button" className={iconButton} aria-label="Look up a passage" onClick={() => lookup()}>
+            <Search size={18} aria-hidden="true" />
+          </button>
+        </>
+      }
+      bottomBar={
+        <>
+          {!playerClosed && <NowPlaying onClose={() => setPlayerClosed(true)} />}
+          <FullPlayer fontTheme={text.face} />
+          <nav aria-label="Devotional actions" className="r-material fixed inset-x-0 bottom-0 z-30 flex border-t border-r-rule px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+            {audio.hasAudio && (
+              <button type="button" className={`${actionBtn} ${listening ? 'text-r-gold-ink' : ''}`} onClick={audio.isPlaying ? audio.pause : audio.play} aria-pressed={audio.isPlaying}>
+                <ListenGlyph playing={audio.isPlaying} />
+                {audio.isPlaying ? 'Pause' : 'Listen'}
+              </button>
+            )}
+            <div className="relative flex flex-1">
+              <button type="button" className={actionBtn} aria-expanded={textOpenPhone} onClick={() => setTextOpenPhone(o => !o)}>
+                <span className="font-r-serif text-[19px] leading-[22px]" aria-hidden="true">Aa</span>
+                Text
+              </button>
+              <Popover open={textOpenPhone} onClose={() => setTextOpenPhone(false)} label="Text settings">
+                <TextSettings {...text} />
+              </Popover>
+            </div>
+            <button type="button" className={actionBtn} onClick={toggleSaved} aria-pressed={isSaved}>
+              <Bookmark key={String(isSaved)} size={22} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} className={isSaved ? 'r-bump' : ''} />
+              {isSaved ? 'Saved' : 'Save'}
+            </button>
+            <button type="button" className={actionBtn} onClick={share}>
+              <Share size={22} aria-hidden="true" />
+              Share
+            </button>
+          </nav>
+        </>
+      }
+    >
+      <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="px-6 pb-[calc(96px+env(safe-area-inset-bottom))] pt-8 md:px-8 md:pb-16 md:pt-[72px]">
+        <article
+          // Keyed by day so the opening lines settle in again on each new devotional.
+          key={devotional.id}
+          className="mx-auto"
+          // Large sizes get a wider column so lines don't get too short, and
+          // numbers move into a gutter instead of hanging off the edge.
+          style={{ ...readStyle, maxWidth: text.size >= 24 ? 760 : 640 }}
+          data-large={text.size >= 24 || undefined}
+          aria-labelledby="dev-title"
+        >
+          {scheduledFor && (
+            <p className="mb-8 rounded-lg border border-r-rule-2 bg-r-wash px-4 py-3 text-[14px] text-r-ink">
+              Preview. This devotional goes live on {formatScheduleStamp(scheduledFor)}. Only signed-in admins can see it until then.
+            </p>
+          )}
+          <header className="mb-10 md:mb-14">
+            <h1 id="dev-title" className="r-title r-rise mb-3 font-r-serif font-medium leading-[1.15] tracking-[-0.015em] text-balance md:leading-[1.12]">
+              {devotional.title}
+            </h1>
+            <p className="r-meta r-rise r-rise-1 tnum flex flex-wrap items-center gap-x-3.5 gap-y-1 text-r-ink-2">
+              {devotional.scripture && <span>{passage?.reference || devotional.scripture}</span>}
+              <span aria-hidden="true" className="text-r-rule-2">·</span>
+              <span>{readingMinutes(devotional)} min read</span>
+              {audio.hasAudio && (
+                <>
+                  <span aria-hidden="true" className="hidden text-r-rule-2 md:inline">·</span>
+                  <ListenButton className="-ml-2 hidden h-9 items-center gap-2 rounded-lg px-2 font-medium text-r-gold-ink hover:bg-r-wash md:inline-flex" />
+                </>
+              )}
+            </p>
+          </header>
+
+          <div className="r-read r-rise r-rise-2" data-highlightable>
+            {devotional.scripture && (
+              <section aria-labelledby="s-passage">
+                {sectionHead(
+                  's-passage',
+                  'The Passage',
+                  'SCRIPTURE',
+                  available.length > 1 ? (
+                    <div role="group" aria-label="Translation" className="-mr-2 flex gap-0.5 font-r-sans">
+                      {available.map(t => (
+                        <button
+                          key={t}
+                          type="button"
+                          aria-pressed={t === (passage?.translation ?? translation)}
+                          onClick={() => chooseTranslation(t)}
+                          className={`h-9 rounded-md px-2.5 text-[13px] font-medium tracking-[0.04em] ${t === (passage?.translation ?? translation) ? 'bg-r-seg text-r-ink' : 'text-r-ink-2 hover:text-r-ink'}`}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  ) : undefined
+                )}
+                {verseLines.length === 0 ? (
+                  <p className="font-r-sans text-[15px] text-r-ink-2">
+                    The text of {devotional.scripture} isn’t available here yet.{' '}
+                    <button type="button" className="font-medium text-r-gold-ink underline underline-offset-4" onClick={() => lookup(devotional.scripture, devotional.title)}>
+                      Open the passage
+                    </button>
+                  </p>
+                ) : (
+                  verseLines.map((line, i) => {
+                    const m = line.match(/^(\d+)\s+(.*)$/);
+                    return m ? (
+                      <p key={i} className="r-hang r-verse !mb-[0.55em]" {...at('SCRIPTURE', i)}>
+                        <span className="r-num">{m[1]}</span>
+                        {rich(m[2])}
+                      </p>
+                    ) : (
+                      <p key={i} className="font-r-sans text-[0.8em] font-medium text-r-ink-2" {...at('SCRIPTURE', i)}>{line}</p>
+                    );
+                  })
+                )}
+              </section>
+            )}
+
+            {devotional.reflectionQuestions.length > 0 && (
+              <>
+                <hr className="r-orn" />
+                <section aria-labelledby="s-questions">
+                  {sectionHead('s-questions', 'Reflect & Apply', 'REFLECTION')}
+                  <ol className="m-0 list-none p-0">
+                    {devotional.reflectionQuestions.map((q, i) => (
+                      <li key={i} className="r-hang r-q mb-[0.9em]" {...at('REFLECTION', i)}>
+                        <span className="r-num" aria-hidden="true">{i + 1}.</span>
+                        {rich(q)}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              </>
+            )}
+
+            {body.length > 0 && (
+              <>
+                <hr className="r-orn" />
+                <section aria-labelledby="s-word">
+                  {sectionHead('s-word', 'Today’s Word', 'EXPOSITION')}
+                  {body.map((p, i) => (
+                    <p key={i} {...at('EXPOSITION', i)}>{rich(p)}</p>
+                  ))}
+                </section>
+              </>
+            )}
+
+            {prayer.length > 0 && (
+              <>
+                <hr className="r-orn" />
+                <section aria-labelledby="s-prayer">
+                  {sectionHead('s-prayer', 'Prayer', 'PRAYER')}
+                  {prayer.map((p, i) => (
+                    <p key={i} className="italic" {...at('PRAYER', i)}>{rich(p)}</p>
+                  ))}
+                </section>
+              </>
+            )}
+          </div>
+
+          <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-r-rule py-4">
+            <span className="text-[14px] text-r-ink-2">
+              {streak >= 2 ? `You’ve read ${streak} days in a row.` : 'Thank you for reading today.'}
+            </span>
+            <div className="-mr-2.5 hidden gap-0.5 md:flex">
+              <button type="button" className={iconButton} onClick={toggleSaved} aria-pressed={isSaved}>
+                <Bookmark key={String(isSaved)} size={17} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} className={isSaved ? 'r-bump' : ''} /> {isSaved ? 'Saved' : 'Save'}
+              </button>
+              <button type="button" className={iconButton} onClick={share}>
+                <Share size={17} aria-hidden="true" /> Share
+              </button>
+            </div>
+          </div>
+
+          <nav aria-label="Other days" className="mt-6 flex flex-wrap justify-between gap-4">
+            {older ? (
+              <Link href={hrefFor(older.id)} className="group flex flex-[1_1_240px] flex-col gap-1 py-3 text-r-ink no-underline">
+                <span className="text-[14px] text-r-ink-2">← {weekday(older.createdTime)}</span>
+                <span className="font-r-serif text-[18px] group-hover:underline group-hover:underline-offset-4">{older.title}</span>
+              </Link>
+            ) : (
+              <span className="flex-[1_1_240px]" />
+            )}
+            {newer ? (
+              <Link href={hrefFor(newer.id)} className="group flex flex-[1_1_240px] flex-col gap-1 py-3 text-right text-r-ink no-underline">
+                <span className="text-[14px] text-r-ink-2">{weekday(newer.createdTime)} →</span>
+                <span className="font-r-serif text-[18px] group-hover:underline group-hover:underline-offset-4">{newer.title}</span>
+              </Link>
+            ) : (
+              <div className="flex flex-[1_1_240px] flex-col gap-1 py-3 text-right">
+                <span className="text-[14px] text-r-ink-2">Tomorrow</span>
+                <span className="font-r-serif text-[18px] italic text-r-ink-2">Arrives in the morning</span>
+              </div>
+            )}
+          </nav>
+
+          {devotional.permalinkUrl && (
+            <p className="mt-6 text-[14px] text-r-ink-2">
+              <a href={devotional.permalinkUrl} target="_blank" rel="noreferrer" className="text-r-ink-2 underline underline-offset-4 hover:text-r-ink">
+                See the original post on Facebook
+              </a>
+            </p>
+          )}
+        </article>
+      </div>
+      <SelectionMenu onHighlight={addHighlight} title={devotional.title} />
+    </ReaderShell>
+  );
+}
+
+function ListenGlyph({ playing }: { playing: boolean }) {
+  return playing ? (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+  ) : (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+  );
+}
+
+/** The reading page for one devotional, with narration when it has audio. */
+export default function Reader(props: ReaderProps) {
+  return (
+    <ReaderProviders>
+      <AudioPlayerProvider devotionalId={props.devotional.id}>
+        <ReaderBody {...props} />
+      </AudioPlayerProvider>
+    </ReaderProviders>
+  );
+}

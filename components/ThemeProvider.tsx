@@ -23,13 +23,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("admin-theme", nextTheme);
-    
-    document.documentElement.classList.add("theme-transition");
-    document.documentElement.classList.remove("light", "dark");
-    document.documentElement.classList.add(nextTheme);
-    document.documentElement.style.setProperty('color-scheme', nextTheme);
+    const apply = () => {
+      setTheme(nextTheme);
+      localStorage.setItem("admin-theme", nextTheme);
+      document.documentElement.classList.remove("light", "dark");
+      document.documentElement.classList.add(nextTheme);
+      document.documentElement.style.setProperty('color-scheme', nextTheme);
+    };
+    // A soft cross-fade of the whole page where the browser can do it.
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      doc.startViewTransition(apply);
+    } else {
+      document.documentElement.classList.add("theme-transition");
+      apply();
+    }
   };
 
   return (

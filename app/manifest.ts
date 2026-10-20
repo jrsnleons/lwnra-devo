@@ -2,13 +2,25 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/',
     name: 'LWNRA Devotionals',
     short_name: 'LWNRA Devo',
     description: 'Daily reflection and devotionals from Living Word NRA',
     start_url: '/',
+    scope: '/',
     display: 'standalone',
-    background_color: '#faf8f4',
-    theme_color: '#141310',
+    display_override: ['standalone', 'minimal-ui'],
+    // Matches the light reading page, so the title bar and splash screen
+    // blend into the page instead of showing a dark band.
+    background_color: '#fbfaf7',
+    theme_color: '#fbfaf7',
+    categories: ['books', 'lifestyle', 'education'],
+    lang: 'en-PH',
+    shortcuts: [
+      { name: 'Today’s devotional', short_name: 'Today', url: '/', icons: [{ src: '/icons/icon-96.png', sizes: '96x96', type: 'image/png' }] },
+      { name: 'All devotionals', short_name: 'All', url: '/archive', icons: [{ src: '/icons/icon-96.png', sizes: '96x96', type: 'image/png' }] },
+      { name: 'Saved devotionals', short_name: 'Saved', url: '/archive?tab=saved', icons: [{ src: '/icons/icon-96.png', sizes: '96x96', type: 'image/png' }] },
+    ],
     icons: [
       {
         src: "/icons/icon-512.png",
@@ -65,14 +77,12 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "maskable"
       }
     ],
+    // Shown in the install sheet on Android and desktop Chrome.
     screenshots: [
-      {
-        src: "/screenshots/home-mobile.png",
-        sizes: "390x844",
-        type: "image/png" as const,
-        form_factor: "narrow",
-        label: "Daily Devotional View",
-      },
+      { src: '/screenshots/reader-phone.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Today’s devotional' },
+      { src: '/screenshots/reader-phone-dark.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'A dark page for evening reading' },
+      { src: '/screenshots/archive-phone.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Every past devotional' },
+      { src: '/screenshots/reader-wide.png', sizes: '1280x800', type: 'image/png', form_factor: 'wide', label: 'Today’s devotional' },
     ],
   }
 }

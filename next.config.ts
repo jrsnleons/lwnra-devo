@@ -7,7 +7,8 @@ const withPWA = withPWAInit({
   register: true,
   cacheOnFrontEndNav: true,
   aggressiveFrontEndNavCaching: true,
-  reloadOnOnline: true,
+  // Reloading when the connection returns would throw a reader off their place.
+  reloadOnOnline: false,
   fallbacks: {
     document: "/~offline",
   },

@@ -1,0 +1,289 @@
+/*
+ * Reading site tokens. Light is a warm paper; dark is a low-glare candlelight
+ * brown rather than black. Every pair keeps body text above 7:1 and secondary
+ * text above 4.5:1. Scoped to .reader so the admin never inherits it.
+ */
+:root {
+  --r-bg: #fbfaf7;
+  --r-raised: #fffefb;
+  --r-ink: #2b2620;
+  --r-ink-2: #6a5f53;
+  --r-rule: #e8e2d8;
+  --r-rule-2: #d6ccbc;
+  --r-gold: #c9a96e;
+  --r-gold-ink: #7f5d22;
+  --r-wash: #f1ece3;
+  --r-seg: #efe9df;
+  --r-now: #f6eedd;
+  --r-mark: rgba(201, 169, 110, 0.3);
+  --r-on-gold: #2b2620;
+}
+
+:root.dark {
+  --r-bg: #1a1714;
+  --r-raised: #24201b;
+  --r-ink: #ebe3d6;
+  --r-ink-2: #a89c8b;
+  --r-rule: #332d26;
+  --r-rule-2: #4a4137;
+  --r-gold: #c9a96e;
+  --r-gold-ink: #d2b47c;
+  --r-wash: #2a251f;
+  --r-seg: #332d26;
+  --r-now: #2c261d;
+  --r-mark: rgba(201, 169, 110, 0.32);
+  --r-on-gold: #1a1714;
+}
+
+@theme inline {
+  --color-r-bg: var(--r-bg);
+  --color-r-raised: var(--r-raised);
+  --color-r-ink: var(--r-ink);
+  --color-r-ink-2: var(--r-ink-2);
+  --color-r-rule: var(--r-rule);
+  --color-r-rule-2: var(--r-rule-2);
+  --color-r-gold: var(--r-gold);
+  --color-r-gold-ink: var(--r-gold-ink);
+  --color-r-wash: var(--r-wash);
+  --color-r-seg: var(--r-seg);
+  --color-r-now: var(--r-now);
+  --color-r-mark: var(--r-mark);
+  --color-r-on-gold: var(--r-on-gold);
+  --font-r-sans: var(--r-sans);
+  --font-r-serif: var(--r-serif);
+}
+
+body:has(.reader) { background: var(--r-bg); }
+
+.reader {
+  /* Defined here, not on :root, because next/font sets its variables on this element. */
+  --r-sans: var(--font-reader-sans), system-ui, sans-serif;
+  --r-serif: var(--font-reader-serif), Georgia, serif;
+  background: var(--r-bg);
+  color: var(--r-ink);
+  font-family: var(--r-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.reader ::selection { background: var(--r-mark); }
+.reader :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--r-gold);
+  outline-offset: 2px;
+}
+.reader :where(p, h1, h2, h3, li) { text-wrap: pretty; }
+.reader .tnum { font-variant-numeric: tabular-nums; }
+
+/* The reading column. --r-size is set from the reader's text size setting. */
+.reader .r-read {
+  font-family: var(--r-face, var(--r-serif));
+  font-size: var(--r-size, 19px);
+  line-height: 1.68;
+  font-optical-sizing: auto;
+}
+.reader .r-read p { margin: 0 0 1.05em; }
+/* Large print needs less air between lines to keep words together. */
+.reader article[data-large] .r-read { line-height: 1.5; }
+
+/* Title, meta line and section heads grow with the reader's text size, so a
+   large setting enlarges the whole page and not just the paragraphs. */
+.reader .r-title { font-size: min(calc(var(--r-size, 19px) * 1.7), 48px); }
+.reader .r-meta { font-size: max(15px, calc(var(--r-size, 19px) * 0.8)); }
+@media (min-width: 768px) {
+  .reader .r-title { font-size: min(calc(var(--r-size, 19px) * 2.1), 64px); }
+}
+
+/* Section heads: small caps in gold ink, the "rubric" of a printed devotional. */
+.reader .r-rubric {
+  margin: 0;
+  font-family: var(--r-serif);
+  font-size: max(17px, calc(var(--r-size, 19px) * 0.9));
+  font-weight: 500;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.09em;
+  color: var(--r-gold-ink);
+}
+
+/* Verse and question numbers hang in the left margin on wide screens and sit
+   in a narrow gutter on phones, so the text edge stays straight. */
+.reader .r-hang { position: relative; padding-left: max(26px, 1.4em); }
+.reader .r-hang > .r-num {
+  position: absolute;
+  left: 0;
+  width: max(18px, 1.1em);
+  text-align: right;
+  font-family: var(--r-sans);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--r-gold-ink);
+}
+.reader .r-verse > .r-num { top: 0.5em; font-size: max(12px, 0.6em); line-height: 1; }
+.reader .r-q > .r-num { font-size: 0.8em; line-height: 2.1; }
+@media (min-width: 768px) {
+  .reader article:not([data-large]) .r-hang { padding-left: 0; }
+  .reader article:not([data-large]) .r-hang > .r-num { left: -2.4em; width: 1.8em; }
+  .reader article:not([data-large]) .r-verse > .r-num { font-size: 13px; }
+}
+
+.reader .r-orn {
+  border: 0;
+  height: 12px;
+  width: 66px;
+  margin: 48px auto;
+  background: radial-gradient(circle, var(--r-gold) 2px, transparent 2.5px) center / 22px 12px repeat-x;
+}
+
+.reader mark.r-hl {
+  background: var(--r-mark);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+  cursor: pointer;
+}
+
+/* The paragraph the narration is reading. */
+.reader [data-now="true"] {
+  background: var(--r-now);
+  box-shadow: 0 0 0 10px var(--r-now);
+  border-radius: 2px;
+}
+
+/* Seek bar: gold up to the playhead (--p), the rule colour after it. */
+.r-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.r-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--r-gold) var(--p, 0%), var(--r-rule-2) var(--p, 0%));
+}
+.r-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--r-gold) var(--p, 0%), var(--r-rule-2) var(--p, 0%));
+}
+.r-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--r-gold);
+  border: 2px solid var(--r-raised);
+}
+.r-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--r-gold);
+  border: 2px solid var(--r-raised);
+}
+
+/* ── Material and motion ──────────────────────────────────────────────────
+   Quiet, physical motion: things settle into place with a soft deceleration
+   and nothing moves just for show. Everything here switches off with the
+   system's Reduce Motion setting (bottom of the file). */
+.reader {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+html:has(.reader) { scroll-padding-top: 88px; }
+
+/* Bars that float over the page: frosted, so the words show faintly through.
+   The material sits on a layer behind the bar rather than on the bar itself,
+   so sheets that open from inside it can still cover the whole screen. Not
+   every browser blurs through that layer, so it is opaque enough to read
+   cleanly either way. */
+.reader .r-material::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--r-bg) 92%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* A bar holding an open sheet comes forward, so the sheet's dimmed backdrop
+   covers the other bar too. */
+.reader .r-header:has([role='dialog']),
+.reader nav:has([role='dialog']) { z-index: 50; }
+
+/* The header's hairline fades in once the page scrolls under it, and a thin
+   gold line along it shows how far through the devotional you are. */
+.reader .r-header { border-bottom: 1px solid var(--r-rule); }
+.reader .r-progress { display: none; }
+@supports (animation-timeline: scroll()) {
+  .reader .r-header {
+    animation: r-hairline linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 40px;
+  }
+  .reader .r-progress {
+    display: block;
+    position: absolute;
+    inset: auto 0 -1px 0;
+    height: 2px;
+    background: var(--r-gold);
+    transform-origin: left;
+    animation: r-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes r-hairline { from { border-bottom-color: transparent; } to { border-bottom-color: var(--r-rule); } }
+@keyframes r-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@keyframes r-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes r-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes r-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes r-drop { from { opacity: 0; transform: translateY(-6px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes r-zoom { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes r-toast { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes r-bump { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+@keyframes r-breathe { 0%, 100% { opacity: 0.6; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1); } }
+
+/* A page's opening lines arrive one after another. */
+.reader .r-rise { animation: r-rise 700ms var(--ease-out) both; }
+.reader .r-rise-1 { animation-delay: 70ms; }
+.reader .r-rise-2 { animation-delay: 150ms; }
+.reader .r-breathe { animation: r-breathe 3.6s ease-in-out infinite; }
+.reader .r-bump { animation: r-bump 420ms var(--ease-spring); }
+.reader .r-fade { animation: r-fade 240ms ease-out both; }
+
+/* Sheets rise from the bottom on phones; panels drop from their button on wide screens. */
+.reader .r-sheet { animation: r-sheet 460ms var(--ease-out) both; }
+.reader dialog[open] { animation: r-sheet 460ms var(--ease-out) both; }
+.reader dialog[open]::backdrop { animation: r-fade 300ms ease-out both; }
+@media (min-width: 768px) {
+  .reader .r-sheet { animation: r-drop 220ms var(--ease-out) both; transform-origin: top right; }
+  .reader dialog[open] { animation: r-zoom 260ms var(--ease-out) both; }
+}
+.reader .r-toast { animation: r-toast 420ms var(--ease-spring) both; }
+
+/* Buttons give a little under a finger, like a real key. */
+.reader button,
+.reader .r-tap {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-out);
+}
+.reader button:not(:disabled):active,
+.reader .r-tap:active { transform: scale(0.96); transition-duration: 80ms; }
+
+/* Calendar days and list rows lift slightly under the pointer. */
+@media (hover: hover) {
+  .reader .r-lift { transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out), background-color 160ms; }
+  .reader .r-lift:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(43, 38, 32, 0.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader .r-progress { display: none; }
+  .reader .r-header { animation: none; }
+  .reader *, .reader *::before, .reader *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { buildAudioSections } from '@/lib/services/audioScriptBuilder';
 
 export async function GET(
   _req: NextRequest,
@@ -21,6 +22,12 @@ export async function GET(
         title: true,
         audioStatus: true,
         audioVoiceId: true,
+        scripture: true,
+        verses: true,
+        reflectionQuestions: true,
+        content: true,
+        prayer: true,
+        scriptOverrides: true,
         audioSections: {
           orderBy: { sectionIndex: 'asc' },
           select: {
@@ -30,6 +37,7 @@ export async function GET(
             audioDuration: true,
             audioUrl: true,
             voiceId: true,
+            modelId: true,
             errorMessage: true,
             generatedAt: true,
             scriptText: true,
@@ -45,10 +53,18 @@ export async function GET(
       );
     }
 
+    // A section is stale when the script it was generated from no longer
+    // matches what the devotional's current text would produce.
+    const current = new Map(
+      buildAudioSections(devotional, devotional.scriptOverrides as Record<string, string> | null)
+        .map((s) => [s.section, s.scriptText])
+    );
+
     // Calculate character counts from scriptText
     const sections = devotional.audioSections.map((s) => ({
       ...s,
       characters: s.scriptText?.length ?? 0,
+      isStale: s.status === 'READY' && current.has(s.section as never) && current.get(s.section as never) !== s.scriptText,
       scriptText: undefined, // Don't leak full scripts in status endpoint
     }));
 

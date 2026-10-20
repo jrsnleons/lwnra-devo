@@ -31,7 +31,7 @@ function renderWords(
     const isWord = /[a-zA-Z0-9'’-]/.test(token);
     if (!isWord) {
       return (
-        <span key={tokenIdx} className="text-[#c9a96e]/70">
+        <span key={tokenIdx} className="text-r-ink-2">
           {token}
         </span>
       );
@@ -49,11 +49,11 @@ function renderWords(
     // stay full gold, upcoming words dim. The active word optionally brightens.
     const colorClass = isWordActive
       ? showColor
-        ? 'text-[#2a2520] dark:text-[#fdfbf7]'
-        : 'text-[#c9a96e]'
+        ? 'text-r-gold-ink'
+        : 'text-r-ink'
       : isWordPast
-      ? 'text-[#c9a96e]'
-      : 'text-[#c9a96e]/40';
+      ? 'text-r-ink'
+      : 'text-r-ink-2';
 
     return (
       <span
@@ -112,7 +112,7 @@ export default function SentenceScroller({
 
   if (!sentences || sentences.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center text-neutral-500 font-sans text-xs italic">
+      <div className="flex-1 flex items-center justify-center text-r-ink-2 text-[14px]">
         No script alignment text available for sync.
       </div>
     );
@@ -127,7 +127,7 @@ export default function SentenceScroller({
         ref={containerRef}
         className="flex-1 relative overflow-y-auto px-6 py-8 scrollbar-none"
       >
-        <p className="font-serif text-base sm:text-lg leading-loose text-[#3a3530] dark:text-[#f5f0e8]">
+        <p className="text-[18px] leading-loose text-r-ink">
           {sentences.map((sent, index) => {
             const isActive = index === currentSentenceIndex;
             return (
@@ -139,7 +139,7 @@ export default function SentenceScroller({
                 onClick={() => onSentenceClick?.(sent.startTime)}
                 className={`cursor-pointer transition-colors duration-300 rounded-[3px] ${
                   lineHighlight && isActive
-                    ? 'bg-[#c9a96e]/15 box-decoration-clone px-0.5'
+                    ? 'bg-r-mark box-decoration-clone px-0.5'
                     : ''
                 }`}
               >
@@ -179,11 +179,9 @@ export default function SentenceScroller({
           // position.
           const lineClass = lineHighlight
             ? isActive
-              ? 'text-[#c9a96e] opacity-100'
-              : isPast
-              ? 'text-neutral-500 opacity-40'
-              : 'text-neutral-400 opacity-60'
-            : 'text-neutral-500 dark:text-neutral-300 opacity-80';
+              ? 'text-r-ink'
+              : 'text-r-ink-2'
+            : 'text-r-ink';
 
           return (
             <button
@@ -192,7 +190,7 @@ export default function SentenceScroller({
                 sentenceRefs.current[index] = el;
               }}
               onClick={() => onSentenceClick && onSentenceClick(sent.startTime)}
-              className={`w-full text-center transition-all duration-500 ease-out select-none border-none bg-transparent block focus:outline-none cursor-pointer font-serif text-lg sm:text-xl ${lineClass}`}
+              className={`w-full text-center transition-all duration-500 ease-out select-none border-none bg-transparent block focus:outline-none cursor-pointer font-r-serif text-[19px] sm:text-[21px] ${lineClass}`}
               style={{ lineHeight: '1.7' }}
             >
               {isActive && wordHighlight !== 'off'

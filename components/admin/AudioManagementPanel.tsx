@@ -1,661 +1,360 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { Play, Pause, RotateCcw, Trash2, Edit3, Save, Loader2, Volume2, Sparkles, Check, AlertCircle } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Loader2, Pause, Play } from 'lucide-react';
+import { formatDuration } from '@/lib/admin/status';
+import { ConfirmDialog } from './editor/DevotionalEditor';
+import { btn, field, hint } from './ui';
+import { TTS_MODELS, modelName } from '@/lib/services/ttsModels';
+
+// Narration for one devotional, sized for the editor's side rail: generate,
+// listen to each part, fix a part's script, regenerate a single part.
 
 interface AudioSection {
   section: string;
-  sectionIndex: number;
   scriptText: string;
   characters: number;
   isOverridden: boolean;
-  status?: string;
-  audioDuration?: number;
-  audioUrl?: string;
-  errorMessage?: string | null;
+  status: string;
+  audioDuration: number;
+  audioUrl: string;
+  errorMessage: string | null;
+  isStale: boolean;
 }
 
-interface AudioManagementPanelProps {
+const SECTION_LABEL: Record<string, string> = {
+  INTRO: 'Introduction',
+  SCRIPTURE: 'Scripture',
+  REFLECTION: 'Questions',
+  EXPOSITION: 'Reflection',
+  PRAYER: 'Prayer',
+  OUTRO: 'Closing',
+};
+
+interface Props {
   devotionalId: string;
   title: string;
-  onToast: (msg: string, type: 'success' | 'error' | 'info') => void;
+  onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   onStatusChange?: () => void;
 }
 
-type Tab = 'script' | 'generate' | 'files';
-
-export default function AudioManagementPanel({
-  devotionalId,
-  title,
-  onToast,
-  onStatusChange,
-}: AudioManagementPanelProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('script');
+export default function AudioManagementPanel({ devotionalId, onToast, onStatusChange }: Props) {
   const [sections, setSections] = useState<AudioSection[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
   const [voiceId, setVoiceId] = useState('');
-  const [audioStatus, setAudioStatus] = useState<string | null>(null);
-  
-  // Voices dropdown pool
-  const [voices, setVoices] = useState<{ id: string; voiceId: string; name: string }[]>([]);
-
-  // Loading states
-  const [isLoading, setIsLoading] = useState(true);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [isSavingScript, setIsSavingScript] = useState(false);
-  
-  // Editor state
-  const [editingSection, setEditingSection] = useState<string | null>(null);
+  const [voices, setVoices] = useState<{ voiceId: string; name: string }[]>([]);
+  const [modelId, setModelId] = useState('');
+  const [defaults, setDefaults] = useState<{ modelId: string; voiceName: string | null } | null>(null);
+  const [madeWith, setMadeWith] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
+  const [savingScript, setSavingScript] = useState(false);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Playing preview state
-  const [playingUrl, setPlayingUrl] = useState<string | null>(null);
-  const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const [scriptRes, statusRes] = await Promise.all([
+        fetch(`/api/admin/audio/script/${encodeURIComponent(devotionalId)}`),
+        fetch(`/api/admin/audio/status/${encodeURIComponent(devotionalId)}`),
+      ]);
+      const scriptData = await scriptRes.json();
+      const statusData = await statusRes.json();
+      if (!scriptRes.ok || !statusRes.ok) {
+        onToast(scriptData.error || statusData.error || 'Could not load the audio for this devotional.', 'error');
+        return;
+      }
+      const byName = new Map<string, any>(statusData.sections.map((s: any) => [s.section, s]));
+      setStatus(statusData.audioStatus);
+      setVoiceId(v => v || statusData.voiceId || '');
+      setMadeWith(statusData.sections.find((s: any) => s.status === 'READY' && s.modelId)?.modelId ?? null);
+      setSections(scriptData.sections.map((s: any) => {
+        const st = byName.get(s.section);
+        return {
+          section: s.section,
+          scriptText: s.scriptText,
+          characters: s.characters,
+          isOverridden: s.isOverridden,
+          status: st?.status || 'PENDING',
+          audioDuration: st?.audioDuration || 0,
+          audioUrl: st?.audioUrl || '',
+          errorMessage: st?.errorMessage || null,
+          isStale: !!st?.isStale,
+        };
+      }));
+    } catch {
+      onToast('Could not reach the server to load audio.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [devotionalId, onToast]);
 
   useEffect(() => {
-    fetchInitialData();
-    fetchVoices();
+    load();
+    Promise.all([
+      fetch('/api/admin/audio/voices?includeInactive=false').then(r => (r.ok ? r.json() : { voices: [] })),
+      fetch('/api/admin/audio/settings').then(r => (r.ok ? r.json() : null)),
+    ])
+      .then(([v, s]) => {
+        const list: { voiceId: string; name: string }[] = v.voices || [];
+        setVoices(list);
+        if (s) setDefaults({ modelId: s.modelId, voiceName: list.find(x => x.voiceId === s.voiceId)?.name ?? null });
+      })
+      .catch(() => {});
     return () => {
-      if (audioEl) {
-        audioEl.pause();
-      }
+      audioRef.current?.pause();
+      if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, [devotionalId]);
+  }, [load]);
 
-  async function fetchInitialData() {
-    setIsLoading(true);
-    try {
-      // 1. Get scripts (Tab A)
-      const scriptRes = await fetch(`/api/admin/audio/script/${devotionalId}`);
-      const scriptData = await scriptRes.json();
-      
-      // 2. Get status (Tab B/C)
-      const statusRes = await fetch(`/api/admin/audio/status/${devotionalId}`);
-      const statusData = await statusRes.json();
-
-      if (scriptRes.ok && statusRes.ok) {
-        setAudioStatus(statusData.audioStatus);
-        setVoiceId(statusData.voiceId || '');
-
-        // Merge script text with status info
-        const statusMap = new Map<string, any>(statusData.sections.map((s: any) => [s.section, s]));
-        const merged: AudioSection[] = scriptData.sections.map((s: any) => {
-          const statusInfo = statusMap.get(s.section);
-          return {
-            ...s,
-            status: statusInfo?.status || 'PENDING',
-            audioDuration: statusInfo?.audioDuration || 0,
-            audioUrl: statusInfo?.audioUrl || '',
-            errorMessage: statusInfo?.errorMessage || null,
-          };
-        });
-
-        setSections(merged);
-      } else {
-        onToast(scriptData.error || 'Failed to load audio details', 'error');
-      }
-    } catch {
-      onToast('Network error loading audio configuration', 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  async function fetchVoices() {
-    try {
-      const res = await fetch('/api/admin/audio/voices?includeInactive=false');
-      const data = await res.json();
-      if (res.ok) {
-        setVoices(data.voices || []);
-      }
-    } catch {}
-  }
-
-  // Play preview handler
-  const handlePlayPreview = (url: string) => {
-    if (playingUrl === url && audioEl) {
-      audioEl.pause();
-      setPlayingUrl(null);
-      return;
-    }
-
-    if (audioEl) {
-      audioEl.pause();
-    }
-
-    const audio = new Audio(url);
-    audio.addEventListener('ended', () => {
-      setPlayingUrl(null);
-    });
-    audio.play().catch((err) => {
-      console.error('Audio preview playback failed:', err);
-      setPlayingUrl(null);
-    });
-    setAudioEl(audio);
-    setPlayingUrl(url);
-  };
-
-  // Editor Actions
-  const handleEditStart = (sec: AudioSection) => {
-    setEditingSection(sec.section);
-    setEditText(sec.scriptText);
-  };
-
-  const handleSaveScript = async (section: string) => {
-    setIsSavingScript(true);
-    try {
-      const res = await fetch(`/api/admin/audio/script/${devotionalId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          overrides: { [section]: editText },
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        onToast(`Saved script override for ${section}.`, 'success');
-        setEditingSection(null);
-        fetchInitialData();
-      } else {
-        onToast(data.error || 'Failed to save override', 'error');
-      }
-    } catch {
-      onToast('Network error saving script override', 'error');
-    } finally {
-      setIsSavingScript(false);
-    }
-  };
-
-  const handleResetScript = async (section: string) => {
-    if (!confirm(`Reset ${section} script back to auto-generated text? Your custom overrides will be lost.`)) {
-      return;
-    }
-    
-    setIsSavingScript(true);
-    try {
-      const res = await fetch(`/api/admin/audio/script/${devotionalId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          overrides: { [section]: '' }, // empty string removes override
-        }),
-      });
-
-      if (res.ok) {
-        onToast(`Reset script for ${section}.`, 'success');
-        fetchInitialData();
-      }
-    } catch {
-      onToast('Network error resetting script', 'error');
-    } finally {
-      setIsSavingScript(false);
-    }
-  };
-
-  // Generation Actions
-  const handleGenerateAll = async () => {
-    setIsGenerating(true);
-    try {
-      const res = await fetch('/api/admin/audio/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          devotionalId,
-          voiceId: voiceId || undefined,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        onToast('Audio generation triggered. Running in background.', 'info');
-        setAudioStatus('GENERATING');
-        
-        // Start polling status
-        pollStatus();
-      } else {
-        onToast(data.error || 'Failed to trigger generation', 'error');
-        setIsGenerating(false);
-      }
-    } catch {
-      onToast('Network error triggering audio generation', 'error');
-      setIsGenerating(false);
-    }
-  };
-
-  const handleRegenerateSection = async (section: string) => {
-    onToast(`Re-generating section ${section}...`, 'info');
-    try {
-      const res = await fetch('/api/admin/audio/regenerate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          devotionalId,
-          section,
-          voiceId: voiceId || undefined,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        onToast(`Regeneration triggered for ${section}.`, 'success');
-        pollStatus();
-      } else {
-        onToast(data.error || 'Regeneration failed', 'error');
-      }
-    } catch {
-      onToast('Network error triggering regeneration', 'error');
-    }
-  };
-
-  const handleDeleteAllAudio = async () => {
-    if (!confirm('Are you sure you want to delete ALL generated audio files for this devotional? This deletes the MP3s from R2 storage and resets the status.')) {
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/admin/audio/files?devotionalId=${devotionalId}`, {
-        method: 'DELETE',
-      });
-
-      if (res.ok) {
-        onToast('Deleted all audio files for this devotional.', 'success');
-        if (onStatusChange) onStatusChange();
-        fetchInitialData();
-      }
-    } catch {
-      onToast('Network error deleting files', 'error');
-    }
-  };
-
-  const handleDeleteSectionAudio = async (section: string) => {
-    if (!confirm(`Delete audio file for section "${section}"?`)) {
-      return;
-    }
-
-    try {
-      const res = await fetch(
-        `/api/admin/audio/files?devotionalId=${devotionalId}&section=${section}`,
-        { method: 'DELETE' }
-      );
-
-      if (res.ok) {
-        onToast(`Deleted audio file for section ${section}.`, 'success');
-        fetchInitialData();
-      }
-    } catch {
-      onToast('Network error deleting file', 'error');
-    }
-  };
-
-  // Status Polling Loop
-  const pollStatus = () => {
+  const poll = () => {
+    if (pollRef.current) clearInterval(pollRef.current);
     let attempts = 0;
-    const maxAttempts = 15; // poll for 45s (3s intervals)
-    
-    const interval = setInterval(async () => {
+    pollRef.current = setInterval(async () => {
       attempts++;
       try {
-        const res = await fetch(`/api/admin/audio/status/${devotionalId}`);
+        const res = await fetch(`/api/admin/audio/status/${encodeURIComponent(devotionalId)}`);
         const data = await res.json();
-        
-        if (res.ok) {
-          // Update status in view
-          setAudioStatus(data.audioStatus);
-          
-          setSections((prev) =>
-            prev.map((s) => {
-              const matching = data.sections.find((ds: any) => ds.section === s.section);
-              return matching
-                ? {
-                    ...s,
-                    status: matching.status,
-                    audioDuration: matching.audioDuration,
-                    audioUrl: matching.audioUrl,
-                    errorMessage: matching.errorMessage,
-                  }
-                : s;
-            })
-          );
-
-          if (data.audioStatus !== 'GENERATING' || attempts >= maxAttempts) {
-            clearInterval(interval);
-            setIsGenerating(false);
-            if (onStatusChange) onStatusChange();
-            if (data.audioStatus === 'READY') {
-              onToast('Audio generation completed successfully.', 'success');
-            } else if (data.audioStatus === 'FAILED') {
-              onToast('Some audio sections failed to generate.', 'error');
-            }
-          }
+        if (!res.ok) return;
+        setStatus(data.audioStatus);
+        if (data.audioStatus !== 'GENERATING' || attempts >= 40) {
+          clearInterval(pollRef.current!);
+          pollRef.current = null;
+          setGenerating(false);
+          await load();
+          onStatusChange?.();
+          if (data.audioStatus === 'READY') onToast('Narration is ready.', 'success');
+          else if (data.audioStatus === 'FAILED' || data.audioStatus === 'PARTIAL') onToast('Some parts did not finish. Try those parts again.', 'error');
         }
       } catch {
-        clearInterval(interval);
-        setIsGenerating(false);
+        // keep polling; a single dropped request is not a failure
       }
     }, 3000);
   };
 
-  const formatDuration = (sec?: number) => {
-    if (!sec) return '—';
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  const generateAll = async () => {
+    setGenerating(true);
+    try {
+      const res = await fetch('/api/admin/audio/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ devotionalId, voiceId: voiceId || undefined, modelId: modelId || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setStatus('GENERATING');
+      onToast('Narration started. It usually takes a minute or two.', 'info');
+      poll();
+    } catch (err) {
+      onToast(err instanceof Error && err.message ? err.message : 'Narration could not start.', 'error');
+      setGenerating(false);
+    }
   };
 
+  const regenerate = async (section: string) => {
+    setGenerating(true);
+    setSections(prev => prev.map(s => (s.section === section ? { ...s, status: 'GENERATING' } : s)));
+    try {
+      const res = await fetch('/api/admin/audio/regenerate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ devotionalId, section, voiceId: voiceId || undefined, modelId: modelId || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      onToast(`Generating the ${SECTION_LABEL[section]?.toLowerCase() ?? section} again.`, 'info');
+      poll();
+    } catch (err) {
+      onToast(err instanceof Error && err.message ? err.message : 'Could not start that part.', 'error');
+      setGenerating(false);
+      load();
+    }
+  };
+
+  const saveScript = async (section: string, text: string) => {
+    setSavingScript(true);
+    try {
+      const res = await fetch(`/api/admin/audio/script/${encodeURIComponent(devotionalId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ overrides: { [section]: text } }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      onToast(text ? 'Script saved. Generate that part again to hear it.' : 'Script reset to the devotional text.', 'success');
+      setEditing(null);
+      load();
+    } catch (err) {
+      onToast(err instanceof Error && err.message ? err.message : 'Could not save the script.', 'error');
+    } finally {
+      setSavingScript(false);
+    }
+  };
+
+  const deleteAll = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/audio/files?devotionalId=${encodeURIComponent(devotionalId)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      onToast('Deleted this devotional’s audio.', 'success');
+      setConfirmDelete(false);
+      await load();
+      onStatusChange?.();
+    } catch {
+      onToast('Could not delete the audio files.', 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const togglePlay = (url: string) => {
+    if (playing === url) {
+      audioRef.current?.pause();
+      setPlaying(null);
+      return;
+    }
+    audioRef.current?.pause();
+    const a = new Audio(url);
+    a.addEventListener('ended', () => setPlaying(null));
+    a.play().catch(() => {
+      setPlaying(null);
+      onToast('That file could not be played.', 'error');
+    });
+    audioRef.current = a;
+    setPlaying(url);
+  };
+
+  if (loading) {
+    return (
+      <p className="flex items-center gap-2 text-[14px] text-ink-2">
+        <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Loading audio…
+      </p>
+    );
+  }
+
+  const ready = sections.filter(s => s.status === 'READY');
+  const total = ready.reduce((n, s) => n + s.audioDuration, 0);
+  const hasAny = sections.some(s => s.audioUrl);
+  const staleParts = sections.filter(s => s.isStale);
+
+  const summary =
+    status === 'GENERATING' || generating ? 'Generating narration…'
+    : ready.length === sections.length && ready.length > 0 ? `${sections.length} parts · ${formatDuration(total)}${madeWith ? ` · ${modelName(madeWith)}` : ''}`
+    : ready.length > 0 ? `${ready.length} of ${sections.length} parts ready`
+    : 'No narration yet';
+
   return (
-    <div className="bg-[#0e0d0a] border border-[#2a251b] rounded p-6 space-y-6 mt-2 relative overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-[#c9a96e]/30 to-transparent" />
-      
-      {/* Title block */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h4 className="text-sm font-serif text-[#f0e8d8] font-normal flex items-center gap-2">
-            <Volume2 size={14} className="text-[#c9a96e]" />
-            Audio Narration Panel — &ldquo;{title}&rdquo;
-          </h4>
-          <p className="text-[10px] text-[#5a5550] font-sans mt-0.5">
-            Devotional ID: <span className="font-mono">{devotionalId}</span>
-          </p>
+    <div className="flex flex-col gap-4">
+      <p className="tnum text-[14px] text-ink" aria-live="polite">{summary}</p>
+
+      {staleParts.length > 0 && (
+        <p className="flex gap-2 rounded-md bg-attn-wash px-3 py-2.5 text-[13px] text-attn">
+          <AlertTriangle size={15} className="mt-0.5 flex-none" aria-hidden="true" />
+          {staleParts.length === sections.length
+            ? 'The text changed after this narration was made. Generate it again so listeners hear the current version.'
+            : `The text of ${staleParts.map(s => (SECTION_LABEL[s.section] ?? s.section).toLowerCase()).join(', ')} changed after it was narrated. Redo ${staleParts.length === 1 ? 'that part' : 'those parts'} so listeners hear the current version.`}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex min-w-0 basis-full flex-col gap-1.5">
+          <label htmlFor="voice" className="text-[13px] font-medium text-ink-2">Voice</label>
+          <select id="voice" value={voiceId} onChange={e => setVoiceId(e.target.value)} disabled={generating} className={`${field} h-9 py-0`}>
+            <option value="">{defaults?.voiceName ? `Default (${defaults.voiceName})` : 'Default (take turns)'}</option>
+            {voices.map(v => <option key={v.voiceId} value={v.voiceId}>{v.name}</option>)}
+          </select>
         </div>
-
-        <div className="flex items-center gap-3">
-          {/* Voice Selector */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-[#5a5550] font-sans text-[10px] uppercase">Voice:</span>
-            <select
-              value={voiceId}
-              onChange={(e) => setVoiceId(e.target.value)}
-              disabled={isGenerating}
-              className="bg-black/60 border border-[#2a251b] rounded px-2.5 py-1 text-xs text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]/50 disabled:opacity-50"
-            >
-              <option value="">Random voice from pool</option>
-              {voices.map((v) => (
-                <option key={v.voiceId} value={v.voiceId}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Trigger All */}
-          <button
-            onClick={handleGenerateAll}
-            disabled={isGenerating}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-sans font-semibold uppercase tracking-wider bg-[#c9a96e] hover:bg-[#b0925c] text-black disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
-          >
-            {isGenerating ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
-            {audioStatus === 'READY' ? 'Regenerate All' : 'Generate All'}
-          </button>
+        <div className="flex min-w-0 basis-full flex-col gap-1.5">
+          <label htmlFor="model" className="text-[13px] font-medium text-ink-2">Model</label>
+          <select id="model" value={modelId} onChange={e => setModelId(e.target.value)} disabled={generating} className={`${field} h-9 py-0`}>
+            <option value="">{defaults ? `Default (${modelName(defaults.modelId)})` : 'Default'}</option>
+            {TTS_MODELS.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
         </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-[#2a251b] text-[11px] font-sans font-medium">
-        <button
-          onClick={() => setActiveTab('script')}
-          className={`px-4 py-2 border-b-2 -mb-px transition-colors ${
-            activeTab === 'script'
-              ? 'border-[#c9a96e] text-[#c9a96e]'
-              : 'border-transparent text-[#5a5550] hover:text-[#a09080]'
-          }`}
-        >
-          Tab A: Script Editor
-        </button>
-        <button
-          onClick={() => setActiveTab('generate')}
-          className={`px-4 py-2 border-b-2 -mb-px transition-colors ${
-            activeTab === 'generate'
-              ? 'border-[#c9a96e] text-[#c9a96e]'
-              : 'border-transparent text-[#5a5550] hover:text-[#a09080]'
-          }`}
-        >
-          Tab B: Generation & Playback
-        </button>
-        <button
-          onClick={() => setActiveTab('files')}
-          className={`px-4 py-2 border-b-2 -mb-px transition-colors ${
-            activeTab === 'files'
-              ? 'border-[#c9a96e] text-[#c9a96e]'
-              : 'border-transparent text-[#5a5550] hover:text-[#a09080]'
-          }`}
-        >
-          Tab C: Files & Storage
+        <button type="button" onClick={generateAll} disabled={generating} className={btn(hasAny ? 'default' : 'primary')}>
+          {generating && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
+          {hasAny ? 'Regenerate all' : 'Generate'}
         </button>
       </div>
 
-      {/* Content area */}
-      {isLoading ? (
-        <div className="flex items-center justify-center py-10 text-[#5a5550]">
-          <Loader2 className="animate-spin text-[#c9a96e] mr-2" size={16} />
-          <span className="text-xs font-sans">Loading panel...</span>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* TAB A: SCRIPT EDITOR */}
-          {activeTab === 'script' && (
-            <div className="space-y-4 max-h-[400px] overflow-y-auto pr-1">
-              {sections.map((sec) => {
-                const isEditing = editingSection === sec.section;
-                return (
-                  <div
-                    key={sec.section}
-                    className="border border-[#1e1c18] rounded bg-black/20 p-4 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono bg-[#1c1a14] px-1.5 py-0.5 rounded text-[#8a7f72] border border-[#2c261e]/50">
-                          {sec.section}
-                        </span>
-                        {sec.isOverridden && (
-                          <span className="text-[9px] font-sans bg-amber-950/20 text-amber-500 border border-amber-900/10 px-1 rounded">
-                            Modified
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[9px] text-[#4a4540] font-sans">
-                        {sec.characters} characters
-                      </span>
-                    </div>
-
-                    {isEditing ? (
-                      <div className="space-y-2">
-                        <textarea
-                          value={editText}
-                          onChange={(e) => setEditText(e.target.value)}
-                          rows={4}
-                          className="w-full bg-black/60 border border-[#c9a96e]/30 rounded p-2.5 text-xs text-[#e8e0d0] font-sans focus:outline-none focus:border-[#c9a96e]"
-                        />
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => setEditingSection(null)}
-                            className="px-2.5 py-1 text-[10px] font-sans uppercase border border-[#2a251b] text-[#8a7f72] hover:text-[#e8e0d0] rounded transition-colors"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            onClick={() => handleSaveScript(sec.section)}
-                            disabled={isSavingScript}
-                            className="flex items-center gap-1 px-3 py-1 text-[10px] font-sans uppercase bg-[#c9a96e] text-black font-semibold rounded disabled:opacity-50 transition-colors"
-                          >
-                            {isSavingScript && <Loader2 size={9} className="animate-spin" />}
-                            Save Edits
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <p className="text-xs text-[#9a8f82] font-sans leading-relaxed whitespace-pre-wrap">
-                          {sec.scriptText}
-                        </p>
-                        <div className="flex justify-end items-center gap-2 pt-1 border-t border-[#1e1c18]/40">
-                          {sec.isOverridden && (
-                            <button
-                              onClick={() => handleResetScript(sec.section)}
-                              disabled={isSavingScript}
-                              className="flex items-center gap-1 px-2.5 py-1 text-[9px] font-sans uppercase text-[#5a5550] hover:text-red-400 transition-colors"
-                            >
-                              <RotateCcw size={10} /> Reset
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleEditStart(sec)}
-                            className="flex items-center gap-1 px-2.5 py-1 text-[9px] font-sans uppercase text-[#5a5550] hover:text-[#c9a96e] transition-colors"
-                          >
-                            <Edit3 size={10} /> Edit Script
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* TAB B: GENERATION & PLAYBACK */}
-          {activeTab === 'generate' && (
-            <div className="space-y-3">
-              <div className="border border-[#1e1c18] rounded overflow-hidden">
-                <table className="w-full text-left border-collapse font-sans text-xs">
-                  <thead>
-                    <tr className="bg-[#111009] border-b border-[#1e1c18] text-[#5a5550] uppercase tracking-wider text-[9px]">
-                      <th className="py-2.5 px-4 font-semibold">Section</th>
-                      <th className="py-2.5 px-4 font-semibold text-center">Status</th>
-                      <th className="py-2.5 px-4 font-semibold text-center">Duration</th>
-                      <th className="py-2.5 px-4 font-semibold text-center">Listen</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#1e1c18] text-[#9a8f82]">
-                    {sections.map((sec) => (
-                      <tr key={sec.section} className="hover:bg-black/10">
-                        <td className="py-3 px-4 font-mono font-semibold text-[#f0e8d8] text-[11px]">
-                          {sec.section}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <span
-                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] ${
-                              sec.status === 'READY'
-                                ? 'bg-emerald-950/40 text-emerald-400 border border-emerald-900/30'
-                                : sec.status === 'GENERATING'
-                                ? 'bg-amber-950/20 text-amber-500 border border-amber-900/10 animate-pulse'
-                                : sec.status === 'FAILED'
-                                ? 'bg-red-950/40 text-red-400 border border-red-900/30'
-                                : 'bg-black/40 border border-[#1e1c18] text-[#4a4540]'
-                            }`}
-                          >
-                            {sec.status === 'READY' && <Check size={10} />}
-                            {sec.status === 'GENERATING' && <Loader2 size={10} className="animate-spin" />}
-                            {sec.status === 'FAILED' && <AlertCircle size={10} />}
-                            {sec.status || 'PENDING'}
-                          </span>
-                          {sec.status === 'FAILED' && sec.errorMessage && (
-                            <div className="text-[9px] text-red-500/80 font-sans mt-0.5 leading-normal max-w-xs text-left mx-auto">
-                              {sec.errorMessage}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-center font-mono">
-                          {formatDuration(sec.audioDuration)}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          {sec.audioUrl ? (
-                            <button
-                              onClick={() => handlePlayPreview(sec.audioUrl!)}
-                              className={`p-1.5 rounded-full hover:bg-[#c9a96e]/10 hover:text-[#c9a96e] transition-all duration-200 ${
-                                playingUrl === sec.audioUrl ? 'text-[#c9a96e]' : 'text-[#5a5550]'
-                              }`}
-                            >
-                              {playingUrl === sec.audioUrl ? <Pause size={12} /> : <Play size={12} />}
-                            </button>
-                          ) : (
-                            <span className="text-[10px] text-[#3a3530]">—</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            onClick={() => handleRegenerateSection(sec.section)}
-                            disabled={isGenerating}
-                            className="text-[9px] uppercase tracking-wider font-sans border border-[#2a251b] px-2 py-1 text-[#5a5550] hover:text-[#c9a96e] hover:border-[#c9a96e]/20 disabled:opacity-30 rounded transition-colors"
-                          >
-                            Re-generate
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* TAB C: FILES & STORAGE */}
-          {activeTab === 'files' && (
-            <div className="space-y-4">
-              <div className="border border-[#1e1c18] rounded overflow-hidden">
-                <table className="w-full text-left border-collapse font-sans text-xs">
-                  <thead>
-                    <tr className="bg-[#111009] border-b border-[#1e1c18] text-[#5a5550] uppercase tracking-wider text-[9px]">
-                      <th className="py-2.5 px-4 font-semibold">Section</th>
-                      <th className="py-2.5 px-4 font-semibold">Cloud Storage Path / Public R2 URL</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#1e1c18] text-[#9a8f82]">
-                    {sections.map(
-                      (sec) =>
-                        sec.audioUrl && (
-                          <tr key={sec.section} className="hover:bg-black/10">
-                            <td className="py-3 px-4 font-mono font-semibold text-[#f0e8d8] text-[11px]">
-                              {sec.section}
-                            </td>
-                            <td className="py-3 px-4 font-mono text-[10px] opacity-60 truncate max-w-md">
-                              <a
-                                href={sec.audioUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="hover:text-[#c9a96e] hover:underline"
-                              >
-                                {sec.audioUrl}
-                              </a>
-                            </td>
-                            <td className="py-3 px-4 text-right">
-                              <button
-                                onClick={() => handleDeleteSectionAudio(sec.section)}
-                                className="p-1 hover:text-red-400 text-[#4a4540] transition-colors"
-                                title="Delete audio file"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                    )}
-                    {sections.filter((s) => s.audioUrl).length === 0 && (
-                      <tr>
-                        <td colSpan={3} className="py-6 text-center text-[#5a5550] font-sans">
-                          No audio files stored in R2 for this devotional yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {sections.filter((s) => s.audioUrl).length > 0 && (
-                <div className="flex justify-end pt-2">
+      <ul className="flex flex-col border-t border-rule">
+        {sections.map(s => {
+          const isEditing = editing === s.section;
+          const failed = s.status === 'FAILED';
+          const working = s.status === 'GENERATING';
+          return (
+            <li key={s.section} className="flex flex-col gap-2 border-b border-rule py-2.5">
+              <div className="flex items-center gap-2">
+                {s.audioUrl ? (
                   <button
-                    onClick={handleDeleteAllAudio}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-sans uppercase tracking-wider bg-red-950/20 border border-red-900/30 text-red-400 hover:bg-red-900/20 rounded transition-colors"
+                    type="button"
+                    onClick={() => togglePlay(s.audioUrl)}
+                    aria-label={`${playing === s.audioUrl ? 'Pause' : 'Play'} ${SECTION_LABEL[s.section] ?? s.section}`}
+                    className="grid h-8 w-8 flex-none place-items-center rounded-full border border-rule-2 text-ink hover:bg-paper"
                   >
-                    <Trash2 size={11} />
-                    Delete All Devotional Audio Files
+                    {playing === s.audioUrl ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
                   </button>
+                ) : (
+                  <span className="h-8 w-8 flex-none" aria-hidden="true" />
+                )}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[14px] font-medium">
+                    {SECTION_LABEL[s.section] ?? s.section}
+                    {s.isOverridden && <span className="ml-1.5 text-[13px] font-normal text-ink-2">(edited script)</span>}
+                  </span>
+                  <span className={`tnum text-[13px] ${failed ? 'text-bad' : s.isStale ? 'text-attn' : 'text-ink-2'}`}>
+                    {working ? 'Generating…' : failed ? 'Failed' : s.status === 'READY' ? `${formatDuration(s.audioDuration)}${s.isStale ? ' · out of date' : ''}` : 'Not generated'}
+                  </span>
+                </span>
+                <button type="button" onClick={() => { setEditing(isEditing ? null : s.section); setEditText(s.scriptText); }} className={btn('ghost', 'sm', 'px-2')}>
+                  Script
+                </button>
+                <button type="button" onClick={() => regenerate(s.section)} disabled={generating} className={btn('ghost', 'sm', 'px-2')}>
+                  Redo
+                </button>
+              </div>
+              {failed && s.errorMessage && <p className="pl-10 text-[13px] text-bad">{s.errorMessage}</p>}
+              {isEditing && (
+                <div className="flex flex-col gap-2 pl-10">
+                  <label htmlFor={`script-${s.section}`} className="sr-only">Script for {SECTION_LABEL[s.section]}</label>
+                  <textarea id={`script-${s.section}`} rows={6} value={editText} onChange={e => setEditText(e.target.value)} className={`${field} text-[14px] leading-relaxed`} />
+                  <p className={hint}>This is exactly what the narrator reads. {s.characters.toLocaleString()} characters.</p>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {s.isOverridden && (
+                      <button type="button" onClick={() => saveScript(s.section, '')} disabled={savingScript} className={btn('ghost', 'sm')}>Use devotional text</button>
+                    )}
+                    <button type="button" onClick={() => setEditing(null)} className={btn('default', 'sm')}>Cancel</button>
+                    <button type="button" onClick={() => saveScript(s.section, editText)} disabled={savingScript} className={btn('primary', 'sm')}>
+                      {savingScript && <Loader2 size={13} className="animate-spin" aria-hidden="true" />} Save script
+                    </button>
+                  </div>
                 </div>
               )}
-            </div>
-          )}
-        </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {hasAny && (
+        <button type="button" onClick={() => setConfirmDelete(true)} className="self-start text-[13px] text-ink-2 underline underline-offset-2 hover:text-bad">
+          Delete this devotional’s audio
+        </button>
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Delete the narration?"
+          body="The audio files are removed from storage and the devotional shows text only until you generate it again."
+          confirmLabel="Delete audio"
+          busy={deleting}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={deleteAll}
+        />
       )}
     </div>
   );

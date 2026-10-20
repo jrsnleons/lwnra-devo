@@ -5,8 +5,9 @@
  * to get character-level alignment data for sentence-by-sentence sync.
  */
 
+import { BUILT_IN_MODEL, prepareScript, voiceSettings } from './ttsModels';
+
 const ELEVENLABS_BASE = 'https://api.elevenlabs.io/v1';
-const DEFAULT_MODEL = 'eleven_flash_v2_5';
 const FETCH_TIMEOUT_MS = 30_000;
 const MAX_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 1000;
@@ -66,7 +67,7 @@ function getApiKey(): string {
 }
 
 function getDefaultModel(): string {
-  return process.env.ELEVENLABS_MODEL_ID || DEFAULT_MODEL;
+  return process.env.ELEVENLABS_MODEL_ID || BUILT_IN_MODEL;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -108,13 +109,9 @@ export async function generateWithTimestamps(
 
   const url = `${ELEVENLABS_BASE}/text-to-speech/${voiceId}/with-timestamps`;
   const body = JSON.stringify({
-    text,
+    text: prepareScript(text, modelId),
     model_id: modelId,
-    voice_settings: {
-      stability,
-      similarity_boost: similarity,
-      style: 0.70,
-    },
+    voice_settings: voiceSettings(modelId, stability, similarity),
     output_format: outputFormat,
   });
 

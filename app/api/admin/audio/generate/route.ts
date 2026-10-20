@@ -9,17 +9,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { after } from 'next/server';
 import { generateDevotionalAudio } from '@/lib/services/audioGenerator';
 import type { SectionName } from '@/lib/services/audioScriptBuilder';
+import { findModel } from '@/lib/services/ttsModels';
 
 export const maxDuration = 120; // 2 minutes — Hobby supports up to 300s
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { devotionalId, voiceId, sections } = body as {
+    const { devotionalId, voiceId, modelId, sections } = body as {
       devotionalId: string;
       voiceId?: string;
+      modelId?: string;
       sections?: SectionName[];
     };
+    if (modelId && !findModel(modelId)) {
+      return NextResponse.json({ error: `Unknown model: ${modelId}` }, { status: 400 });
+    }
 
     if (!devotionalId) {
       return NextResponse.json(
@@ -31,7 +36,7 @@ export async function POST(req: NextRequest) {
     // Run generation in background — respond immediately
     after(async () => {
       try {
-        await generateDevotionalAudio(devotionalId, { voiceId, sections });
+        await generateDevotionalAudio(devotionalId, { voiceId, modelId, sections });
       } catch (err) {
         console.error('Background audio generation failed:', err);
       }

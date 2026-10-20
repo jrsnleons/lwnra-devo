@@ -1,14 +1,21 @@
-import { Geist_Mono } from "next/font/google";
+import type { Metadata } from "next";
+import AdminShell from "@/components/admin/AdminShell";
+import { getSystemNeedsAttention } from "@/lib/admin/data";
+import { adminFontVars } from "@/lib/admin/fonts";
+import { getMaintenance } from "@/lib/services/siteStatus";
 
-// Geist Mono is only used in the admin dashboard (execution logs, raw-text
-// editor). Loading it here keeps it off the public devotional pages' critical
-// path. It exposes --font-geist-mono, which globals.css maps to --font-mono.
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  display: "swap",
-});
+export const metadata: Metadata = {
+  title: { default: "Admin · LWNRA Devotionals", template: "%s · LWNRA admin" },
+  robots: { index: false, follow: false },
+};
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <div className={geistMono.variable}>{children}</div>;
+export const dynamic = "force-dynamic";
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const [systemNeedsAttention, pause] = await Promise.all([getSystemNeedsAttention(), getMaintenance(true)]);
+  return (
+    <div className={adminFontVars}>
+      <AdminShell systemNeedsAttention={systemNeedsAttention} paused={pause.on}>{children}</AdminShell>
+    </div>
+  );
 }

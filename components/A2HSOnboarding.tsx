@@ -1,254 +1,162 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { X, Smartphone, ArrowUpFromLine, PlusSquare, Monitor, Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Share, Smartphone, SquarePlus, X } from 'lucide-react';
+import { KEYS, readString } from './reader/storage';
 
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+const DISMISSED = 'lwnra_a2hs_dismissed';
+const isDismissed = () => {
+  try {
+    return localStorage.getItem(DISMISSED) === 'true';
+  } catch {
+    return false;
+  }
+};
+const dismiss = () => {
+  try {
+    localStorage.setItem(DISMISSED, 'true');
+  } catch {}
+};
+
+/**
+ * Offers to add the site to the home screen: the browser's own install prompt
+ * where there is one (Chrome, Edge, Android), and short steps for Safari. The
+ * reader menu can ask for it any time with the `lwnra-trigger-install` event.
+ */
 export default function A2HSOnboarding() {
   const [showBanner, setShowBanner] = useState(false);
-  const [showModal, setShowModal] = useState(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [deviceInfo, setDeviceInfo] = useState({
-    isIOS: false,
-    isSafari: false,
-    isAndroid: false,
-    isStandalone: false,
-  });
+  const [deferred, setDeferred] = useState<InstallPromptEvent | null>(null);
+  const [isIOS, setIsIOS] = useState(false);
+  const [standalone, setStandalone] = useState(false);
+  const steps = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    // 1. Detect standalone mode
-    const checkStandalone = () => {
-      const isStandaloneMedia = window.matchMedia('(display-mode: standalone)').matches;
-      const isIOSStandalone = (window.navigator as any).standalone === true;
-      return isStandaloneMedia || isIOSStandalone;
-    };
+    const ua = navigator.userAgent.toLowerCase();
+    const ios = /iphone|ipad|ipod/.test(ua);
+    const safari = /^((?!chrome|android).)*safari/i.test(ua);
+    const installed = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+    // On a first visit the welcome is enough; offer the home screen next time.
+    const firstVisit = readString(KEYS.welcome) === null;
+    setIsIOS(ios);
+    setStandalone(installed);
 
-    // 2. Detect device and browser type
-    const ua = window.navigator.userAgent.toLowerCase();
-    const isIOS = /iphone|ipad|ipod/.test(ua);
-    const isSafari = /^((?!chrome|android).)*safari/i.test(ua);
-    const isAndroid = /android/.test(ua);
-    const isStandalone = checkStandalone();
-
-    setDeviceInfo({ isIOS, isSafari, isAndroid, isStandalone });
-
-    // 3. Listen for native PWA install prompt (supported on Android/Chrome/Edge/Desktop Chrome)
-    const handleBeforeInstallPrompt = (e: Event) => {
+    const onPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e);
-      // If native installation is supported and not standalone and not dismissed, show banner
-      const isDismissed = localStorage.getItem('lwnra_a2hs_dismissed') === 'true';
-      if (!isStandalone && !isDismissed) {
-        setShowBanner(true);
-      }
+      setDeferred(e as InstallPromptEvent);
+      if (!installed && !firstVisit && !isDismissed()) setShowBanner(true);
     };
+    window.addEventListener('beforeinstallprompt', onPrompt);
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    // 4. For iOS/Safari (which doesn't support beforeinstallprompt) or other browsers where we can prompt manually
-    const isDismissed = localStorage.getItem('lwnra_a2hs_dismissed') === 'true';
-    if (!isStandalone && !isDismissed) {
-      // If iOS, or if prompt didn't fire but we still want to show A2HS help banner
-      // Delay slightly for premium feel
-      const timer = setTimeout(() => {
-        // Only show if the event didn't already fire (handled above) or if it's iOS
-        if (isIOS || isSafari) {
-          setShowBanner(true);
-        }
-      }, 3000);
-      return () => {
-        clearTimeout(timer);
-        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      };
-    }
-
+    // Safari never fires beforeinstallprompt, so offer the steps after a moment.
+    const timer = !installed && !firstVisit && !isDismissed() && (ios || safari) ? setTimeout(() => setShowBanner(true), 3000) : undefined;
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      clearTimeout(timer);
+      window.removeEventListener('beforeinstallprompt', onPrompt);
     };
   }, []);
 
-  useEffect(() => {
-    const handleTriggerInstall = () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-      } else {
-        setShowModal(true);
-      }
-    };
-    window.addEventListener('lwnra-trigger-install', handleTriggerInstall);
-    return () => {
-      window.removeEventListener('lwnra-trigger-install', handleTriggerInstall);
-    };
-  }, [deferredPrompt]);
-
-  const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      // Trigger native Chrome/Android installation dialog
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
+  const install = async () => {
+    if (deferred) {
+      await deferred.prompt();
+      const { outcome } = await deferred.userChoice;
       if (outcome === 'accepted') {
         setShowBanner(false);
-        localStorage.setItem('lwnra_a2hs_dismissed', 'true');
+        dismiss();
       }
-      setDeferredPrompt(null);
+      setDeferred(null);
     } else {
-      // Show custom visual instructions modal
-      setShowModal(true);
+      steps.current?.showModal();
     }
   };
 
-  const handleDismiss = () => {
-    setShowBanner(false);
-    localStorage.setItem('lwnra_a2hs_dismissed', 'true');
-  };
+  useEffect(() => {
+    const onTrigger = () => void install();
+    window.addEventListener('lwnra-trigger-install', onTrigger);
+    return () => window.removeEventListener('lwnra-trigger-install', onTrigger);
+  });
 
-  if (deviceInfo.isStandalone) return null;
-  if (!showBanner && !showModal) return null;
+  if (standalone) return null;
+
+  const closeAll = () => {
+    steps.current?.close();
+    setShowBanner(false);
+    dismiss();
+  };
 
   return (
     <>
-      {/* Floating Glassmorphic Install Banner */}
       {showBanner && (
-        <div className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto animate-fade-in-up md:left-auto md:right-4 md:bottom-6">
-          <div className="relative p-4 pr-10 rounded-xl border border-[#e8e3da]/80 dark:border-[#2a2520] bg-white/95 dark:bg-[#161411]/95 backdrop-blur-md shadow-2xl flex items-center gap-4 transition-all duration-300">
-            
-            <div className="w-10 h-10 rounded-lg bg-[#c9a96e]/10 flex items-center justify-center text-[#c9a96e] shrink-0">
-              <Smartphone size={20} className="animate-pulse" />
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <h4 className="text-xs font-semibold font-sans uppercase tracking-wider text-[#c9a96e] mb-0.5">
-                Add to Home Screen
-              </h4>
-              <p className="text-[11px] font-sans text-[#8a7f72] dark:text-[#a49888] leading-tight">
-                Install Reflections of Grace for quick, offline access & reading.
-              </p>
-            </div>
-
-            <div className="flex items-center shrink-0">
-              <button
-                onClick={handleInstallClick}
-                className="text-[10px] font-sans font-semibold tracking-wider uppercase bg-[#c9a96e] hover:bg-[#b09158] text-white px-3 py-1.5 rounded-md shadow-sm transition-all duration-200 cursor-pointer active:scale-95 whitespace-nowrap"
-              >
-                {deferredPrompt ? 'Install' : 'Add App'}
-              </button>
-            </div>
-
-            <button
-              onClick={handleDismiss}
-              className="absolute top-2 right-2 p-1.5 hover:bg-[#c9a96e]/10 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-md transition-colors cursor-pointer"
-              aria-label="Dismiss"
-            >
-              <X size={15} />
-            </button>
-          </div>
+        <div
+          role="region"
+          aria-label="Add to home screen"
+          className="fixed inset-x-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-r-rule bg-r-raised py-3 pl-4 pr-2 text-r-ink shadow-[0_10px_40px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:right-6"
+        >
+          <Smartphone size={20} aria-hidden="true" className="flex-none text-r-gold-ink" />
+          <p className="min-w-0 flex-1 text-[14px] leading-snug">
+            <span className="font-medium">Keep this on your home screen.</span>{' '}
+            <span className="text-r-ink-2">It opens like an app and works offline.</span>
+          </p>
+          <button type="button" onClick={install} className="h-11 flex-none rounded-lg bg-r-ink px-3.5 text-[14px] font-medium text-r-bg">
+            {deferred ? 'Install' : 'Show me'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowBanner(false);
+              dismiss();
+            }}
+            aria-label="Not now"
+            className="flex h-11 w-9 flex-none items-center justify-center rounded-lg text-r-ink-2 hover:bg-r-wash hover:text-r-ink"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
         </div>
       )}
 
-      {/* Instruction Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300"
-            onClick={() => setShowModal(false)}
-          />
-
-          {/* Modal Container */}
-          <div className="relative w-full max-w-sm rounded-xl border border-[#e8e3da] dark:border-[#2a2520] bg-[#faf8f4] dark:bg-[#161411] shadow-2xl overflow-hidden p-6 animate-scale-in">
-            
-            <button
-              onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 p-1 hover:bg-[#c9a96e]/10 text-gray-500 rounded-md transition-colors cursor-pointer"
-            >
-              <X size={16} />
-            </button>
-
-            <div className="text-center space-y-2 mb-6">
-              <div className="w-12 h-12 rounded-full bg-[#c9a96e]/10 flex items-center justify-center text-[#c9a96e] mx-auto">
-                <Smartphone size={24} />
-              </div>
-              <h3 className="text-base font-normal font-sans tracking-wide">
-                How to Add to Home Screen
-              </h3>
-              <p className="text-xs text-[#8a7f72] dark:text-[#a49888] font-sans">
-                Follow these simple steps on your browser to install the app.
-              </p>
-            </div>
-
-            {/* Instruction Steps */}
-            <div className="space-y-4">
-              {deviceInfo.isIOS ? (
-                <>
-                  {/* iOS Safari Steps */}
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-5 h-5 rounded-full bg-[#c9a96e]/20 text-[#c9a96e] text-[10px] font-sans font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      1
-                    </div>
-                    <p className="text-xs font-sans text-[#5a5550] dark:text-[#d4cdbf] leading-relaxed">
-                      Tap the <strong className="font-semibold text-[#c9a96e] inline-flex items-center gap-1">Share <ArrowUpFromLine size={13} className="inline inline-block" /></strong> button in Safari&apos;s bottom browser bar.
-                    </p>
-                  </div>
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-5 h-5 rounded-full bg-[#c9a96e]/20 text-[#c9a96e] text-[10px] font-sans font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      2
-                    </div>
-                    <p className="text-xs font-sans text-[#5a5550] dark:text-[#d4cdbf] leading-relaxed">
-                      Scroll down the options list and select <strong className="font-semibold text-[#c9a96e] inline-flex items-center gap-1">Add to Home Screen <PlusSquare size={13} className="inline inline-block" /></strong>.
-                    </p>
-                  </div>
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-5 h-5 rounded-full bg-[#c9a96e]/20 text-[#c9a96e] text-[10px] font-sans font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      3
-                    </div>
-                    <p className="text-xs font-sans text-[#5a5550] dark:text-[#d4cdbf] leading-relaxed">
-                      Tap <strong className="font-semibold text-[#c9a96e]">Add</strong> in the top right corner to install.
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {/* Other Device Steps (Android/Desktop manually) */}
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-5 h-5 rounded-full bg-[#c9a96e]/20 text-[#c9a96e] text-[10px] font-sans font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      1
-                    </div>
-                    <p className="text-xs font-sans text-[#5a5550] dark:text-[#d4cdbf] leading-relaxed">
-                      Click the browser menu button (typically <strong className="font-semibold text-[#c9a96e]">three dots</strong> in top right or bottom bar).
-                    </p>
-                  </div>
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-5 h-5 rounded-full bg-[#c9a96e]/20 text-[#c9a96e] text-[10px] font-sans font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      2
-                    </div>
-                    <p className="text-xs font-sans text-[#5a5550] dark:text-[#d4cdbf] leading-relaxed">
-                      Select <strong className="font-semibold text-[#c9a96e]">Add to Home screen</strong> or <strong className="font-semibold text-[#c9a96e]">Install app</strong>.
-                    </p>
-                  </div>
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-5 h-5 rounded-full bg-[#c9a96e]/20 text-[#c9a96e] text-[10px] font-sans font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      3
-                    </div>
-                    <p className="text-xs font-sans text-[#5a5550] dark:text-[#d4cdbf] leading-relaxed">
-                      Confirm by tapping <strong className="font-semibold text-[#c9a96e]">Add</strong> or <strong className="font-semibold text-[#c9a96e]">Install</strong>.
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <button
-              onClick={() => {
-                setShowModal(false);
-                setShowBanner(false);
-                localStorage.setItem('lwnra_a2hs_dismissed', 'true');
-              }}
-              className="mt-6 w-full py-2 bg-[#c9a96e] hover:bg-[#b09158] text-white text-xs font-sans font-semibold tracking-wider uppercase rounded-md shadow-sm transition-all duration-200 cursor-pointer active:scale-95 flex items-center justify-center gap-1.5"
-            >
-              <Check size={14} /> Got it, thank you
+      <dialog
+        ref={steps}
+        aria-labelledby="a2hs-title"
+        onClick={e => {
+          if (e.target === steps.current) steps.current?.close();
+        }}
+        className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-rule bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[420px] md:rounded-xl"
+      >
+        <div className="flex flex-col gap-5 px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-4 md:pb-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="a2hs-title" className="font-r-serif text-[20px] font-medium">Add to your home screen</h2>
+            <button type="button" onClick={() => steps.current?.close()} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-r-ink-2 hover:bg-r-wash hover:text-r-ink">
+              <X size={20} aria-hidden="true" />
             </button>
           </div>
+          <ol className="m-0 flex list-none flex-col gap-3.5 p-0 text-[15px] leading-relaxed">
+            {(isIOS
+              ? [
+                  <>Tap <strong className="inline-flex items-center gap-1 font-medium">Share <Share size={15} aria-hidden="true" /></strong> in Safari’s toolbar.</>,
+                  <>Scroll down and choose <strong className="inline-flex items-center gap-1 font-medium">Add to Home Screen <SquarePlus size={15} aria-hidden="true" /></strong>.</>,
+                  <>Tap <strong className="font-medium">Add</strong>.</>,
+                ]
+              : [
+                  <>Open your browser’s menu, usually the <strong className="font-medium">three dots</strong>.</>,
+                  <>Choose <strong className="font-medium">Add to Home screen</strong> or <strong className="font-medium">Install app</strong>.</>,
+                  <>Confirm with <strong className="font-medium">Add</strong> or <strong className="font-medium">Install</strong>.</>,
+                ]
+            ).map((step, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="tnum flex h-6 w-6 flex-none items-center justify-center rounded-full bg-r-seg text-[13px] font-semibold text-r-gold-ink">{i + 1}</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+          <button type="button" onClick={closeAll} className="h-11 rounded-lg bg-r-ink text-[15px] font-medium text-r-bg">
+            Done
+          </button>
         </div>
-      )}
+      </dialog>
     </>
   );
 }
