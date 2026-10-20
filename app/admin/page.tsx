@@ -10,11 +10,12 @@ import NeedsYou from '@/components/admin/today/NeedsYou';
 import SystemSummary from '@/components/admin/today/SystemSummary';
 import Insights from '@/components/admin/today/Insights';
 import { getInsights } from '@/lib/admin/insights';
+import { getVisits } from '@/lib/services/vercelAnalytics';
 
 export const metadata = { title: 'Today' };
 
 export default async function TodayPage() {
-  const [data, insights] = await Promise.all([getTodayData(), getInsights()]);
+  const [data, insights, visits] = await Promise.all([getTodayData(), getInsights(), getVisits(30)]);
   const { todayKey, week } = data;
 
   const today = week.find(w => w.dayKey === todayKey)?.devotional ?? null;
@@ -98,7 +99,7 @@ export default async function TodayPage() {
 
       <section aria-labelledby="insights-h" className="flex flex-col gap-3.5">
         <SectionTitle id="insights-h">How it’s going</SectionTitle>
-        <Insights data={insights} />
+        <Insights data={insights} visits={visits} />
       </section>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import type { Insights as Data, SyncDay, SyncDayState } from '@/lib/admin/insights';
+import type { Visits } from '@/lib/services/vercelAnalytics';
 import { plural } from '@/lib/admin/format';
 import { Panel } from '../ui';
 
@@ -66,10 +67,15 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-function ReadersChart({ daily }: { daily: Data['daily'] }) {
+interface Bar {
+  day: string;
+  value: number;
+  tip: string;
+}
+
+function DayBars({ bars, label, lastLabel = 'Today' }: { bars: Bar[]; label: string; lastLabel?: string }) {
   const { box, layer, handlers } = useTip();
-  const max = Math.max(...daily.map(d => d.read), 1);
-  const top = niceCeil(max);
+  const top = niceCeil(Math.max(...bars.map(b => b.value), 1));
   return (
     <div className="flex flex-col gap-2">
       <div ref={box} className="relative" {...handlers}>
@@ -80,18 +86,12 @@ function ReadersChart({ daily }: { daily: Data['daily'] }) {
           <div className="relative flex-1">
             <div className="absolute inset-x-0 top-0 border-t border-dashed border-rule" aria-hidden="true" />
             <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-rule" aria-hidden="true" />
-            <ul className="absolute inset-0 m-0 flex list-none items-end gap-[2px] border-b border-rule-2 p-0" aria-label="Readers each day">
-              {daily.map((d, i) => (
-                <li
-                  key={d.day}
-                  tabIndex={0}
-                  data-tip={`${fullDay(d.day)}: ${plural(d.read, 'reader')}, ${plural(d.listen, 'listener')}`}
-                  aria-label={`${fullDay(d.day)}: ${plural(d.read, 'reader')}, ${plural(d.listen, 'listener')}`}
-                  className="group flex h-full flex-1 items-end outline-none"
-                >
+            <ul className="absolute inset-0 m-0 flex list-none items-end gap-[2px] border-b border-rule-2 p-0" aria-label={label}>
+              {bars.map((b, i) => (
+                <li key={b.day} tabIndex={0} data-tip={b.tip} aria-label={b.tip} className="group flex h-full flex-1 items-end outline-none">
                   <span
                     className="a-grow block w-full rounded-t-[3px] bg-gold-ink transition-opacity group-hover:opacity-80 group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-gold-ink"
-                    style={{ height: d.read ? `${Math.max(3, (d.read / top) * 100)}%` : '0', animationDelay: `${i * 14}ms` }}
+                    style={{ height: b.value ? `${Math.max(3, (b.value / top) * 100)}%` : '0', animationDelay: `${i * 14}ms` }}
                   />
                 </li>
               ))}
@@ -101,11 +101,78 @@ function ReadersChart({ daily }: { daily: Data['daily'] }) {
         {layer}
       </div>
       <div className="tnum flex justify-between pl-7 text-[12px] text-ink-2" aria-hidden="true">
-        <span>{shortDay(daily[0].day)}</span>
-        <span>{shortDay(daily[Math.floor(daily.length / 2)].day)}</span>
-        <span>Today</span>
+        <span>{shortDay(bars[0].day)}</span>
+        <span>{shortDay(bars[Math.floor(bars.length / 2)].day)}</span>
+        <span>{lastLabel}</span>
       </div>
     </div>
+  );
+}
+
+const ANALYTICS_URL = 'https://vercel.com/jjleo/lwnra-devo/analytics';
+const regionName = (code: string) => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
+
+function VisitorsPanel({ visits }: { visits: Visits | null }) {
+  if (!visits) {
+    return (
+      <Panel className="flex flex-col gap-3 p-5">
+        <h3 className="text-[15px] font-semibold text-ink">Visitors</h3>
+        <p className="text-[14px] text-ink-2">
+          Vercel’s visitor numbers, countries and devices can show here too. Create a token at{' '}
+          <a href="https://vercel.com/account/settings/tokens" target="_blank" rel="noopener noreferrer" className="text-gold-ink underline underline-offset-2">Vercel › Account › Tokens</a>{' '}
+          with access to the jjleo team, add it to the project as <code className="rounded bg-paper px-1 font-mono text-[13px]">VERCEL_ANALYTICS_TOKEN</code>, and redeploy.
+        </p>
+        <p className="text-[13px] text-ink-2">
+          Until then they are in <a href={ANALYTICS_URL} target="_blank" rel="noopener noreferrer" className="text-gold-ink underline underline-offset-2">Vercel Analytics</a>.
+        </p>
+      </Panel>
+    );
+  }
+  const last7 = visits.daily.slice(-7);
+  const visitors = last7.reduce((n, d) => n + d.visitors, 0);
+  const views = last7.reduce((n, d) => n + d.pageviews, 0);
+  const deviceTotal = visits.devices.reduce((n, d) => n + d.visitors, 0);
+  const phones = visits.devices.find(d => d.name === 'mobile')?.visitors ?? 0;
+  const countryTotal = visits.countries.reduce((n, c) => n + c.visitors, 0);
+  return (
+    <Panel className="flex flex-col gap-5 p-5">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-[15px] font-semibold text-ink">Visitors</h3>
+        <p className="text-[13px] text-ink-2">Everyone who opened the site, from Vercel Analytics. Vercel counts days in UTC.</p>
+      </div>
+      <dl className="m-0 grid grid-cols-3 gap-4">
+        <Stat label="Visitors" value={visitors.toLocaleString()} note="last 7 days" />
+        <Stat label="Page views" value={views.toLocaleString()} note="last 7 days" />
+        <Stat label="On phones" value={deviceTotal ? `${Math.round((phones / deviceTotal) * 100)}%` : '–'} note="last 30 days" />
+      </dl>
+      <DayBars
+        label="Visitors each day"
+        bars={visits.daily.map(d => ({ day: d.day, value: d.visitors, tip: `${fullDay(d.day)}: ${plural(d.visitors, 'visitor')}, ${plural(d.pageviews, 'page view')}` }))}
+      />
+      {visits.countries.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] font-medium text-ink-2">Where they read from, last 30 days</p>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {visits.countries.map(c => (
+              <li key={c.name} className="grid grid-cols-[minmax(0,140px)_1fr_auto] items-center gap-3 text-[13px]">
+                <span className="truncate text-ink">{regionName(c.name)}</span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-[#ebe4d8]" aria-hidden="true">
+                  <span className="block h-full rounded-full bg-gold-ink" style={{ width: `${(c.visitors / countryTotal) * 100}%` }} />
+                </span>
+                <span className="tnum text-ink-2">{c.visitors.toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <a href={ANALYTICS_URL} target="_blank" rel="noopener noreferrer" className="text-[13px] text-gold-ink underline underline-offset-2">More in Vercel Analytics</a>
+    </Panel>
   );
 }
 
@@ -119,7 +186,7 @@ function SyncHeatmap({ weeks, todayKey }: { weeks: SyncDay[][]; todayKey: string
     return at >= 0 && (starts[at + 1] ?? Infinity) - i >= 3 ? monthOf(w[0].day) : '';
   });
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex max-w-[720px] flex-col gap-3">
       <div ref={box} className="relative" {...handlers}>
         <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
           <span />
@@ -163,7 +230,7 @@ function SyncHeatmap({ weeks, todayKey }: { weeks: SyncDay[][]; todayKey: string
   );
 }
 
-export default function Insights({ data }: { data: Data }) {
+export default function Insights({ data, visits }: { data: Data; visits: Visits | null }) {
   const { daily, syncWeeks, syncTotals, todayKey } = data;
   const last7 = daily.slice(-7);
   const today = daily[daily.length - 1];
@@ -185,15 +252,16 @@ export default function Insights({ data }: { data: Data }) {
           <Stat label="Daily average" value={avg.toLocaleString()} note="last 7 days" />
           <Stat label="Listened" value={listens.toLocaleString()} note="last 7 days" />
         </dl>
-        <ReadersChart daily={daily} />
+        <DayBars
+          label="Readers each day"
+          bars={daily.map(d => ({ day: d.day, value: d.read, tip: `${fullDay(d.day)}: ${plural(d.read, 'reader')}, ${plural(d.listen, 'listener')}` }))}
+        />
         {!counted && <p className="text-[13px] text-ink-2">Counting started with this update, so the chart fills in as people read.</p>}
-        <p className="text-[13px] text-ink-2">
-          Page views, countries and devices are in{' '}
-          <a href="https://vercel.com/dashboard" target="_blank" rel="noopener noreferrer" className="text-gold-ink underline underline-offset-2">Vercel Analytics</a>.
-        </p>
       </Panel>
 
-      <Panel className="flex flex-col gap-5 p-5">
+      <VisitorsPanel visits={visits} />
+
+      <Panel className="flex flex-col gap-5 p-5 lg:col-span-2">
         <div className="flex flex-col gap-1">
           <h3 className="text-[15px] font-semibold text-ink">Nightly sync</h3>
           <p className="text-[13px] text-ink-2">
