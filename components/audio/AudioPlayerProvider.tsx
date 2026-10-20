@@ -50,6 +50,18 @@ const DEFAULT_SETTINGS: AudioSettings = {
 };
 
 const SETTINGS_STORAGE_KEY = 'lwnra_audio_settings';
+const SPEED_STORAGE_KEY = 'lwnra_audio_speed';
+
+export const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const MIN_SPEED = SPEED_OPTIONS[0];
+const MAX_SPEED = SPEED_OPTIONS[SPEED_OPTIONS.length - 1];
+
+/** Set the rate and keep the voice's pitch (some browsers reset it on src change). */
+function applyRate(audio: HTMLAudioElement, rate: number) {
+  audio.defaultPlaybackRate = rate;
+  audio.playbackRate = rate;
+  audio.preservesPitch = true;
+}
 
 interface AudioPlayerContextType {
   isPlaying: boolean;
@@ -134,6 +146,17 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
+
+  // Restore the saved speed after mount (reading it during the first render
+  // would mismatch the server-rendered markup).
+  useEffect(() => {
+    try {
+      const saved = parseFloat(localStorage.getItem(SPEED_STORAGE_KEY) ?? '');
+      if (saved >= MIN_SPEED && saved <= MAX_SPEED) setPlaybackRate(saved);
+    } catch {
+      /* storage blocked: stay at 1x */
+    }
+  }, []);
   const [isFullPlayerOpen, setIsFullPlayerOpen] = useState(false);
   
   // Volume state (default 100%)
@@ -152,7 +175,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   function getAudioElement(): HTMLAudioElement {
     if (!audioRef.current) {
       const audio = new Audio();
-      audio.playbackRate = playbackRate;
+      applyRate(audio, playbackRate);
       audio.volume = volume;
       
       // iOS often refuses playback via a MediaError on the element rather than
@@ -204,9 +227,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
 
   // Synchronize playback speed
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
-    }
+    if (audioRef.current) applyRate(audioRef.current, playbackRate);
   }, [playbackRate]);
 
   // Load audio metadata on mount or devotionalId change
@@ -318,7 +339,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     // Change src on the SAME audio element to bypass mobile/Safari autoplay restrictions
     audio.src = nextSection.audioUrl;
     audio.load();
-    audio.playbackRate = playbackRate;
+    applyRate(audio, playbackRate);
     
     setCurrentSectionIndex(index);
     setCurrentTime(0);
@@ -377,7 +398,13 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   };
 
   const setSpeed = (rate: number) => {
-    setPlaybackRate(rate);
+    const clamped = Math.min(MAX_SPEED, Math.max(MIN_SPEED, rate));
+    setPlaybackRate(clamped);
+    try {
+      localStorage.setItem(SPEED_STORAGE_KEY, String(clamped));
+    } catch {
+      /* storage blocked: the choice just won't persist */
+    }
   };
 
   const toggleFullPlayer = () => {
