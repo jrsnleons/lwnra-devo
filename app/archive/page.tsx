@@ -6,6 +6,7 @@ import { formatLongDate } from '@/lib/format/date';
 import Maintenance from '@/components/reader/Maintenance';
 import PausedBanner from '@/components/reader/PausedBanner';
 import { readerGate } from '@/lib/readerGate';
+import ArchiveMiniCalendar from '@/components/reader/ArchiveMiniCalendar';
 import { ArchiveShell, ReadMark, SavedList, StreakNote } from '@/components/reader/ArchiveParts';
 
 export const metadata: Metadata = {
@@ -57,6 +58,23 @@ export default async function ArchivePage({
   const newer = monthKeys.indexOf(month) > 0 ? monthKeys[monthKeys.indexOf(month) - 1] : undefined;
   const monthHref = (k: string) => `/archive?month=${k}`;
 
+  // Beside search results (wide screens): the month holding the newest match,
+  // unless the reader paged to another, with the matching days marked.
+  const searchMonthHref = (k: string) => `/archive?q=${encodeURIComponent(q)}&month=${k}`;
+  const hitIds = new Set((results ?? []).map(r => r.id));
+  const calMonth =
+    sp.month && /^\d{4}-\d{2}$/.test(sp.month) && months.has(sp.month)
+      ? sp.month
+      : results && results[0] && months.has(monthKey(results[0].createdTime))
+        ? monthKey(results[0].createdTime)
+        : month;
+  const calEntries = months.get(calMonth) ?? [];
+  const calIndex = monthKeys.indexOf(calMonth);
+  const calOlder = monthKeys[calIndex + 1];
+  const calNewer = calIndex > 0 ? monthKeys[calIndex - 1] : undefined;
+  const [cy, cm] = calMonth.split('-').map(Number);
+  const calDays = calEntries.map(d => ({ day: Number(dayKey(d.createdTime).slice(8)), id: d.id, title: d.title, hit: hitIds.has(d.id) }));
+
   return (
     <>
     {gate.paused && <PausedBanner />}
@@ -95,7 +113,8 @@ export default async function ArchivePage({
           </form>
 
           {results ? (
-            <section aria-labelledby="results-h" className="flex flex-col gap-3">
+            <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-14">
+            <section aria-labelledby="results-h" className="flex min-w-0 flex-col gap-3">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h2 id="results-h" className="text-[15px] font-semibold">
                   {results.length === 0 ? `Nothing mentions “${q}”` : `${results.length === 60 ? '60+' : results.length} result${results.length === 1 ? '' : 's'} for “${q}”`}
@@ -115,6 +134,19 @@ export default async function ArchivePage({
                 </ul>
               )}
             </section>
+            <aside className="hidden lg:sticky lg:top-28 lg:block">
+              <ArchiveMiniCalendar
+                label={monthName(calMonth)}
+                firstWeekday={new Date(Date.UTC(cy, cm - 1, 1)).getUTCDay()}
+                daysInMonth={new Date(Date.UTC(cy, cm, 0)).getUTCDate()}
+                days={calDays}
+                todayDay={calMonth === today.slice(0, 7) ? Number(today.slice(8)) : null}
+                older={calOlder ? { href: searchMonthHref(calOlder), label: monthName(calOlder) } : undefined}
+                newer={calNewer ? { href: searchMonthHref(calNewer), label: monthName(calNewer) } : undefined}
+                hitCount={calDays.filter(d => d.hit).length}
+              />
+            </aside>
+            </div>
           ) : (
             <>
               <nav aria-label="Browse" className="flex gap-6 border-b border-r-rule">

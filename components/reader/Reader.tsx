@@ -16,6 +16,7 @@ import { useNotice } from './Notice';
 import { TRANSLATIONS, useVerseLookup, type Translation } from './VerseDialog';
 import SelectionMenu from './SelectionMenu';
 import { ActionRail, SectionRail, type RailSection } from './DesktopRails';
+import { useMediaQuery } from './useMediaQuery';
 import { KEYS, readJSON, readString, useFavorites, useMarkRead, useTextSettings, write, type SavedDevotional } from './storage';
 
 export interface ReaderDevotional {
@@ -64,7 +65,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
   return (
     <nav aria-label="Choose a day" className="flex items-center gap-0.5">
       {older ? (
-        <Link href={hrefFor(older.id)} className={iconButton} aria-label={`Previous day: ${older.title}`}>
+        <Link href={hrefFor(older.id)} className={iconButton} aria-label={`Previous day: ${older.title}`} title="Previous day (←)">
           <ChevronLeft size={18} aria-hidden="true" />
         </Link>
       ) : (
@@ -75,7 +76,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
         {compact ? shortDay(devotional.createdTime) : formatLongDate(devotional.createdTime)}
       </Link>
       {newer ? (
-        <Link href={hrefFor(newer.id)} className={iconButton} aria-label={`Next day: ${newer.title}`}>
+        <Link href={hrefFor(newer.id)} className={iconButton} aria-label={`Next day: ${newer.title}`} title="Next day (→)">
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
       ) : (
@@ -102,6 +103,8 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
   const [textOpen, setTextOpen] = useState(false);
   const [textOpenPhone, setTextOpenPhone] = useState(false);
   const [playerClosed, setPlayerClosed] = useState(false);
+  // From 1024px the player docks in the right rail instead of floating.
+  const wide = useMediaQuery('(min-width: 1024px)');
   const [highlights, setHighlights] = useState<string[]>([]);
   const available = TRANSLATIONS.filter(t => translations.some(x => x.translation === t && x.verseText?.trim()));
   const [translation, setTranslation] = useState<Translation>('ESV');
@@ -281,7 +284,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
       phoneCenter={<DayNav devotional={devotional} older={older} newer={newer} hrefFor={hrefFor} compact />}
       actions={
         <>
-          <ListenButton className={iconButton} />
+          <ListenButton className={`${iconButton} lg:hidden`} />
           <div className="relative">
             <button type="button" className={`${iconButton} font-r-serif text-[17px]`} aria-label="Text size, typeface and page colour" aria-expanded={textOpen} onClick={() => setTextOpen(o => !o)}>
               Aa
@@ -290,14 +293,14 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
               <TextSettings {...text} />
             </Popover>
           </div>
-          <button type="button" className={iconButton} aria-label="Look up a passage" onClick={() => lookup()}>
+          <button type="button" className={`${iconButton} lg:hidden`} aria-label="Look up a passage" onClick={() => lookup()}>
             <Search size={18} aria-hidden="true" />
           </button>
         </>
       }
       bottomBar={
         <>
-          {!playerClosed && <NowPlaying onClose={() => setPlayerClosed(true)} />}
+          {!playerClosed && !wide && <NowPlaying onClose={() => setPlayerClosed(true)} />}
           <FullPlayer fontTheme={text.face} />
           <nav aria-label="Devotional actions" className="r-material fixed inset-x-0 bottom-0 z-30 flex border-t border-r-rule px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
             {audio.hasAudio && (
@@ -337,19 +340,17 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
       >
         <aside className="hidden lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:mt-3 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:items-end lg:self-start lg:overflow-y-auto">
           <div className="w-full max-w-[220px]">
-            <SectionRail sections={railSections} minutes={readingMinutes(devotional)} />
+            <SectionRail sections={railSections} />
           </div>
         </aside>
         <aside className="hidden lg:sticky lg:top-28 lg:col-start-3 lg:row-start-1 lg:mt-3 lg:block lg:max-h-[calc(100dvh-8rem)] lg:max-w-[260px] lg:self-start lg:overflow-y-auto">
           <ActionRail
             hasAudio={audio.hasAudio}
+            player={audio.hasAudio && listening ? <NowPlaying docked onClose={() => setPlayerClosed(true)} /> : null}
             isSaved={isSaved}
             onSave={toggleSaved}
             onShare={share}
             onLookup={() => lookup()}
-            older={older}
-            newer={newer}
-            hrefFor={hrefFor}
           />
         </aside>
         <article
@@ -375,12 +376,6 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
               {devotional.scripture && <span>{passage?.reference || devotional.scripture}</span>}
               <span aria-hidden="true" className="text-r-rule-2">·</span>
               <span>{readingMinutes(devotional)} min read</span>
-              {audio.hasAudio && (
-                <>
-                  <span aria-hidden="true" className="hidden text-r-rule-2 md:inline">·</span>
-                  <ListenButton className="-ml-2 hidden h-9 items-center gap-2 rounded-lg px-2 font-medium text-r-gold-ink hover:bg-r-wash md:inline-flex" />
-                </>
-              )}
             </p>
           </header>
 

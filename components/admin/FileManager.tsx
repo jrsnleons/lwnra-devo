@@ -15,6 +15,7 @@ import {
   Loader2,
   Pencil,
   RefreshCw,
+  ScanSearch,
   Trash2,
   Upload,
   X,
@@ -43,6 +44,7 @@ type Dialog =
   | { type: 'delete'; files: Entry[] }
   | { type: 'replace'; items: { upload: File; name: string; existing: Entry | null }[] }
   | { type: 'folder' }
+  | { type: 'unused' }
   | null;
 
 const objectUrl = (key: string, download = false) =>
@@ -284,6 +286,9 @@ export default function FileManager({ onToast }: { onToast: Toast }) {
           <button type="button" className={btn('default', 'sm')} onClick={() => load(prefix)} disabled={loading}>
             <RefreshCw size={14} aria-hidden="true" className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
+          <button type="button" className={btn('default', 'sm')} onClick={() => setDialog({ type: 'unused' })}>
+            <ScanSearch size={14} aria-hidden="true" /> Find unused
+          </button>
           <button type="button" className={btn('default', 'sm')} onClick={() => setDialog({ type: 'folder' })}>
             <FolderPlus size={14} aria-hidden="true" /> New folder
           </button>
@@ -398,6 +403,17 @@ export default function FileManager({ onToast }: { onToast: Toast }) {
             setSelected(new Set());
             onToast('Folder ready. It appears in the list once you upload a file into it.', 'info');
           }}
+        />
+      )}
+
+      {dialog?.type === 'unused' && (
+        <UnusedDialog
+          onClose={() => setDialog(null)}
+          onDeleted={async n => {
+            onToast(n === 1 ? 'Deleted 1 unused file.' : `Deleted ${n} unused files.`, 'success');
+            await load(prefix);
+          }}
+          onError={msg => onToast(msg, 'error')}
         />
       )}
 
@@ -550,6 +566,115 @@ function FolderDialog({ prefix, onClose, onSubmit }: { prefix: string; onClose: 
           <button type="submit" className={btn('primary')} disabled={!name.trim() || !!error}>Open folder</button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+const DELETE_BATCH = 200;
+
+/** Scans the whole bucket for files no devotional or voice uses and lets the admin clear them out. */
+function UnusedDialog({ onClose, onDeleted, onError }: { onClose: () => void; onDeleted: (count: number) => Promise<void>; onError: (msg: string) => void }) {
+  const [state, setState] = useState<{ files: Entry[]; scanned: number } | 'loading' | 'failed'>('loading');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/admin/storage/unused')
+      .then(async res => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not scan the files.');
+        if (!live) return;
+        setState({ files: data.files, scanned: data.scanned });
+        // Narration the app generated is safe to select; anything else was put there by hand.
+        setPicked(new Set((data.files as Entry[]).filter(f => f.key.startsWith('audio/')).map(f => f.key)));
+      })
+      .catch(e => {
+        if (!live) return;
+        setState('failed');
+        onError(e instanceof Error ? e.message : 'Could not scan the files.');
+      });
+    return () => {
+      live = false;
+    };
+    // The scan runs once, when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const files = typeof state === 'object' ? state.files : [];
+  const chosen = files.filter(f => picked.has(f.key));
+  const chosenBytes = chosen.reduce((n, f) => n + f.sizeBytes, 0);
+  const toggle = (key: string) =>
+    setPicked(prev => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
+  const remove = async () => {
+    setDeleting(true);
+    let done = 0;
+    try {
+      for (let i = 0; i < chosen.length; i += DELETE_BATCH) {
+        const keys = chosen.slice(i, i + DELETE_BATCH).map(f => f.key);
+        const res = await fetch('/api/admin/storage/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          // No force: if a file became used since the scan, the server refuses to delete it.
+          body: JSON.stringify({ keys }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.code === 'IN_USE' ? 'A file was put to use since the scan. Scan again.' : data.error || 'Could not delete.');
+        done += keys.length;
+      }
+      onClose();
+    } catch (e) {
+      onError(e instanceof Error ? e.message : 'Could not delete.');
+    } finally {
+      setDeleting(false);
+      if (done > 0) await onDeleted(done);
+    }
+  };
+
+  return (
+    <Modal title="Unused files" onClose={onClose} wide>
+      {state === 'loading' && (
+        <p className="flex items-center gap-2 text-[14px] text-ink-2"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Checking every file against the devotionals and voices…</p>
+      )}
+      {state === 'failed' && <p className="text-[14px] text-ink-2">The scan didn’t finish. Close this and try again.</p>}
+      {typeof state === 'object' && (
+        files.length === 0 ? (
+          <p className="text-[14px] text-ink-2">Every one of the {state.scanned} files is in use, or was added in the last few minutes.</p>
+        ) : (
+          <>
+            <p className="text-[14px] text-ink-2">
+              {files.length} of {state.scanned} files aren’t used by any devotional or voice ({formatSize(files.reduce((n, f) => n + f.sizeBytes, 0))}). Narration is ticked; files added by hand are left for you to choose.
+            </p>
+            <ul className="m-0 max-h-[40vh] list-none divide-y divide-rule overflow-y-auto rounded-md border border-rule p-0 text-[14px]">
+              {files.map(f => (
+                <li key={f.key}>
+                  <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-neutral-wash/50">
+                    <input type="checkbox" checked={picked.has(f.key)} onChange={() => toggle(f.key)} className="h-4 w-4 flex-none accent-[#2b2620]" />
+                    <KindIcon kind={f.kind} />
+                    <span className="min-w-0 flex-1 break-all">{f.key}</span>
+                    <span className="tnum flex-none text-ink-2">{formatSize(f.sizeBytes)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[14px] text-ink-2">Deleting can’t be undone.</p>
+          </>
+        )
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" className={btn('default')} onClick={onClose}>{files.length > 0 ? 'Cancel' : 'Done'}</button>
+        {files.length > 0 && (
+          <button type="button" className={btn('danger')} disabled={deleting || chosen.length === 0} onClick={remove}>
+            {deleting && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+            {chosen.length === 0 ? 'Delete' : `Delete ${chosen.length} (${formatSize(chosenBytes)})`}
+          </button>
+        )}
+      </div>
     </Modal>
   );
 }

@@ -5,7 +5,7 @@ import { useAudioPlayer } from './AudioPlayerProvider';
 import SentenceScroller from './SentenceScroller';
 import SpeedControl from './SpeedControl';
 import { SECTION_LABELS } from '@/components/reader/Listening';
-import { X, Play, Pause, SkipForward, SkipBack, Settings2 } from 'lucide-react';
+import { X, Play, Pause, SkipForward, SkipBack, Settings2, RotateCcw, RotateCw } from 'lucide-react';
 import type { AudioSettings, WordHighlightStyle } from './AudioPlayerProvider';
 
 interface FullPlayerProps {
@@ -29,6 +29,8 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
     toggleFullPlayer,
     skipForward,
     skipBackward,
+    nextSection,
+    prevSection,
     errorMessage,
     clearError,
     settings,
@@ -249,23 +251,28 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
               />
             </div>
           </div>
-          <div className="flex justify-between tnum text-[13px] text-r-ink-2">
+          <div className="flex items-center justify-between tnum text-[13px] text-r-ink-2">
             <span>{formatTime(isScrubbing ? scrubRatio * sectionDuration : currentTime)}</span>
+            <SpeedControl className="-my-2 text-r-ink-2 hover:text-r-ink" />
             <span>{formatTime(sectionDuration)}</span>
           </div>
         </div>
 
-        {/* Action Controls — the three transport buttons own the full row now
-            the speed menu sits at the end. shrink-0 on every control means the round play
-            button keeps its square footprint and never gets squeezed thin. */}
+        {/* Transport: previous / next part on the outside, 15-second steps next to play. */}
         <div className="flex items-center justify-between max-w-xs mx-auto pt-1">
-          <div className="w-12 shrink-0" aria-hidden="true" />
+          <button
+            onClick={prevSection}
+            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg transition-colors cursor-pointer text-r-ink-2 hover:text-r-ink hover:bg-r-wash"
+            aria-label={currentSectionIndex === 0 ? 'Back to the start' : 'Previous part'}
+          >
+            <SkipBack size={21} />
+          </button>
           <button
             onClick={skipBackward}
-            className="w-12 h-12 shrink-0 flex items-center justify-center rounded-lg transition-colors cursor-pointer text-r-ink-2 hover:text-r-ink hover:bg-r-wash"
+            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg transition-colors cursor-pointer text-r-ink-2 hover:text-r-ink hover:bg-r-wash"
             aria-label="Rewind 15 seconds"
           >
-            <SkipBack size={22} />
+            <RotateCcw size={21} />
           </button>
 
           <button
@@ -278,15 +285,19 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
 
           <button
             onClick={skipForward}
-            className="w-12 h-12 shrink-0 flex items-center justify-center rounded-lg transition-colors cursor-pointer text-r-ink-2 hover:text-r-ink hover:bg-r-wash"
+            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg transition-colors cursor-pointer text-r-ink-2 hover:text-r-ink hover:bg-r-wash"
             aria-label="Forward 15 seconds"
           >
-            <SkipForward size={22} />
+            <RotateCw size={21} />
           </button>
-
-          <div className="w-12 shrink-0 flex justify-end">
-            <SpeedControl className="text-r-ink-2 hover:text-r-ink" />
-          </div>
+          <button
+            onClick={nextSection}
+            disabled={currentSectionIndex >= sections.length - 1}
+            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg transition-colors cursor-pointer text-r-ink-2 hover:text-r-ink hover:bg-r-wash disabled:opacity-30 disabled:cursor-default disabled:hover:bg-transparent"
+            aria-label="Next part"
+          >
+            <SkipForward size={21} />
+          </button>
         </div>
       </footer>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from 'react';
-import { AudioLines, Pause, Play, RotateCcw, ScrollText, X } from 'lucide-react';
+import { AudioLines, Pause, Play, RotateCcw, ScrollText, SkipBack, SkipForward, X } from 'lucide-react';
 import { useAudioPlayer } from '@/components/audio/AudioPlayerProvider';
 import SpeedControl from '@/components/audio/SpeedControl';
 import { reportVisit } from './storage';
@@ -35,24 +35,29 @@ export function useOverallPosition() {
 
 /** "Listen · 6:12" in the header and under the title. Starts or pauses narration. */
 export function ListenButton({ className, compact = false }: { className: string; compact?: boolean }) {
-  const { hasAudio, isPlaying, play, pause, totalDuration } = useAudioPlayer();
+  const { hasAudio, isPlaying, play, pause, totalDuration, resumeAt } = useAudioPlayer();
   if (!hasAudio) return null;
+  const resuming = !isPlaying && resumeAt !== null;
   return (
     <button type="button" onClick={isPlaying ? pause : play} className={className} aria-pressed={isPlaying}>
       {isPlaying ? <Pause size={compact ? 22 : 16} aria-hidden="true" fill="currentColor" /> : <Play size={compact ? 22 : 16} aria-hidden="true" fill="currentColor" />}
       <span>
-        {isPlaying ? 'Pause' : 'Listen'}
-        {totalDuration > 0 && !compact && <span className="tnum"> · {clock(totalDuration)}</span>}
+        {isPlaying ? 'Pause' : resuming ? 'Resume' : 'Listen'}
+        {!compact && resuming && <span className="tnum"> · {clock(resumeAt)}</span>}
+        {!compact && !resuming && totalDuration > 0 && <span className="tnum"> · {clock(totalDuration)}</span>}
       </span>
     </button>
   );
 }
 
+const roundBtn = 'flex h-11 w-11 flex-none items-center justify-center rounded-lg hover:bg-r-wash disabled:text-r-rule-2 disabled:hover:bg-transparent';
+
 /**
- * The player once someone presses Listen: docked above the phone action bar,
- * floating at the bottom of the column on wide screens.
+ * The player once someone presses Listen. On phones and tablets it floats
+ * above the action bar; on wide screens the page docks it in the right rail
+ * (`docked`), where it replaces the Listen button instead of repeating it.
  */
-export function NowPlaying({ onClose }: { onClose: () => void }) {
+export function NowPlaying({ onClose, docked = false }: { onClose: () => void; docked?: boolean }) {
   const {
     hasAudio,
     hasInteracted,
@@ -64,6 +69,8 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
     currentTime,
     seek,
     skipBackward,
+    nextSection,
+    prevSection,
     toggleFullPlayer,
     errorMessage,
     clearError,
@@ -79,63 +86,124 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
 
   const section = sections[currentSectionIndex];
   const sectionLength = section?.duration || 0;
+  const partName = SECTION_LABELS[section?.section] ?? 'this part';
+  const isFirst = currentSectionIndex === 0;
+  const isLast = currentSectionIndex >= sections.length - 1;
+
+  const playBtn = (
+    <button
+      type="button"
+      onClick={isPlaying ? pause : play}
+      aria-label={isPlaying ? 'Pause' : 'Play'}
+      className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-r-gold text-r-on-gold"
+    >
+      {isPlaying ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" className="ml-0.5" />}
+    </button>
+  );
+  const prevBtn = (
+    <button type="button" onClick={prevSection} aria-label={isFirst ? 'Back to the start' : 'Previous part'} className={roundBtn}>
+      <SkipBack size={19} aria-hidden="true" />
+    </button>
+  );
+  const nextBtn = (
+    <button type="button" onClick={nextSection} disabled={isLast} aria-label="Next part" className={roundBtn}>
+      <SkipForward size={19} aria-hidden="true" />
+    </button>
+  );
+  const backBtn = (
+    <button type="button" onClick={skipBackward} aria-label="Back 15 seconds" className={roundBtn}>
+      <RotateCcw size={20} aria-hidden="true" />
+    </button>
+  );
+  const readBtn = (
+    <button type="button" onClick={toggleFullPlayer} aria-label="Read along" className={roundBtn}>
+      <ScrollText size={20} aria-hidden="true" />
+    </button>
+  );
+  const closeBtn = (
+    <button
+      type="button"
+      onClick={() => {
+        pause();
+        onClose();
+      }}
+      aria-label="Stop and close the player"
+      className={`${roundBtn} -mr-1 text-r-ink-2 hover:text-r-ink`}
+    >
+      <X size={20} aria-hidden="true" />
+    </button>
+  );
+  const title = (
+    <div className="ml-1 flex min-w-0 flex-1 flex-col">
+      <span className="truncate text-[15px] font-medium">{partName === 'this part' ? 'Narration' : partName}</span>
+      <span className="tnum text-[13px] text-r-ink-2">{clock(position)} of {clock(total)}</span>
+    </div>
+  );
+  // Fractional steps: with whole seconds the thumb jumped a long way on a short part.
+  const slider = (
+    <>
+      <label className="sr-only" htmlFor={docked ? 'np-seek-dock' : 'np-seek'}>Position in {partName}</label>
+      <input
+        id={docked ? 'np-seek-dock' : 'np-seek'}
+        type="range"
+        min={0}
+        max={Math.max(1, sectionLength)}
+        step="any"
+        value={Math.min(currentTime, Math.max(1, sectionLength))}
+        onChange={e => seek(Number(e.target.value))}
+        aria-valuetext={`${spoken(currentTime)} of ${spoken(sectionLength)}`}
+        className="r-range h-4 w-full min-w-0 flex-1 cursor-pointer"
+        style={{ '--p': `${sectionLength ? Math.min(100, (currentTime / sectionLength) * 100) : 0}%` } as React.CSSProperties}
+      />
+    </>
+  );
+  const error = errorMessage ? (
+    <div className="flex items-center gap-3">
+      <p className="flex-1 text-[14px] text-r-ink">The narration couldn’t play on this device. Check your connection and try again.</p>
+      <button type="button" onClick={() => { clearError(); play(); }} className="h-10 rounded-lg px-3 text-[14px] font-medium text-r-ink hover:bg-r-wash">Try again</button>
+    </div>
+  ) : null;
+
+  if (docked) {
+    return (
+      <section aria-label="Now playing" className="flex flex-col gap-2 rounded-xl border border-r-rule bg-r-raised px-3 py-3">
+        {error}
+        <div className="flex items-center gap-2">
+          {playBtn}
+          {title}
+          {closeBtn}
+        </div>
+        {slider}
+        <div className="-mx-1 flex items-center justify-between">
+          {prevBtn}
+          {backBtn}
+          <SpeedControl />
+          {readBtn}
+          {nextBtn}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
       aria-label="Now playing"
-      className="r-toast fixed inset-x-2 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-2.5 rounded-xl border border-r-rule bg-r-raised px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:left-1/2 md:w-[min(640px,calc(100%-48px))] md:-translate-x-1/2"
+      className="r-toast fixed inset-x-2 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-1.5 rounded-xl border border-r-rule bg-r-raised px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:left-1/2 md:w-[min(640px,calc(100%-48px))] md:-translate-x-1/2"
     >
-      {errorMessage ? (
-        <div className="flex items-center gap-3">
-          <p className="flex-1 text-[14px] text-r-ink">The narration couldn’t play on this device. Check your connection and try again.</p>
-          <button type="button" onClick={() => { clearError(); play(); }} className="h-10 rounded-lg px-3 text-[14px] font-medium text-r-ink hover:bg-r-wash">Try again</button>
-        </div>
-      ) : null}
+      {error}
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={isPlaying ? pause : play}
-          aria-label={isPlaying ? 'Pause' : 'Play'}
-          className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-r-gold text-r-on-gold"
-        >
-          {isPlaying ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" className="ml-0.5" />}
-        </button>
-        <div className="ml-1 flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-medium">{SECTION_LABELS[section?.section] ?? 'Narration'}</span>
-          <span className="tnum text-[13px] text-r-ink-2">{clock(position)} of {clock(total)}</span>
-        </div>
-        <button type="button" onClick={skipBackward} aria-label="Back 15 seconds" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-r-wash">
-          <RotateCcw size={20} aria-hidden="true" />
-        </button>
+        {playBtn}
+        {title}
+        <span className="hidden sm:block">{backBtn}</span>
         <SpeedControl />
-        <button type="button" onClick={toggleFullPlayer} aria-label="Read along" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-r-wash">
-          <ScrollText size={20} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            pause();
-            onClose();
-          }}
-          aria-label="Stop and close the player"
-          className="-mr-1 flex h-11 w-11 items-center justify-center rounded-lg text-r-ink-2 hover:bg-r-wash hover:text-r-ink"
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
+        {readBtn}
+        {closeBtn}
       </div>
-      <label className="sr-only" htmlFor="np-seek">Position in {SECTION_LABELS[section?.section] ?? 'this part'}</label>
-      <input
-        id="np-seek"
-        type="range"
-        min={0}
-        max={Math.max(1, Math.floor(sectionLength))}
-        step={1}
-        value={Math.min(Math.floor(currentTime), Math.floor(sectionLength))}
-        onChange={e => seek(Number(e.target.value))}
-        aria-valuetext={`${spoken(currentTime)} of ${spoken(sectionLength)}`}
-        className="r-range h-4 w-full cursor-pointer"
-        style={{ '--p': `${sectionLength ? Math.min(100, (currentTime / sectionLength) * 100) : 0}%` } as React.CSSProperties}
-      />
+      <div className="-mx-1.5 flex items-center gap-1">
+        {prevBtn}
+        {slider}
+        {nextBtn}
+      </div>
     </section>
   );
 }

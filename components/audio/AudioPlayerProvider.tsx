@@ -51,6 +51,10 @@ const DEFAULT_SETTINGS: AudioSettings = {
 
 const SETTINGS_STORAGE_KEY = 'lwnra_audio_settings';
 const SPEED_STORAGE_KEY = 'lwnra_audio_speed';
+const resumeKey = (devotionalId: string) => `lwnra_audio_resume_${devotionalId}`;
+/** Positions this close to the start or end of a part aren't worth resuming. */
+const RESUME_EDGE_SECONDS = 3;
+const RESUME_SAVE_MS = 2000;
 
 export const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const MIN_SPEED = SPEED_OPTIONS[0];
@@ -76,6 +80,8 @@ interface AudioPlayerContextType {
   hasAudio: boolean;
   isLoading: boolean;
   hasInteracted: boolean;
+  /** Seconds into the whole devotional where the last visit stopped, until playback starts again. */
+  resumeAt: number | null;
   volume: number;
   errorMessage: string | null;
   clearError: () => void;
@@ -116,6 +122,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   const [hasAudio, setHasAudio] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [resumeAt, setResumeAt] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const clearError = () => setErrorMessage(null);
 
@@ -170,6 +177,38 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  // Mirrors of state the audio element's callbacks need (they outlive renders).
+  const devotionalIdRef = useRef(devotionalId);
+  const sectionIndexRef = useRef(0);
+  const lastSavedRef = useRef(0);
+  devotionalIdRef.current = devotionalId;
+
+  /**
+   * Remember where this device stopped, so the devotional can pick up from
+   * there. The element carries the id it was primed for: its late pause event
+   * after a day change must not file the old position under the new day.
+   */
+  function saveResume() {
+    const audio = audioRef.current;
+    const id = audio?.dataset.devotionalId;
+    if (!audio || !id) return;
+    try {
+      localStorage.setItem(
+        resumeKey(id),
+        JSON.stringify({ s: sectionIndexRef.current, t: Math.round(audio.currentTime * 10) / 10 })
+      );
+    } catch {
+      /* storage blocked: nothing to resume from */
+    }
+  }
+
+  function clearResume() {
+    try {
+      localStorage.removeItem(resumeKey(devotionalIdRef.current));
+    } catch {
+      /* storage blocked */
+    }
+  }
 
   // Lazy-init the single persistent HTMLAudioElement
   function getAudioElement(): HTMLAudioElement {
@@ -207,6 +246,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
       audio.onpause = () => {
         setIsPlaying(false);
         stopTick();
+        if (!audio.ended) saveResume();
       };
 
       audioRef.current = audio;
@@ -225,6 +265,21 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     audio.volume = clamped;
   };
 
+  // Phones often kill a backgrounded tab without a pause event.
+  useEffect(() => {
+    const onHide = () => {
+      if (audioRef.current && !audioRef.current.paused) saveResume();
+    };
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+    // saveResume reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Synchronize playback speed
   useEffect(() => {
     if (audioRef.current) applyRate(audioRef.current, playbackRate);
@@ -235,6 +290,8 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     // Reset state
     setIsPlaying(false);
     setHasInteracted(false);
+    setResumeAt(null);
+    sectionIndexRef.current = 0;
     setCurrentSectionIndex(0);
     setCurrentTime(0);
     setSections([]);
@@ -245,6 +302,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = '';
+      delete audioRef.current.dataset.devotionalId;
     }
 
     fetchAudioMetadata();
@@ -252,6 +310,8 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     return () => {
       stopTick();
       if (audioRef.current) {
+        // Save before pausing: the day is about to change under the element.
+        if (!audioRef.current.paused) saveResume();
         audioRef.current.pause();
       }
     };
@@ -267,16 +327,49 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
           setVoiceName(data.voiceName || 'Unknown');
           setHasAudio(true);
           
-          // Prime the single persistent audio element with the first section URL
+          // Prime the single persistent audio element with the section to start
+          // from: where the last visit stopped, or the first one.
           const audio = getAudioElement();
-          audio.src = data.sections[0].audioUrl;
+          const saved = readResume(data.sections);
+          const start = saved?.s ?? 0;
+          sectionIndexRef.current = start;
+          setCurrentSectionIndex(start);
+          audio.src = data.sections[start].audioUrl;
+          audio.dataset.devotionalId = devotionalId;
           audio.load();
+          if (saved && saved.t > 0) {
+            // iOS ignores a currentTime set before the metadata has loaded.
+            audio.addEventListener('loadedmetadata', () => { audio.currentTime = saved.t; }, { once: true });
+            setCurrentTime(saved.t);
+            setResumeAt(
+              data.sections.slice(0, start).reduce((sum: number, sec: AudioSectionData) => sum + (sec.duration || 0), 0) + saved.t
+            );
+          }
         }
       }
     } catch (err) {
       console.error('Failed to load audio metadata:', err);
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  /** The saved position for this devotional, if it's still inside a part. */
+  function readResume(list: AudioSectionData[]): { s: number; t: number } | null {
+    try {
+      const raw = localStorage.getItem(resumeKey(devotionalIdRef.current));
+      if (!raw) return null;
+      const { s, t } = JSON.parse(raw) as { s: number; t: number };
+      const section = list[s];
+      if (!section || typeof t !== 'number' || !(t >= 0)) return null;
+      // Nothing to pick up at the very start; near the end, start the part again.
+      if (t < RESUME_EDGE_SECONDS) return s > 0 ? { s, t: 0 } : null;
+      if (section.duration && t > section.duration - RESUME_EDGE_SECONDS) {
+        return s < list.length - 1 ? { s: s + 1, t: 0 } : null;
+      }
+      return { s, t };
+    } catch {
+      return null;
     }
   }
 
@@ -287,6 +380,11 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     const tick = () => {
       if (audioRef.current) {
         setCurrentTime(audioRef.current.currentTime);
+        const now = performance.now();
+        if (now - lastSavedRef.current > RESUME_SAVE_MS) {
+          lastSavedRef.current = now;
+          saveResume();
+        }
       }
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -318,6 +416,8 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
         }, 1500);
       } else {
         // Devotional audio finished completely
+        clearResume();
+        setResumeAt(null);
         setIsPlaying(false);
         setCurrentTime(0);
         audio.currentTime = 0;
@@ -341,8 +441,10 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     audio.load();
     applyRate(audio, playbackRate);
     
+    sectionIndexRef.current = index;
     setCurrentSectionIndex(index);
     setCurrentTime(0);
+    setResumeAt(null);
     
     if (shouldPlay) {
       setHasInteracted(true);
@@ -356,6 +458,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     } else {
       setIsPlaying(false);
       audio.pause();
+      saveResume();
     }
   }
 
@@ -375,6 +478,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     }
 
     audio.volume = volume;
+    setResumeAt(null);
     audio.play().catch((err: unknown) => {
       const e = err as Error;
       console.error('Playback failed:', err);
@@ -391,6 +495,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     const audio = getAudioElement();
     audio.currentTime = time;
     setCurrentTime(time);
+    saveResume();
   };
 
   const setSection = (index: number) => {
@@ -417,8 +522,9 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
     }
   };
 
+  // Like a music player: a few seconds in, "previous" restarts the part first.
   const prevSection = () => {
-    if (currentSectionIndex > 0) {
+    if (currentSectionIndex > 0 && getAudioElement().currentTime < RESUME_EDGE_SECONDS) {
       loadAndPlaySection(currentSectionIndex - 1);
     } else {
       seek(0);
@@ -478,6 +584,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
         hasAudio,
         isLoading,
         hasInteracted,
+        resumeAt,
         volume,
         errorMessage,
         clearError,
