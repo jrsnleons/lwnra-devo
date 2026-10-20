@@ -1,0 +1,99 @@
+import { getSystemData } from '@/lib/admin/data';
+import { explainSyncError, tokenExpiry } from '@/lib/admin/status';
+import { plural, stamp } from '@/lib/admin/format';
+import { FetchFromFacebookButton } from '@/components/admin/actions';
+import { EmptyState, PageHeader, SectionTitle, Tag } from '@/components/admin/ui';
+import Connections from '@/components/admin/system/Connections';
+import ParserTester from '@/components/admin/system/ParserTester';
+
+export const metadata = { title: 'System' };
+
+export default async function SystemPage() {
+  const data = await getSystemData();
+  const expiry = tokenExpiry(data.tokenCreatedAt);
+  const lastFailure = data.logs.find(l => l.status !== 'SUCCESS');
+
+  return (
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="System"
+        description="The services the devotionals depend on, the nightly Facebook sync, and a way to check how a post will be read."
+      />
+
+      <section aria-labelledby="conn-h" className="flex flex-col gap-3.5">
+        <SectionTitle id="conn-h">Connections</SectionTitle>
+        <Connections
+          tokenDays={data.tokenDays}
+          tokenCreatedAt={data.tokenCreatedAt}
+          tokenExpiresAt={expiry ? expiry.toISOString() : null}
+          webhookHint={data.webhookHint}
+          missingVersesCount={data.missingVersesCount}
+        />
+      </section>
+
+      <section id="sync" aria-labelledby="sync-h" className="flex scroll-mt-6 flex-col gap-3.5">
+        <SectionTitle id="sync-h" aside={<FetchFromFacebookButton label="Run now" size="sm" />}>
+          Nightly sync
+        </SectionTitle>
+        <p className="text-[14px] text-ink-2">
+          Runs at 4:15 AM and adds new devotionals from the church’s Facebook page.{' '}
+          {data.logs.length > 0 && (
+            <>
+              {data.successCount} of the last {plural(data.logs.length, 'run')} succeeded
+              {lastFailure ? `, most recently failed ${stamp(lastFailure.triggeredAt)}` : ''}.
+            </>
+          )}
+        </p>
+        {data.logs.length === 0 ? (
+          <EmptyState title="No runs yet">The first nightly run will show here.</EmptyState>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-rule bg-surface">
+            <table className="tnum w-full min-w-[560px] border-collapse text-left text-[14px]">
+              <thead>
+                <tr className="border-b border-rule text-[13px] text-ink-2">
+                  <th scope="col" className="w-[200px] px-4 py-2.5 font-medium">When</th>
+                  <th scope="col" className="w-[110px] px-4 py-2.5 font-medium">Result</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.logs.slice(0, 14).map(l => {
+                  const ok = l.status === 'SUCCESS';
+                  return (
+                    <tr key={l.id} className="border-b border-rule align-top last:border-b-0">
+                      <td className="whitespace-nowrap px-4 py-3 text-ink-2">{stamp(l.triggeredAt)}</td>
+                      <td className="px-4 py-3">{ok ? <Tag tone="ok">Done</Tag> : <Tag tone="bad">Failed</Tag>}</td>
+                      <td className="px-4 py-3">
+                        {ok ? (
+                          <span className="text-ink-2">
+                            {l.postsSynced === 0 ? 'No new posts' : `${plural(l.postsSynced, 'new devotional')}`}
+                          </span>
+                        ) : (
+                          <div className="flex flex-col gap-1.5">
+                            <span>{explainSyncError(l.errorMessage)}</span>
+                            {l.errorMessage && (
+                              <details className="text-[13px] text-ink-2">
+                                <summary className="cursor-pointer select-none">Technical details</summary>
+                                <pre className="mt-1.5 whitespace-pre-wrap break-words rounded bg-paper p-2.5 font-mono text-[13px] text-ink">{l.errorMessage}</pre>
+                              </details>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section id="parser" aria-labelledby="parser-h" className="flex scroll-mt-6 flex-col gap-3.5">
+        <SectionTitle id="parser-h">Test a Facebook post</SectionTitle>
+        <p className="text-[14px] text-ink-2">If a post was skipped or came in wrong, paste it here to see which part the sync could not find.</p>
+        <ParserTester />
+      </section>
+    </div>
+  );
+}

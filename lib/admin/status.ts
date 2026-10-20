@@ -1,0 +1,86 @@
+// Plain-language status rules for the admin. Pure: the clock is always passed
+// in, so every rule here is deterministic and testable.
+
+export const TRANSLATIONS = ['ESV', 'NIV', 'NLT'] as const;
+
+/** Facebook long-lived page tokens last 60 days from when they were saved. */
+export const FB_TOKEN_LIFETIME_DAYS = 60;
+/** Start warning this many days before the token expires. */
+export const FB_TOKEN_WARN_DAYS = 14;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type PublishState = 'published' | 'scheduled';
+
+/** A devotional is live once it has no publishAt, or publishAt has passed. */
+export function publishState(publishAt: Date | string | null | undefined, now: number): PublishState {
+  if (!publishAt) return 'published';
+  return new Date(publishAt).getTime() > now ? 'scheduled' : 'published';
+}
+
+export type AudioState = 'ready' | 'partial' | 'failed' | 'generating' | 'none';
+
+export function audioState(audioStatus: string | null | undefined): AudioState {
+  switch (audioStatus) {
+    case 'READY': return 'ready';
+    case 'PARTIAL': return 'partial';
+    case 'FAILED': return 'failed';
+    case 'GENERATING': return 'generating';
+    default: return 'none';
+  }
+}
+
+/** Translations from ESV/NIV/NLT that have no stored text. */
+export function missingTranslations(present: string[]): string[] {
+  const have = new Set(present.map(t => t.toUpperCase()));
+  return TRANSLATIONS.filter(t => !have.has(t));
+}
+
+/**
+ * Days left on the Facebook token, or null when the token comes from the
+ * environment (no save date recorded). Zero or negative means expired.
+ */
+export function tokenDaysLeft(tokenCreatedAt: string | null | undefined, now: number): number | null {
+  if (!tokenCreatedAt) return null;
+  const created = new Date(tokenCreatedAt).getTime();
+  if (Number.isNaN(created)) return null;
+  const expires = created + FB_TOKEN_LIFETIME_DAYS * DAY_MS;
+  return Math.ceil((expires - now) / DAY_MS);
+}
+
+export function tokenExpiry(tokenCreatedAt: string | null | undefined): Date | null {
+  if (!tokenCreatedAt) return null;
+  const created = new Date(tokenCreatedAt).getTime();
+  if (Number.isNaN(created)) return null;
+  return new Date(created + FB_TOKEN_LIFETIME_DAYS * DAY_MS);
+}
+
+/** "6:12" for 372 seconds; "1:02:05" past an hour. */
+export function formatDuration(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/**
+ * A sentence an editor can act on, for a failed nightly sync. The raw error is
+ * still shown underneath for whoever debugs it.
+ */
+export function explainSyncError(message: string | null | undefined): string {
+  const msg = (message || '').toLowerCase();
+  if (msg.includes('access token') || msg.includes('oauthexception') || msg.includes('session has expired')) {
+    return 'Facebook refused the access token, so no posts were read. Renew access, then run the sync again.';
+  }
+  if (msg.includes('rate limit') || msg.includes('429') || msg.includes('too many')) {
+    return 'Facebook asked us to slow down. The next nightly run usually succeeds on its own.';
+  }
+  if (msg.includes('parse') || msg.includes('could not find') || msg.includes('regex')) {
+    return 'A post was read but its format was not recognised. Paste it into the parser test to see which part failed.';
+  }
+  if (msg.includes('fetch failed') || msg.includes('econn') || msg.includes('timeout') || msg.includes('network')) {
+    return 'The server could not reach Facebook. This is usually temporary; run the sync again.';
+  }
+  return 'The sync stopped with an error. The technical details below say where.';
+}

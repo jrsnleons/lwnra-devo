@@ -24,7 +24,10 @@ export async function proxy(request: NextRequest) {
     if (isAdminApi) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
-    const response = NextResponse.redirect(new URL("/admin-login", request.url));
+    const loginUrl = new URL("/admin-login", request.url);
+    // Bring the admin back to the page they asked for after signing in.
+    if (pathname !== "/admin") loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
+    const response = NextResponse.redirect(loginUrl);
     response.cookies.delete("admin_session");
     return response;
   }

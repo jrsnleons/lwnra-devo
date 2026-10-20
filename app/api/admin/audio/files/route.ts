@@ -52,9 +52,22 @@ export async function GET(req: NextRequest) {
       grouped[devId].totalSize += f.sizeBytes;
     }
 
+    // Attach titles and dates so the list reads as devotionals, not storage ids.
+    const meta = await prisma.devotional.findMany({
+      where: { id: { in: Object.keys(grouped) } },
+      select: { id: true, title: true, createdTime: true },
+    });
+    const byId = new Map(meta.map(m => [m.id, m]));
+    const devotionals = Object.fromEntries(
+      Object.entries(grouped).map(([id, g]) => [
+        id,
+        { ...g, title: byId.get(id)?.title ?? null, createdTime: byId.get(id)?.createdTime ?? null },
+      ])
+    );
+
     return NextResponse.json({
       stats,
-      devotionals: grouped,
+      devotionals,
     });
   } catch (err) {
     console.error('Audio files list error:', err);
