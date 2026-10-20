@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { AudioLines, Pause, Play, RotateCcw, ScrollText, X } from 'lucide-react';
 import { useAudioPlayer } from '@/components/audio/AudioPlayerProvider';
+import SpeedControl from '@/components/audio/SpeedControl';
 import { reportVisit } from './storage';
 
 export const SECTION_LABELS: Record<string, string> = {
@@ -24,8 +25,6 @@ function spoken(seconds: number): string {
   const m = Math.floor(s / 60);
   return m > 0 ? `${m} minute${m === 1 ? '' : 's'} ${s % 60} seconds` : `${s} seconds`;
 }
-
-const SPEEDS = [1, 1.25, 1.5, 0.75];
 
 /** Where playback is across all sections, not just the current one. */
 export function useOverallPosition() {
@@ -65,8 +64,6 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
     currentTime,
     seek,
     skipBackward,
-    playbackRate,
-    setSpeed,
     toggleFullPlayer,
     errorMessage,
     clearError,
@@ -82,7 +79,6 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
 
   const section = sections[currentSectionIndex];
   const sectionLength = section?.duration || 0;
-  const nextSpeed = SPEEDS[(SPEEDS.indexOf(playbackRate) + 1) % SPEEDS.length] ?? 1;
 
   return (
     <section
@@ -111,14 +107,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
         <button type="button" onClick={skipBackward} aria-label="Back 15 seconds" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-r-wash">
           <RotateCcw size={20} aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          onClick={() => setSpeed(nextSpeed)}
-          aria-label={`Playback speed ${playbackRate} times. Change to ${nextSpeed} times.`}
-          className="tnum flex h-11 min-w-11 items-center justify-center rounded-lg px-1.5 text-[14px] font-medium hover:bg-r-wash"
-        >
-          {playbackRate}×
-        </button>
+        <SpeedControl />
         <button type="button" onClick={toggleFullPlayer} aria-label="Read along" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-r-wash">
           <ScrollText size={20} aria-hidden="true" />
         </button>

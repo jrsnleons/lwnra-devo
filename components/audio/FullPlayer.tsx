@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAudioPlayer } from './AudioPlayerProvider';
 import SentenceScroller from './SentenceScroller';
+import SpeedControl from './SpeedControl';
 import { SECTION_LABELS } from '@/components/reader/Listening';
 import { X, Play, Pause, SkipForward, SkipBack, Settings2 } from 'lucide-react';
 import type { AudioSettings, WordHighlightStyle } from './AudioPlayerProvider';
@@ -119,7 +120,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
 
   return (
     <div
-      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-rule font-r-sans ${animClasses}`}
+      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 xl:w-[28rem] lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-rule font-r-sans ${animClasses}`}
     >
       {/* Top Header — gear (settings) left, close right */}
       <header className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-r-rule bg-r-raised">
@@ -255,9 +256,10 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
         </div>
 
         {/* Action Controls — the three transport buttons own the full row now
-            that speed is gone. shrink-0 on every control means the round play
+            the speed menu sits at the end. shrink-0 on every control means the round play
             button keeps its square footprint and never gets squeezed thin. */}
         <div className="flex items-center justify-between max-w-xs mx-auto pt-1">
+          <div className="w-12 shrink-0" aria-hidden="true" />
           <button
             onClick={skipBackward}
             className="w-12 h-12 shrink-0 flex items-center justify-center rounded-lg transition-colors cursor-pointer text-r-ink-2 hover:text-r-ink hover:bg-r-wash"
@@ -281,6 +283,10 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
           >
             <SkipForward size={22} />
           </button>
+
+          <div className="w-12 shrink-0 flex justify-end">
+            <SpeedControl className="text-r-ink-2 hover:text-r-ink" />
+          </div>
         </div>
       </footer>
     </div>

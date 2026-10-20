@@ -175,7 +175,7 @@ export default function ReaderShell({
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-r-raised focus:px-3 focus:py-2">
         Skip to the devotional
       </a>
-      <header className="r-header r-material sticky top-0 z-40 flex items-center gap-3 px-2 py-1.5 md:gap-6 md:px-8 md:py-3">
+      <header className="r-header r-material sticky top-0 z-40 flex items-center gap-3 px-2 py-1.5 md:gap-6 md:px-8 md:py-3 lg:px-12">
         <span className="r-progress" aria-hidden="true" />
         <Link href="/" className="flex flex-1 items-center gap-2.5 rounded-lg px-2 py-2 text-r-ink no-underline md:flex-[1_1_200px] md:px-0" aria-label="Living Word NRA, today’s devotional">
           <CrossMark />

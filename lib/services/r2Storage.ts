@@ -11,6 +11,9 @@ import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
   ListObjectsV2Command,
+  GetObjectCommand,
+  HeadObjectCommand,
+  CopyObjectCommand,
 } from '@aws-sdk/client-s3';
 
 // ---------------------------------------------------------------------------
@@ -236,4 +239,97 @@ export async function getStorageStats(): Promise<{
     fileCount: files.length,
     usagePct: (totalSizeBytes / FREE_TIER_BYTES) * 100,
   };
+}
+
+// ---------------------------------------------------------------------------
+// File manager
+// ---------------------------------------------------------------------------
+
+export interface R2Listing {
+  prefix: string;
+  folders: string[];
+  files: R2FileInfo[];
+}
+
+/** One level of the bucket: sub-folders (as full prefixes) and the files directly inside. */
+export async function listFolder(prefix: string): Promise<R2Listing> {
+  const client = getR2Client();
+  const folders: string[] = [];
+  const files: R2FileInfo[] = [];
+  let token: string | undefined;
+
+  do {
+    const result = await client.send(
+      new ListObjectsV2Command({
+        Bucket: getBucket(),
+        Prefix: prefix || undefined,
+        Delimiter: '/',
+        ContinuationToken: token,
+      })
+    );
+    for (const p of result.CommonPrefixes ?? []) if (p.Prefix) folders.push(p.Prefix);
+    for (const obj of result.Contents ?? []) {
+      // Skip the zero-byte "folder marker" some tools create.
+      if (!obj.Key || obj.Key === prefix) continue;
+      files.push({ key: obj.Key, sizeBytes: obj.Size || 0, lastModified: obj.LastModified });
+    }
+    token = result.IsTruncated ? result.NextContinuationToken : undefined;
+  } while (token);
+
+  return { prefix, folders, files };
+}
+
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await getR2Client().send(new HeadObjectCommand({ Bucket: getBucket(), Key: key }));
+    return true;
+  } catch (err) {
+    const status = (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404) return false;
+    throw err;
+  }
+}
+
+/** Write any object (used by the file manager's upload and replace). */
+export async function putObject(key: string, body: Buffer, contentType: string): Promise<void> {
+  await getR2Client().send(
+    new PutObjectCommand({ Bucket: getBucket(), Key: key, Body: body, ContentType: contentType })
+  );
+  console.log(`R2: Wrote ${key} (${(body.length / 1024).toFixed(1)} KB)`);
+}
+
+/** Move a file by copying it and deleting the original. */
+export async function moveObject(from: string, to: string): Promise<void> {
+  const client = getR2Client();
+  const bucket = getBucket();
+  await client.send(
+    new CopyObjectCommand({
+      Bucket: bucket,
+      Key: to,
+      CopySource: `${bucket}/${from.split('/').map(encodeURIComponent).join('/')}`,
+    })
+  );
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: from }));
+  console.log(`R2: Moved ${from} -> ${to}`);
+}
+
+/** Delete specific keys (S3 deletes up to 1000 per request). */
+export async function deleteObjects(keys: string[]): Promise<void> {
+  const client = getR2Client();
+  for (let i = 0; i < keys.length; i += 1000) {
+    await client.send(
+      new DeleteObjectsCommand({
+        Bucket: getBucket(),
+        Delete: { Objects: keys.slice(i, i + 1000).map(Key => ({ Key })), Quiet: true },
+      })
+    );
+  }
+  console.log(`R2: Deleted ${keys.length} object(s)`);
+}
+
+/** Open an object for streaming, honouring a Range header so audio can seek. */
+export async function getObject(key: string, range?: string | null) {
+  return getR2Client().send(
+    new GetObjectCommand({ Bucket: getBucket(), Key: key, Range: range || undefined })
+  );
 }
