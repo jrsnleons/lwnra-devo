@@ -69,7 +69,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
           <ChevronLeft size={18} aria-hidden="true" />
         </Link>
       ) : (
-        <span className={`${iconButton} text-r-rule-2 hover:bg-transparent`} aria-hidden="true"><ChevronLeft size={18} /></span>
+        <span className={`${iconButton} text-r-line-2 hover:bg-transparent`} aria-hidden="true"><ChevronLeft size={18} /></span>
       )}
       <Link href="/archive" className={`${iconButton} tnum ${compact ? 'px-1.5 text-[15px]' : 'gap-2.5 text-[15px]'}`} aria-label={`${formatLongDate(devotional.createdTime)}. Open the calendar of all devotionals.`}>
         {!compact && <CalendarDays size={17} aria-hidden="true" className="text-r-ink-2" />}
@@ -80,7 +80,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
       ) : (
-        <span className={`${iconButton} text-r-rule-2 hover:bg-transparent`} title="The next devotional arrives tomorrow morning" aria-hidden="true">
+        <span className={`${iconButton} text-r-line-2 hover:bg-transparent`} title="The next devotional arrives tomorrow morning" aria-hidden="true">
           <ChevronRight size={18} />
         </span>
       )}
@@ -302,7 +302,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
         <>
           {!playerClosed && !wide && <NowPlaying onClose={() => setPlayerClosed(true)} />}
           <FullPlayer fontTheme={text.face} />
-          <nav aria-label="Devotional actions" className="r-material fixed inset-x-0 bottom-0 z-30 flex border-t border-r-rule px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+          <nav aria-label="Devotional actions" className="r-material fixed inset-x-0 bottom-0 z-30 flex border-t border-r-line px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
             {audio.hasAudio && (
               <button type="button" className={`${actionBtn} ${listening ? 'text-r-gold-ink' : ''}`} onClick={audio.isPlaying ? audio.pause : audio.play} aria-pressed={audio.isPlaying}>
                 <ListenGlyph playing={audio.isPlaying} />
@@ -364,7 +364,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
           aria-labelledby="dev-title"
         >
           {scheduledFor && (
-            <p className="mb-8 rounded-lg border border-r-rule-2 bg-r-wash px-4 py-3 text-[14px] text-r-ink">
+            <p className="mb-8 rounded-lg border border-r-line-2 bg-r-wash px-4 py-3 text-[14px] text-r-ink">
               Preview. This devotional goes live on {formatScheduleStamp(scheduledFor)}. Only signed-in admins can see it until then.
             </p>
           )}
@@ -374,7 +374,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             </h1>
             <p className="r-meta r-rise r-rise-1 tnum flex flex-wrap items-center gap-x-3.5 gap-y-1 text-r-ink-2">
               {devotional.scripture && <span>{passage?.reference || devotional.scripture}</span>}
-              <span aria-hidden="true" className="text-r-rule-2">·</span>
+              <span aria-hidden="true" className="text-r-line-2">·</span>
               <span>{readingMinutes(devotional)} min read</span>
             </p>
           </header>
@@ -467,7 +467,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             )}
           </div>
 
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-r-rule py-4">
+          <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-r-line py-4">
             <span className="text-[14px] text-r-ink-2">
               {streak >= 2 ? `You’ve read ${streak} days in a row.` : 'Thank you for reading today.'}
             </span>

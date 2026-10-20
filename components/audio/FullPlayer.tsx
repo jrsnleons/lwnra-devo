@@ -122,10 +122,10 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
 
   return (
     <div
-      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 xl:w-[28rem] lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-rule font-r-sans ${animClasses}`}
+      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 xl:w-[28rem] lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-line font-r-sans ${animClasses}`}
     >
       {/* Top Header — gear (settings) left, close right */}
-      <header className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-r-rule bg-r-raised">
+      <header className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-r-line bg-r-raised">
         <button
           onClick={() => setShowSettings((s) => !s)}
           className={`w-11 h-11 -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
@@ -168,7 +168,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
       {/* Playback error banner — surfaces the real iOS failure reason on-screen
           (MediaError code or play() rejection) since phones have no console. */}
       {errorMessage && (
-        <div role="alert" className="flex items-start gap-2 border-b border-r-rule bg-r-wash px-4 py-2.5">
+        <div role="alert" className="flex items-start gap-2 border-b border-r-line bg-r-wash px-4 py-2.5">
           <p className="flex-1 text-[14px] text-r-ink">The narration couldn’t play on this device. Check your connection and try again.</p>
           <button
             onClick={clearError}
@@ -181,7 +181,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
       )}
 
       {/* Section navigation tabs — right-edge fade hints at horizontal overflow */}
-      <div className="relative border-b border-r-rule">
+      <div className="relative border-b border-r-line">
         <div className="py-3.5 px-4 overflow-x-auto scrollbar-none flex justify-start gap-2">
           {sectionPills.map((pill, idx) => {
             const matchingData = sections.find((s) => s.section === pill.name);
@@ -197,7 +197,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
                   isActive
                     ? 'bg-r-ink text-r-bg border-transparent'
                     : isAvailable
-                    ? 'bg-r-raised text-r-ink border-r-rule hover:border-r-rule-2'
+                    ? 'bg-r-raised text-r-ink border-r-line hover:border-r-line-2'
                     : 'bg-transparent text-r-ink-2 border-transparent opacity-20 cursor-not-allowed'
                 }`}
               >
@@ -223,7 +223,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
       {/* Bottom Controls Panel — safe-area padding keeps controls clear of the
           iOS home indicator in PWA standalone mode. */}
       <footer
-        className="border-t px-6 pt-6 sm:px-8 sm:pt-8 space-y-5 flex-shrink-0 border-r-rule bg-r-raised"
+        className="border-t px-6 pt-6 sm:px-8 sm:pt-8 space-y-5 flex-shrink-0 border-r-line bg-r-raised"
         style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}
       >
         {/* Progress Bar & Timestamps */}
@@ -238,7 +238,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
-            <div className="relative h-1.5 w-full rounded-lg bg-r-rule">
+            <div className="relative h-1.5 w-full rounded-lg bg-r-line">
               <div
                 className={`absolute left-0 top-0 h-full bg-r-gold rounded-lg ${isScrubbing ? '' : ''}`}
                 style={{ width: `${progressPct}%` }}
@@ -326,7 +326,7 @@ function SettingsPanel({ open, onClose, settings, updateSettings }: SettingsPane
         onClick={onClose}
         aria-hidden
       />
-      <div className="absolute left-0 right-0 top-16 z-20 border-b border-r-rule bg-r-raised shadow-xl px-5 py-4 space-y-4 animate-fade-in-up">
+      <div className="absolute left-0 right-0 top-16 z-20 border-b border-r-line bg-r-raised shadow-xl px-5 py-4 space-y-4 animate-fade-in-up">
         <p className="text-[14px] font-semibold text-r-ink">
           Read-along
         </p>
@@ -400,7 +400,7 @@ function ToggleRow({
         aria-label={label}
         onClick={() => onChange(!value)}
         className={`relative w-11 h-6 shrink-0 rounded-full transition-colors cursor-pointer ${
-          value ? 'bg-r-gold' : 'bg-r-rule'
+          value ? 'bg-r-gold' : 'bg-r-line'
         }`}
       >
         <span
@@ -427,7 +427,7 @@ function SegmentRow({
   return (
     <div className="space-y-1.5">
       <p className="text-[15px] font-medium text-r-ink">{label}</p>
-      <div className="flex gap-1 p-0.5 rounded-lg bg-r-bg border border-r-rule">
+      <div className="flex gap-1 p-0.5 rounded-lg bg-r-bg border border-r-line">
         {options.map((opt) => {
           const active = opt.value === value;
           return (

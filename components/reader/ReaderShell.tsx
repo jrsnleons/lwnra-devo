@@ -24,7 +24,7 @@ export function CrossMark({ size = 20 }: { size?: number }) {
 }
 
 export const iconButton =
-  'inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-[14px] font-medium text-r-ink transition-colors hover:bg-r-wash disabled:cursor-default disabled:text-r-rule-2 disabled:hover:bg-transparent';
+  'inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-[14px] font-medium text-r-ink transition-colors hover:bg-r-wash disabled:cursor-default disabled:text-r-line-2 disabled:hover:bg-transparent';
 
 function useStandalone() {
   const [standalone, setStandalone] = useState(true);
@@ -92,7 +92,7 @@ function PhoneMenu() {
           <button type="button" className={menuItem} onClick={() => { setOpen(false); lookup(); }}>
             <Search size={18} aria-hidden="true" /> Look up a passage
           </button>
-          <div className="my-1 h-px bg-r-rule" />
+          <div className="my-1 h-px bg-r-line" />
           <button type="button" className={menuItem} onClick={toggleTheme} aria-pressed={theme === 'dark'}>
             <Moon size={18} aria-hidden="true" /> <span className="flex-1 text-left">Dark page</span>
             <span className="text-[14px] text-r-ink-2">{theme === 'dark' ? 'On' : 'Off'}</span>
@@ -116,7 +116,7 @@ function Announcement({ text }: { text: string }) {
   }, [text]);
   if (hidden) return null;
   return (
-    <div className="flex items-start justify-center gap-2 border-b border-r-rule px-4 py-2 text-[14px] text-r-ink-2 md:items-center">
+    <div className="flex items-start justify-center gap-2 border-b border-r-line px-4 py-2 text-[14px] text-r-ink-2 md:items-center">
       <p className="max-w-[72ch] py-1.5 text-center">{text}</p>
       <button
         type="button"
@@ -138,7 +138,7 @@ function Footer() {
   const lookup = useVerseLookup();
   const link = 'text-r-ink-2 underline-offset-4 hover:text-r-ink hover:underline';
   return (
-    <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-r-rule px-6 py-8 text-[14px] text-r-ink-2 md:px-8">
+    <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-r-line px-6 py-8 text-[14px] text-r-ink-2 md:px-8">
       <span>Living Word NRA · A devotional every morning</span>
       <nav aria-label="More" className="flex flex-wrap gap-x-6 gap-y-2">
         <Link href="/archive" className={link}>All devotionals</Link>

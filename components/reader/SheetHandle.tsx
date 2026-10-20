@@ -99,7 +99,7 @@ export default function SheetHandle({
       style={{ touchAction: 'none' }}
       className={`flex h-9 w-full cursor-grab items-center justify-center active:cursor-grabbing md:hidden ${className}`}
     >
-      <span className="h-1 w-10 rounded-full bg-r-rule-2" aria-hidden="true" />
+      <span className="h-1 w-10 rounded-full bg-r-line-2" aria-hidden="true" />
     </button>
   );
 }

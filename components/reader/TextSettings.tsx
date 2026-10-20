@@ -67,7 +67,7 @@ export default function TextSettings({
             onClick={() => setSizeIndex(Math.max(0, sizeIndex - 1))}
             disabled={sizeIndex === 0}
             aria-label="Smaller text"
-            className="flex h-12 w-12 flex-none items-center justify-center rounded-lg border border-r-rule-2 font-r-serif text-[16px] disabled:opacity-40"
+            className="flex h-12 w-12 flex-none items-center justify-center rounded-lg border border-r-line-2 font-r-serif text-[16px] disabled:opacity-40"
           >
             A
           </button>
@@ -81,7 +81,7 @@ export default function TextSettings({
                 className="flex h-12 flex-1 items-center justify-center"
               >
                 <span
-                  className={`w-1.5 rounded-full ${i <= sizeIndex ? 'bg-r-gold' : 'bg-r-rule-2'}`}
+                  className={`w-1.5 rounded-full ${i <= sizeIndex ? 'bg-r-gold' : 'bg-r-line-2'}`}
                   style={{ height: 8 + i * 2.5 }}
                 />
               </button>
@@ -92,7 +92,7 @@ export default function TextSettings({
             onClick={() => setSizeIndex(Math.min(last, sizeIndex + 1))}
             disabled={sizeIndex === last}
             aria-label="Larger text"
-            className="flex h-12 w-12 flex-none items-center justify-center rounded-lg border border-r-rule-2 font-r-serif text-[26px] disabled:opacity-40"
+            className="flex h-12 w-12 flex-none items-center justify-center rounded-lg border border-r-line-2 font-r-serif text-[26px] disabled:opacity-40"
           >
             A
           </button>

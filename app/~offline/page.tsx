@@ -49,7 +49,7 @@ export default function OfflinePage() {
         </div>
 
         {saved && saved.length > 0 && (
-          <ul className="divide-y divide-r-rule border-y border-r-rule">
+          <ul className="divide-y divide-r-line border-y border-r-line">
             {saved.map(s => (
               <li key={s.id}>
                 <button type="button" onClick={() => setOpenId(s.id)} className="flex w-full flex-col gap-0.5 py-3 text-left">
@@ -62,7 +62,7 @@ export default function OfflinePage() {
         )}
 
         <div>
-          <button type="button" onClick={() => window.location.reload()} className="h-11 rounded-lg border border-r-rule-2 px-4 text-[15px] font-medium hover:bg-r-wash">
+          <button type="button" onClick={() => window.location.reload()} className="h-11 rounded-lg border border-r-line-2 px-4 text-[15px] font-medium hover:bg-r-wash">
             Try again
           </button>
         </div>

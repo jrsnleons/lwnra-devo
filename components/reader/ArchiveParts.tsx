@@ -57,7 +57,7 @@ export function SavedList() {
 
   if (favorites.length === 0 && verses.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-r-rule-2 px-6 py-14 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-r-line-2 px-6 py-14 text-center">
         <Bookmark size={22} aria-hidden="true" className="text-r-gold-ink" />
         <p className="font-r-serif text-[18px]">Nothing saved yet</p>
         <p className="max-w-[44ch] text-r-ink-2">Press Save on a devotional to keep it here. Saved devotionals open even without a connection.</p>
@@ -72,7 +72,7 @@ export function SavedList() {
       {sorted.length > 0 && (
         <section aria-labelledby="saved-dev-h" className="flex flex-col gap-3">
           <h2 id="saved-dev-h" className="text-[15px] font-semibold">Devotionals</h2>
-          <ul className="divide-y divide-r-rule border-y border-r-rule">
+          <ul className="divide-y divide-r-line border-y border-r-line">
             {sorted.map(f => (
               <li key={f.id} className="flex items-center gap-3 py-3">
                 <Link href={`/?id=${encodeURIComponent(f.id)}`} className="flex min-w-0 flex-1 flex-col gap-0.5 text-r-ink no-underline hover:underline hover:underline-offset-4">
@@ -95,7 +95,7 @@ export function SavedList() {
       {verses.length > 0 && (
         <section aria-labelledby="saved-verse-h" className="flex flex-col gap-3">
           <h2 id="saved-verse-h" className="text-[15px] font-semibold">Verses</h2>
-          <ul className="divide-y divide-r-rule border-y border-r-rule">
+          <ul className="divide-y divide-r-line border-y border-r-line">
             {verses.map(v => (
               <li key={v.reference} className="flex items-start gap-3 py-3">
                 <button type="button" onClick={() => lookup(v.reference, v.devotionalTitle)} className="flex min-w-0 flex-1 flex-col gap-1 text-left">

@@ -47,7 +47,7 @@ export default function Welcome() {
       onClick={e => {
         if (e.target === dialog.current) close();
       }}
-      className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-rule bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[460px] md:rounded-xl"
+      className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-line bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[460px] md:rounded-xl"
     >
       <SheetHandle targetRef={dialog} onDismiss={close} className="absolute inset-x-0 top-0 z-10" />
       <div ref={panel} tabIndex={-1} className="flex max-h-[92dvh] flex-col gap-6 overflow-y-auto px-6 pt-7 focus:outline-none">
@@ -82,7 +82,7 @@ export default function Welcome() {
               type="button"
               disabled={reminder.state !== 'off'}
               onClick={async () => setReminderNote((await reminder.toggle()) ?? '')}
-              className="flex h-11 items-center justify-center gap-2 rounded-lg border border-r-rule-2 text-[15px] font-medium hover:bg-r-wash disabled:hover:bg-transparent"
+              className="flex h-11 items-center justify-center gap-2 rounded-lg border border-r-line-2 text-[15px] font-medium hover:bg-r-wash disabled:hover:bg-transparent"
             >
               {reminder.state === 'on' ? <Check size={17} aria-hidden="true" className="text-r-gold-ink" /> : <Bell size={17} aria-hidden="true" />}
               {reminder.state === 'on' ? 'Morning reminder is on' : 'Remind me each morning'}

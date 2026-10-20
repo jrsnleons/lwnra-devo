@@ -50,7 +50,7 @@ export function ListenButton({ className, compact = false }: { className: string
   );
 }
 
-const roundBtn = 'flex h-11 w-11 flex-none items-center justify-center rounded-lg hover:bg-r-wash disabled:text-r-rule-2 disabled:hover:bg-transparent';
+const roundBtn = 'flex h-11 w-11 flex-none items-center justify-center rounded-lg hover:bg-r-wash disabled:text-r-line-2 disabled:hover:bg-transparent';
 
 /**
  * The player once someone presses Listen. On phones and tablets it floats
@@ -166,7 +166,7 @@ export function NowPlaying({ onClose, docked = false }: { onClose: () => void; d
 
   if (docked) {
     return (
-      <section aria-label="Now playing" className="flex flex-col gap-2 rounded-xl border border-r-rule bg-r-raised px-3 py-3">
+      <section aria-label="Now playing" className="flex flex-col gap-2 rounded-xl border border-r-line bg-r-raised px-3 py-3">
         {error}
         <div className="flex items-center gap-2">
           {playBtn}
@@ -188,7 +188,7 @@ export function NowPlaying({ onClose, docked = false }: { onClose: () => void; d
   return (
     <section
       aria-label="Now playing"
-      className="r-toast fixed inset-x-2 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-1.5 rounded-xl border border-r-rule bg-r-raised px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:left-1/2 md:w-[min(640px,calc(100%-48px))] md:-translate-x-1/2"
+      className="r-toast fixed inset-x-2 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-1.5 rounded-xl border border-r-line bg-r-raised px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:left-1/2 md:w-[min(640px,calc(100%-48px))] md:-translate-x-1/2"
     >
       {error}
       <div className="flex items-center gap-2">

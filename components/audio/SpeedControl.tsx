@@ -76,7 +76,7 @@ export default function SpeedControl({ className = '' }: { className?: string })
           role="menu"
           aria-label="Playback speed"
           onKeyDown={onMenuKey}
-          className="absolute bottom-full left-1/2 z-40 mb-2 w-32 -translate-x-1/2 rounded-xl border border-r-rule bg-r-raised p-1 shadow-[0_8px_28px_rgba(0,0,0,0.14)]"
+          className="absolute bottom-full left-1/2 z-40 mb-2 w-32 -translate-x-1/2 rounded-xl border border-r-line bg-r-raised p-1 shadow-[0_8px_28px_rgba(0,0,0,0.14)]"
         >
           {SPEED_OPTIONS.map((rate, i) => {
             const selected = rate === playbackRate;
