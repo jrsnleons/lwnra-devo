@@ -75,7 +75,8 @@ export function useStored<T>(key: string, fallback: T, parse: (raw: unknown) => 
 
 // ─── Text settings ──────────────────────────────────────────────────────────
 
-export const TEXT_SIZES = [16, 17, 19, 21, 23] as const;
+// The top steps are for readers who need large print; 19px is the default.
+export const TEXT_SIZES = [16, 17, 19, 21, 24, 27, 30, 34, 38] as const;
 export const DEFAULT_SIZE_INDEX = 2;
 export type Face = 'serif' | 'sans';
 

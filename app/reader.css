@@ -82,12 +82,22 @@ body:has(.reader) { background: var(--r-bg); }
   font-optical-sizing: auto;
 }
 .reader .r-read p { margin: 0 0 1.05em; }
+/* Large print needs less air between lines to keep words together. */
+.reader article[data-large] .r-read { line-height: 1.5; }
+
+/* Title, meta line and section heads grow with the reader's text size, so a
+   large setting enlarges the whole page and not just the paragraphs. */
+.reader .r-title { font-size: min(calc(var(--r-size, 19px) * 1.7), 48px); }
+.reader .r-meta { font-size: max(15px, calc(var(--r-size, 19px) * 0.8)); }
+@media (min-width: 768px) {
+  .reader .r-title { font-size: min(calc(var(--r-size, 19px) * 2.1), 64px); }
+}
 
 /* Section heads: small caps in gold ink, the "rubric" of a printed devotional. */
 .reader .r-rubric {
   margin: 0;
   font-family: var(--r-serif);
-  font-size: 17px;
+  font-size: max(17px, calc(var(--r-size, 19px) * 0.9));
   font-weight: 500;
   font-variant-caps: all-small-caps;
   letter-spacing: 0.09em;
@@ -96,23 +106,23 @@ body:has(.reader) { background: var(--r-bg); }
 
 /* Verse and question numbers hang in the left margin on wide screens and sit
    in a narrow gutter on phones, so the text edge stays straight. */
-.reader .r-hang { position: relative; padding-left: 26px; }
+.reader .r-hang { position: relative; padding-left: max(26px, 1.4em); }
 .reader .r-hang > .r-num {
   position: absolute;
   left: 0;
-  width: 18px;
+  width: max(18px, 1.1em);
   text-align: right;
   font-family: var(--r-sans);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--r-gold-ink);
 }
-.reader .r-verse > .r-num { top: 0.5em; font-size: 12px; line-height: 1; }
+.reader .r-verse > .r-num { top: 0.5em; font-size: max(12px, 0.6em); line-height: 1; }
 .reader .r-q > .r-num { font-size: 0.8em; line-height: 2.1; }
 @media (min-width: 768px) {
-  .reader .r-hang { padding-left: 0; }
-  .reader .r-hang > .r-num { left: -2.4em; width: 1.8em; }
-  .reader .r-verse > .r-num { font-size: 13px; }
+  .reader article:not([data-large]) .r-hang { padding-left: 0; }
+  .reader article:not([data-large]) .r-hang > .r-num { left: -2.4em; width: 1.8em; }
+  .reader article:not([data-large]) .r-verse > .r-num { font-size: 13px; }
 }
 
 .reader .r-orn {

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useTheme } from '@/components/ThemeProvider';
-import { TEXT_SIZES, type Face } from './storage';
+import { DEFAULT_SIZE_INDEX, TEXT_SIZES, type Face } from './storage';
 
 function Segmented<T extends string>({
   label,
@@ -53,21 +53,38 @@ export default function TextSettings({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <span id="size-label" className="text-[14px] font-medium text-r-ink">Text size</span>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-baseline justify-between">
+          <span id="size-label" className="text-[14px] font-medium text-r-ink">Text size</span>
+          {/* Relative to the default, which reads as 100%. */}
+          <span className="tnum text-[14px] text-r-ink-2" aria-live="polite">
+            {Math.round((TEXT_SIZES[sizeIndex] / TEXT_SIZES[DEFAULT_SIZE_INDEX]) * 100)}%
+          </span>
+        </div>
         <div className="flex items-center gap-3" role="group" aria-labelledby="size-label">
           <button
             type="button"
             onClick={() => setSizeIndex(Math.max(0, sizeIndex - 1))}
             disabled={sizeIndex === 0}
             aria-label="Smaller text"
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-r-rule-2 font-r-serif text-[15px] disabled:opacity-40"
+            className="flex h-12 w-12 flex-none items-center justify-center rounded-lg border border-r-rule-2 font-r-serif text-[16px] disabled:opacity-40"
           >
             A
           </button>
-          <div className="flex flex-1 items-center justify-between px-1" aria-hidden="true">
+          <div className="flex flex-1 items-end justify-between px-0.5" aria-hidden="true">
             {TEXT_SIZES.map((_, i) => (
-              <span key={i} className={`h-2 w-2 rounded-full ${i <= sizeIndex ? 'bg-r-gold' : 'bg-r-rule-2'}`} />
+              <button
+                key={i}
+                type="button"
+                tabIndex={-1}
+                onClick={() => setSizeIndex(i)}
+                className="flex h-12 flex-1 items-center justify-center"
+              >
+                <span
+                  className={`w-1.5 rounded-full ${i <= sizeIndex ? 'bg-r-gold' : 'bg-r-rule-2'}`}
+                  style={{ height: 8 + i * 2.5 }}
+                />
+              </button>
             ))}
           </div>
           <button
@@ -75,12 +92,16 @@ export default function TextSettings({
             onClick={() => setSizeIndex(Math.min(last, sizeIndex + 1))}
             disabled={sizeIndex === last}
             aria-label="Larger text"
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-r-rule-2 font-r-serif text-[21px] disabled:opacity-40"
+            className="flex h-12 w-12 flex-none items-center justify-center rounded-lg border border-r-rule-2 font-r-serif text-[26px] disabled:opacity-40"
           >
             A
           </button>
         </div>
-        <span className="sr-only" aria-live="polite">Size {sizeIndex + 1} of {TEXT_SIZES.length}</span>
+        {sizeIndex !== DEFAULT_SIZE_INDEX && (
+          <button type="button" onClick={() => setSizeIndex(DEFAULT_SIZE_INDEX)} className="self-start text-[13px] text-r-ink-2 underline underline-offset-4 hover:text-r-ink">
+            Back to normal size
+          </button>
+        )}
       </div>
 
       <Segmented<Face>

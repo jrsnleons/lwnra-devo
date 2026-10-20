@@ -317,17 +317,24 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
       }
     >
       <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="px-6 pb-[calc(96px+env(safe-area-inset-bottom))] pt-8 md:px-8 md:pb-16 md:pt-[72px]">
-        <article className="mx-auto max-w-[640px]" aria-labelledby="dev-title">
+        <article
+          className="mx-auto"
+          // Large sizes get a wider column so lines don't get too short, and
+          // numbers move into a gutter instead of hanging off the edge.
+          style={{ ...readStyle, maxWidth: text.size >= 24 ? 760 : 640 }}
+          data-large={text.size >= 24 || undefined}
+          aria-labelledby="dev-title"
+        >
           {scheduledFor && (
             <p className="mb-8 rounded-lg border border-r-rule-2 bg-r-wash px-4 py-3 text-[14px] text-r-ink">
               Preview. This devotional goes live on {formatScheduleStamp(scheduledFor)}. Only signed-in admins can see it until then.
             </p>
           )}
           <header className="mb-10 md:mb-14">
-            <h1 id="dev-title" className="mb-3 font-r-serif text-[32px] font-medium leading-[1.15] tracking-[-0.015em] text-balance md:text-[40px] md:leading-[1.12]">
+            <h1 id="dev-title" className="r-title mb-3 font-r-serif font-medium leading-[1.15] tracking-[-0.015em] text-balance md:leading-[1.12]">
               {devotional.title}
             </h1>
-            <p className="tnum flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[15px] text-r-ink-2">
+            <p className="r-meta tnum flex flex-wrap items-center gap-x-3.5 gap-y-1 text-r-ink-2">
               {devotional.scripture && <span>{passage?.reference || devotional.scripture}</span>}
               <span aria-hidden="true" className="text-r-rule-2">·</span>
               <span>{readingMinutes(devotional)} min read</span>
@@ -340,7 +347,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             </p>
           </header>
 
-          <div className="r-read" style={readStyle} data-highlightable>
+          <div className="r-read" data-highlightable>
             {devotional.scripture && (
               <section aria-labelledby="s-passage">
                 {sectionHead(

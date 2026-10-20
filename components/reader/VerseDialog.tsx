@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Bookmark, Loader2, Search, X } from 'lucide-react';
-import { readString, useSavedVerses } from './storage';
+import { DEFAULT_SIZE_INDEX, KEYS, TEXT_SIZES, readString, useSavedVerses } from './storage';
 import { useNotice } from './Notice';
 
 export const TRANSLATIONS = ['ESV', 'NIV', 'NLT'] as const;
@@ -29,6 +29,8 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [context, setContext] = useState('');
+  // Follow the reader's text size, so large print carries into the dialog.
+  const [size, setSize] = useState<number>(TEXT_SIZES[DEFAULT_SIZE_INDEX]);
   const [saved, setSaved] = useSavedVerses();
   const notify = useNotice();
   const request = useRef(0);
@@ -60,6 +62,7 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
       const t = (TRANSLATIONS as readonly string[]).includes(saved || '') ? (saved as Translation) : 'ESV';
       setTranslation(t);
       setContext(ctx);
+      setSize(TEXT_SIZES[Number(readString(KEYS.size))] ?? TEXT_SIZES[DEFAULT_SIZE_INDEX]);
       setResult(null);
       setError('');
       setQuery(reference || '');
@@ -165,7 +168,7 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
               ) : error ? (
                 <p className="text-r-ink-2">{error}</p>
               ) : result ? (
-                <div className="r-read" style={{ ['--r-size' as string]: '18px' }}>
+                <div className="r-read" style={{ ['--r-size' as string]: `${Math.max(18, size)}px` }}>
                   {result.verses.map((v, i) => (
                     <p key={i} className={v.verse ? 'r-hang r-verse md:!pl-[26px]' : ''}>
                       {v.verse > 0 && <span className="r-num md:!left-0 md:!w-[18px]">{v.verse}</span>}
