@@ -13,6 +13,7 @@ import { KEYS, readString, write } from './storage';
 import Popover from './Popover';
 
 const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
+const Welcome = dynamic(() => import('./Welcome'), { ssr: false });
 
 export function CrossMark({ size = 20 }: { size?: number }) {
   return (
@@ -195,6 +196,7 @@ export default function ReaderShell({
       <Footer />
       {bottomBar}
       <A2HSOnboarding />
+      <Welcome />
     </>
   );
   return provided ? page : <ReaderProviders>{page}</ReaderProviders>;

@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, Pause, Play } from 'lucide-react';
 import { formatDuration } from '@/lib/admin/status';
 import { ConfirmDialog } from './editor/DevotionalEditor';
 import { btn, field, hint } from './ui';
+import { TTS_MODELS, modelName } from '@/lib/services/ttsModels';
 
 // Narration for one devotional, sized for the editor's side rail: generate,
 // listen to each part, fix a part's script, regenerate a single part.
@@ -42,6 +43,9 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
   const [status, setStatus] = useState<string | null>(null);
   const [voiceId, setVoiceId] = useState('');
   const [voices, setVoices] = useState<{ voiceId: string; name: string }[]>([]);
+  const [modelId, setModelId] = useState('');
+  const [defaults, setDefaults] = useState<{ modelId: string; voiceName: string | null } | null>(null);
+  const [madeWith, setMadeWith] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -68,6 +72,7 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
       const byName = new Map<string, any>(statusData.sections.map((s: any) => [s.section, s]));
       setStatus(statusData.audioStatus);
       setVoiceId(v => v || statusData.voiceId || '');
+      setMadeWith(statusData.sections.find((s: any) => s.status === 'READY' && s.modelId)?.modelId ?? null);
       setSections(scriptData.sections.map((s: any) => {
         const st = byName.get(s.section);
         return {
@@ -91,9 +96,15 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
 
   useEffect(() => {
     load();
-    fetch('/api/admin/audio/voices?includeInactive=false')
-      .then(r => (r.ok ? r.json() : { voices: [] }))
-      .then(d => setVoices(d.voices || []))
+    Promise.all([
+      fetch('/api/admin/audio/voices?includeInactive=false').then(r => (r.ok ? r.json() : { voices: [] })),
+      fetch('/api/admin/audio/settings').then(r => (r.ok ? r.json() : null)),
+    ])
+      .then(([v, s]) => {
+        const list: { voiceId: string; name: string }[] = v.voices || [];
+        setVoices(list);
+        if (s) setDefaults({ modelId: s.modelId, voiceName: list.find(x => x.voiceId === s.voiceId)?.name ?? null });
+      })
       .catch(() => {});
     return () => {
       audioRef.current?.pause();
@@ -132,7 +143,7 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
       const res = await fetch('/api/admin/audio/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ devotionalId, voiceId: voiceId || undefined }),
+        body: JSON.stringify({ devotionalId, voiceId: voiceId || undefined, modelId: modelId || undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -152,7 +163,7 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
       const res = await fetch('/api/admin/audio/regenerate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ devotionalId, section, voiceId: voiceId || undefined }),
+        body: JSON.stringify({ devotionalId, section, voiceId: voiceId || undefined, modelId: modelId || undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -233,7 +244,7 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
 
   const summary =
     status === 'GENERATING' || generating ? 'Generating narration…'
-    : ready.length === sections.length && ready.length > 0 ? `${sections.length} parts · ${formatDuration(total)}`
+    : ready.length === sections.length && ready.length > 0 ? `${sections.length} parts · ${formatDuration(total)}${madeWith ? ` · ${modelName(madeWith)}` : ''}`
     : ready.length > 0 ? `${ready.length} of ${sections.length} parts ready`
     : 'No narration yet';
 
@@ -251,11 +262,18 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
       )}
 
       <div className="flex flex-wrap items-end gap-2">
-        <div className="flex min-w-0 flex-[1_1_150px] flex-col gap-1.5">
+        <div className="flex min-w-0 basis-full flex-col gap-1.5">
           <label htmlFor="voice" className="text-[13px] font-medium text-ink-2">Voice</label>
           <select id="voice" value={voiceId} onChange={e => setVoiceId(e.target.value)} disabled={generating} className={`${field} h-9 py-0`}>
-            <option value="">Any voice from the pool</option>
+            <option value="">{defaults?.voiceName ? `Default (${defaults.voiceName})` : 'Default (take turns)'}</option>
             {voices.map(v => <option key={v.voiceId} value={v.voiceId}>{v.name}</option>)}
+          </select>
+        </div>
+        <div className="flex min-w-0 basis-full flex-col gap-1.5">
+          <label htmlFor="model" className="text-[13px] font-medium text-ink-2">Model</label>
+          <select id="model" value={modelId} onChange={e => setModelId(e.target.value)} disabled={generating} className={`${field} h-9 py-0`}>
+            <option value="">{defaults ? `Default (${modelName(defaults.modelId)})` : 'Default'}</option>
+            {TTS_MODELS.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </div>
         <button type="button" onClick={generateAll} disabled={generating} className={btn(hasAny ? 'default' : 'primary')}>

@@ -193,7 +193,7 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
         <div>
           <h2 className="text-[16px] font-semibold text-ink">Voices</h2>
           <p className="text-[13px] text-ink-2 mt-0.5">
-            Manage ElevenLabs voices used for random audio generation.
+            The ElevenLabs voices available for narration.
           </p>
         </div>
         <button

@@ -37,6 +37,7 @@ export async function GET(
             audioDuration: true,
             audioUrl: true,
             voiceId: true,
+            modelId: true,
             errorMessage: true,
             generatedAt: true,
             scriptText: true,

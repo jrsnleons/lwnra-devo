@@ -15,6 +15,8 @@ export const KEYS = {
   lastRead: 'lwnra_last_read_date',
   streak: 'lwnra_streak_count',
   announcement: 'announcementDismissed',
+  /** Set once the one-time "what’s new" for the redesign has been closed. */
+  welcome: 'lwnra_welcome_v1',
   highlights: (id: string) => `lwnra_highlights_${id}`,
 } as const;
 

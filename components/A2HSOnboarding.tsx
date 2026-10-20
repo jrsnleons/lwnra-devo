@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Share, Smartphone, SquarePlus, X } from 'lucide-react';
+import { KEYS, readString } from './reader/storage';
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -39,18 +40,20 @@ export default function A2HSOnboarding() {
     const ios = /iphone|ipad|ipod/.test(ua);
     const safari = /^((?!chrome|android).)*safari/i.test(ua);
     const installed = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+    // On a first visit the welcome is enough; offer the home screen next time.
+    const firstVisit = readString(KEYS.welcome) === null;
     setIsIOS(ios);
     setStandalone(installed);
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setDeferred(e as InstallPromptEvent);
-      if (!installed && !isDismissed()) setShowBanner(true);
+      if (!installed && !firstVisit && !isDismissed()) setShowBanner(true);
     };
     window.addEventListener('beforeinstallprompt', onPrompt);
 
     // Safari never fires beforeinstallprompt, so offer the steps after a moment.
-    const timer = !installed && !isDismissed() && (ios || safari) ? setTimeout(() => setShowBanner(true), 3000) : undefined;
+    const timer = !installed && !firstVisit && !isDismissed() && (ios || safari) ? setTimeout(() => setShowBanner(true), 3000) : undefined;
     return () => {
       clearTimeout(timer);
       window.removeEventListener('beforeinstallprompt', onPrompt);

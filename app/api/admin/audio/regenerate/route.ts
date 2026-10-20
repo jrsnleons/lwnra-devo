@@ -8,18 +8,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import { after } from 'next/server';
 import { regenerateSection } from '@/lib/services/audioGenerator';
 import { SECTION_ORDER, type SectionName } from '@/lib/services/audioScriptBuilder';
+import { findModel } from '@/lib/services/ttsModels';
 
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { devotionalId, section, voiceId, customScript } = body as {
+    const { devotionalId, section, voiceId, modelId, customScript } = body as {
       devotionalId: string;
       section: SectionName;
       voiceId?: string;
+      modelId?: string;
       customScript?: string;
     };
+    if (modelId && !findModel(modelId)) {
+      return NextResponse.json({ error: `Unknown model: ${modelId}` }, { status: 400 });
+    }
 
     if (!devotionalId || !section) {
       return NextResponse.json(
@@ -37,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     after(async () => {
       try {
-        await regenerateSection(devotionalId, section, { voiceId, customScript });
+        await regenerateSection(devotionalId, section, { voiceId, modelId, customScript });
       } catch (err) {
         console.error(`Background re-generation of ${section} failed:`, err);
       }
