@@ -191,31 +191,31 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-serif text-[#f0e8d8] font-normal">Voice Pool</h2>
-          <p className="text-xs text-[#5a5550] font-sans mt-0.5">
+          <h2 className="text-[16px] font-semibold text-ink">Voices</h2>
+          <p className="text-[13px] text-ink-2 mt-0.5">
             Manage ElevenLabs voices used for random audio generation.
           </p>
         </div>
         <button
           onClick={() => setShowAddForm(!showAddForm)}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-sans uppercase tracking-wider bg-[#c9a96e]/10 border border-[#c9a96e]/20 text-[#c9a96e] hover:bg-[#c9a96e]/20 rounded transition-colors"
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-rule-2 bg-surface px-3 text-[13px] font-medium text-ink hover:bg-white hover:border-[#bfb3a1] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {showAddForm ? <X size={12} /> : <Plus size={12} />}
-          {showAddForm ? 'Cancel' : 'Add Voice'}
+          {showAddForm ? 'Cancel' : 'Add voice'}
         </button>
       </div>
 
       {showAddForm && (
         <form
           onSubmit={handleAddVoice}
-          className="bg-[#111009] border border-[#2a251b] rounded p-5 space-y-4 max-w-xl animate-in"
+          className="bg-surface border border-rule rounded p-5 space-y-4 max-w-xl animate-in"
         >
-          <h3 className="text-xs font-sans font-semibold tracking-wider uppercase text-[#c9a96e]">
+          <h2 className="text-[16px] font-semibold text-ink">
             Add ElevenLabs Voice
-          </h3>
+          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] uppercase tracking-wider text-[#4a4540] font-sans">
+              <label className="text-[13px] text-ink-2">
                 ElevenLabs Voice ID
               </label>
               <input
@@ -223,20 +223,20 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                 value={newVoiceId}
                 onChange={(e) => setNewVoiceId(e.target.value)}
                 placeholder="e.g. 21m00Tcm4TlvDq8ikWAM"
-                className="w-full bg-black/40 border border-[#2a251b] rounded px-3 py-2 text-sm text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]/50 placeholder-[#4a4540]"
+                className="w-full bg-white border border-rule rounded px-3 py-2 text-sm text-ink focus-visible:outline-none focus:border-gold-ink placeholder-[#6f6458]"
                 required
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] uppercase tracking-wider text-[#4a4540] font-sans">
-                Display Name
+              <label className="text-[13px] text-ink-2">
+                Display name
               </label>
               <input
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g. Rachel"
-                className="w-full bg-black/40 border border-[#2a251b] rounded px-3 py-2 text-sm text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]/50 placeholder-[#4a4540]"
+                className="w-full bg-white border border-rule rounded px-3 py-2 text-sm text-ink focus-visible:outline-none focus:border-gold-ink placeholder-[#6f6458]"
                 required
               />
             </div>
@@ -244,20 +244,20 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] uppercase tracking-wider text-[#4a4540] font-sans">
+              <label className="text-[13px] text-ink-2">
                 Gender
               </label>
               <select
                 value={newGender}
                 onChange={(e) => setNewGender(e.target.value)}
-                className="w-full bg-black/40 border border-[#2a251b] rounded px-3 py-2 text-sm text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]/50"
+                className="w-full bg-white border border-rule rounded px-3 py-2 text-sm text-ink focus-visible:outline-none focus:border-gold-ink"
               >
                 <option value="female">Female</option>
                 <option value="male">Male</option>
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] uppercase tracking-wider text-[#4a4540] font-sans">
+              <label className="text-[13px] text-ink-2">
                 Style / Description
               </label>
               <input
@@ -265,7 +265,7 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                 value={newStyle}
                 onChange={(e) => setNewStyle(e.target.value)}
                 placeholder="e.g. warm, calm, narrator"
-                className="w-full bg-black/40 border border-[#2a251b] rounded px-3 py-2 text-sm text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]/50 placeholder-[#4a4540]"
+                className="w-full bg-white border border-rule rounded px-3 py-2 text-sm text-ink focus-visible:outline-none focus:border-gold-ink placeholder-[#6f6458]"
               />
             </div>
           </div>
@@ -274,7 +274,7 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
             <button
               type="submit"
               disabled={isSaving}
-              className="flex items-center gap-2 px-4 py-2 text-[11px] font-sans uppercase tracking-wider bg-[#c9a96e] hover:bg-[#b0925c] text-black font-semibold disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
+              className="flex items-center gap-2 px-4 py-2 text-[13px] bg-ink hover:bg-[#3d362e] text-[#fbf8f2] font-semibold disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
             >
               {isSaving ? (
                 <>
@@ -289,25 +289,25 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
       )}
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-12 text-[#5a5550]">
-          <Loader2 className="animate-spin text-[#c9a96e] mb-3" size={24} />
-          <span className="text-xs font-sans">Loading voice pool...</span>
+        <div className="flex flex-col items-center justify-center py-12 text-ink-2">
+          <Loader2 className="animate-spin text-gold-ink mb-3" size={24} />
+          <span className="text-[13px]">Loading voice pool...</span>
         </div>
       ) : voices.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 border border-dashed border-[#1e1c18] rounded bg-[#111009]/20 text-[#5a5550] text-center">
-          <Volume2 size={24} className="mb-2 opacity-40 text-[#c9a96e]" />
-          <p className="text-sm font-serif text-[#9a8f82]">Voice Pool Empty</p>
-          <p className="text-xs font-sans max-w-xs mt-1">
+        <div className="flex flex-col items-center justify-center py-12 border border-dashed border-rule rounded bg-surface text-ink-2 text-center">
+          <Volume2 size={24} className="mb-2 opacity-40 text-gold-ink" />
+          <p className="text-[15px] font-medium text-ink">No voices yet</p>
+          <p className="text-[13px] max-w-xs mt-1">
             Add at least one active voice ID from ElevenLabs to enable devotional narration generation.
           </p>
         </div>
       ) : (
-        <div className="border border-[#1e1c18] rounded overflow-x-auto">
-          <table className="w-full text-left border-collapse font-sans text-xs">
+        <div className="border border-rule rounded overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="bg-[#111009] border-b border-[#1e1c18] text-[#5a5550] uppercase tracking-wider text-[9px]">
-                <th className="py-3 px-4 font-semibold">Voice Name</th>
-                <th className="py-3 px-4 font-semibold">ElevenLabs Voice ID</th>
+              <tr className="bg-surface border-b border-rule text-ink-2 text-[13px]">
+                <th className="py-3 px-4 font-semibold">Name</th>
+                <th className="py-3 px-4 font-semibold">ElevenLabs voice ID</th>
                 <th className="py-3 px-4 font-semibold">Gender</th>
                 <th className="py-3 px-4 font-semibold">Style</th>
                 <th className="py-3 px-4 font-semibold text-center">OUTRO Cache</th>
@@ -315,29 +315,29 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                 <th className="py-3 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1e1c18] text-[#9a8f82]">
+            <tbody className="divide-y divide-rule text-ink">
               {voices.map((voice) => {
                 const isEditing = editingId === voice.id;
                 return (
                   <tr
                     key={voice.id}
-                    className={`hover:bg-[#111009]/40 transition-colors ${
-                      !voice.isActive ? 'opacity-50' : ''
+                    className={`hover:bg-surface transition-colors ${
+                      !voice.isActive ? 'bg-paper' : ''
                     }`}
                   >
-                    <td className="py-3.5 px-4 font-serif text-sm text-[#f0e8d8]">
+                    <td className="py-3.5 px-4 text-[14px] font-medium text-ink">
                       {isEditing ? (
                         <input
                           type="text"
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="bg-black/80 border border-[#c9a96e]/30 rounded px-2 py-1 text-xs text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]"
+                          className="bg-white border border-rule-2 rounded px-2 py-1 text-[13px] text-ink focus-visible:outline-none focus:border-gold-ink"
                         />
                       ) : (
                         voice.name
                       )}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-[11px] opacity-60">
+                    <td className="py-3.5 px-4 font-mono text-[13px] text-ink-2">
                       {voice.voiceId}
                     </td>
                     <td className="py-3.5 px-4 capitalize">
@@ -345,7 +345,7 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                         <select
                           value={editGender}
                           onChange={(e) => setEditGender(e.target.value)}
-                          className="bg-black/80 border border-[#c9a96e]/30 rounded px-1.5 py-1 text-xs text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]"
+                          className="bg-white border border-rule-2 rounded px-1.5 py-1 text-[13px] text-ink focus-visible:outline-none focus:border-gold-ink"
                         >
                           <option value="female">Female</option>
                           <option value="male">Male</option>
@@ -360,7 +360,7 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                           type="text"
                           value={editStyle}
                           onChange={(e) => setEditStyle(e.target.value)}
-                          className="bg-black/80 border border-[#c9a96e]/30 rounded px-2 py-1 text-xs text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]"
+                          className="bg-white border border-rule-2 rounded px-2 py-1 text-[13px] text-ink focus-visible:outline-none focus:border-gold-ink"
                         />
                       ) : (
                         voice.style || '—'
@@ -368,11 +368,11 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {voice.outroAudioUrl ? (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 text-emerald-400 border border-emerald-900/30 text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-ok-wash text-ok border border-[#bcd9c6] text-[13px]">
                           <Check size={10} /> Cached 📌
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-950/20 text-amber-500 border border-amber-900/10 text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-attn-wash text-attn border border-transparent text-[13px]">
                           Pending
                         </span>
                       )}
@@ -380,13 +380,13 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                     <td className="py-3.5 px-4 text-center">
                       <button
                         onClick={() => handleToggleActive(voice)}
-                        className={`w-8 h-4 rounded-full relative transition-colors duration-200 focus:outline-none ${
-                          voice.isActive ? 'bg-[#c9a96e]' : 'bg-[#2a251b]'
+                        className={`w-8 h-4 rounded-full relative transition-colors duration-200 focus-visible:outline-none ${
+                          voice.isActive ? 'bg-ink' : 'bg-rule'
                         }`}
                       >
                         <span
                           className={`w-3.5 h-3.5 rounded-full bg-black absolute top-0.25 left-0.25 transition-transform duration-200 ${
-                            voice.isActive ? 'transform translate-x-4 bg-black' : 'bg-[#4a4540]'
+                            voice.isActive ? 'transform translate-x-4 bg-black' : 'bg-rule-2'
                           }`}
                         />
                       </button>
@@ -397,14 +397,14 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                           <>
                             <button
                               onClick={() => handleSaveEdit(voice.id)}
-                              className="p-1 hover:text-emerald-400 text-emerald-500/80 transition-colors"
+                              className="p-1 hover:text-ok text-ok transition-colors"
                               title="Save Changes"
                             >
                               <Check size={14} />
                             </button>
                             <button
                               onClick={() => setEditingId(null)}
-                              className="p-1 hover:text-red-400 text-red-500/80 transition-colors"
+                              className="p-1 hover:text-bad text-bad transition-colors"
                               title="Cancel"
                             >
                               <X size={14} />
@@ -414,14 +414,14 @@ export default function VoicePoolManager({ onToast }: VoicePoolManagerProps) {
                           <>
                             <button
                               onClick={() => handleEditClick(voice)}
-                              className="p-1 hover:text-[#c9a96e] text-[#5a5550] transition-colors"
+                              className="p-1 hover:text-gold-ink text-ink-2 transition-colors"
                               title="Edit Info"
                             >
                               <Edit2 size={13} />
                             </button>
                             <button
                               onClick={() => handleDeleteVoice(voice)}
-                              className="p-1 hover:text-red-400 text-[#5a5550] transition-colors"
+                              className="p-1 hover:text-bad text-ink-2 transition-colors"
                               title="Remove Voice"
                             >
                               <Trash2 size={13} />

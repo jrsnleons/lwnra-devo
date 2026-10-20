@@ -82,53 +82,9 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
       const data = await res.json();
       if (res.ok) {
         setStats(data.stats);
-        
-        // Transform the grouped R2 data and fetch titles
         const groups: DevotionalGroup[] = [];
-        
-        // Let's get the devotional metadata to display titles and dates
-        const devRes = await fetch('/api/admin/audio/voices'); // we can fetch active voices or do a quick list if needed, wait, we can just use the devotionalId in listing
-        // Better: let's list all files. The endpoint app/api/admin/audio/files returns:
-        // { stats, devotionals: { [devId]: { files, totalSize } } }
-        // We will need to map these to their titles if possible, but let's see how we can fetch all devotionals.
-        // Wait, the page client (AdminClientDashboard) already receives devotionals as a prop! But we want this component to be self-contained or fetch them.
-        // Let's do a fetch of devotionals or parse them from the ID (the ID is the FB post ID or generated UUID).
-        // Let's do a quick fetch of devotionals list to get titles:
-        const cmsRes = await fetch('/api/admin/audio/files'); // wait, we can get list from parent or fetch all devotionals.
-        // Let's just fetch the minimal info or show the devotionalId as the label if title is not found.
-        // Actually, we can fetch all devotionals to map them:
-        const devListRes = await fetch('/api/admin/audio/files'); // wait, let's look at the response of GET /api/admin/audio/files.
-        // In the files route.ts we returned stats and devotionals.
-        // Let's map it.
-        const devIdMap: Record<string, { title: string; date: string }> = {};
-        
-        try {
-          const cmsDataRes = await fetch('/api/admin/audio/files'); // wait, we can query CMS devotionals
-          // Let's just retrieve the list of devotionals from our prisma DB or through an api call.
-          // Wait! In the main dashboard, we have `devotionals` list prop passed to AdminClientDashboard!
-          // We can fetch it or since we are inside AudioStorageManager, let's fetch the list of devotionals from `/api/admin/audio/files` which only lists files.
-          // Let's do a fetch of `/api/admin/audio/status` for all or list devotionals from DB.
-          // Let's add a quick helper to get devotional info.
-        } catch {}
-
-        const devMap: Record<string, DevotionalGroup> = {};
         const devKeys = Object.keys(data.devotionals || {});
 
-        // Fetch titles for these IDs from a local API if needed, or we can just fetch the titles of devotionals.
-        // Let's query them in bulk if we want, or just fetch the list of devotionals from a general endpoint.
-        // Wait! The parent admin dashboard already has the list of devotionals in its state!
-        // But to make it self-contained, we can fetch the minimal info for these IDs.
-        // Let's do a fetch to get titles of these specific devotionals.
-        // Or we can just display the ID, or we can query the database.
-        // Wait, let's make a request to get the devotional titles. We don't have a dedicated bulk titles endpoint,
-        // but we can query them from `/api/admin/audio/files` if we modify that endpoint, or we can just look up.
-        // Let's keep it simple: we fetch the list of all devotionals from `/api/admin/audio/files` - wait,
-        // the `/api/admin/audio/files` endpoint doesn't return titles.
-        // Let's fetch the CMS devotionals or just display the ID/Date parsed from ID.
-        // Wait, we can fetch from a generic devotional listing or just fetch them.
-        // Actually, let's modify `/api/admin/audio/files` route to join and return the devotional titles and createdTimes!
-        // That is much cleaner. Let's check `app/api/admin/audio/files/route.ts` first.
-        
         for (const devId of devKeys) {
           const group = data.devotionals[devId];
           groups.push({
@@ -140,13 +96,12 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
           });
         }
         
-        // Let's sort by date descending
-        groups.sort((a, b) => b.devotionalId.localeCompare(a.devotionalId));
+        groups.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         setDevotionals(groups);
       } else {
         onToast(data.error || 'Failed to load storage files', 'error');
       }
-    } catch (err) {
+    } catch {
       onToast('Network error loading storage files', 'error');
     } finally {
       setIsLoading(false);
@@ -268,60 +223,58 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
   return (
     <div className="space-y-6">
       {/* Connection Verification Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#111009]/30 border border-[#1e1c18] p-4 rounded relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface border border-rule p-4 rounded relative overflow-hidden">
         <div>
-          <h3 className="text-sm font-serif text-[#f0e8d8] font-normal flex items-center gap-1.5">
-            <Database size={13} className="text-[#c9a96e]" />
-            Cloudflare R2 Bucket Connection
-          </h3>
-          <p className="text-[10px] text-[#5a5550] font-sans mt-0.5">
-            Verify credentials and secure direct bucket communication.
+          <h2 className="text-[15px] font-semibold text-ink flex items-center gap-1.5">
+            <Database size={13} className="text-gold-ink" />
+            Cloudflare R2 storage
+          </h2>
+          <p className="text-[13px] text-ink-2 mt-0.5">
+            Where the narration files are stored. Test the connection after changing its keys.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           {connectionStatus === 'success' && (
-            <span className="text-[10px] font-sans font-semibold text-emerald-400 bg-emerald-950/20 border border-emerald-900/30 px-2.5 py-1 rounded">
-              Connection Verified
+            <span className="text-[13px] font-semibold text-ok bg-ok-wash border border-[#bcd9c6] px-2.5 py-1 rounded">
+              Connected
             </span>
           )}
           {connectionStatus === 'failed' && (
-            <span className="text-[10px] font-sans font-semibold text-red-400 bg-red-950/20 border border-red-900/30 px-2.5 py-1 rounded max-w-xs truncate" title={connectionError}>
-              Verification Failed
+            <span className="text-[13px] font-semibold text-bad bg-bad-wash border border-[#ecc2bd] px-2.5 py-1 rounded max-w-xs truncate" title={connectionError}>
+              Could not connect
             </span>
           )}
           <button
             onClick={handleTestConnection}
             disabled={isTestingConnection}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-sans uppercase tracking-wider bg-[#c9a96e]/10 border border-[#c9a96e]/20 text-[#c9a96e] hover:bg-[#c9a96e]/20 disabled:opacity-50 rounded transition-colors cursor-pointer"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-rule-2 bg-surface px-3 text-[13px] font-medium text-ink hover:bg-white hover:border-[#bfb3a1] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {isTestingConnection ? <Loader2 size={11} className="animate-spin" /> : <Database size={11} />}
-            {isTestingConnection ? 'Testing...' : 'Test Connection'}
+            {isTestingConnection ? 'Testing…' : 'Test connection'}
           </button>
         </div>
       </div>
 
       {/* Overview stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-2">R2 Storage Used</p>
+        <div className="bg-surface border border-rule rounded p-5 relative overflow-hidden">
+          <p className="text-[13px] text-ink-2 mb-2">Storage used</p>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl font-serif text-[#f0e8d8]">
+            <span className="tnum text-[22px] font-medium text-ink">
               {stats ? formatSize(stats.totalSizeBytes) : '0 MB'}
             </span>
-            <span className="text-[10px] text-[#5a5550] font-sans">/ 10 GB (Free Tier)</span>
+            <span className="text-[13px] text-ink-2">of 10 GB free</span>
           </div>
           {stats && (
             <div className="mt-3 space-y-1">
-              <div className="w-full bg-[#1c1a14] rounded-full h-1.5 overflow-hidden">
+              <div className="w-full bg-[#ebe4d8] rounded-full h-1.5 overflow-hidden">
                 <div
-                  className="bg-[#c9a96e] h-1.5 rounded-full transition-all duration-500"
+                  className="bg-ink h-1.5 rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(stats.usagePct, 100)}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[9px] font-sans text-[#4a4540]">
+              <div className="flex justify-between text-[13px] text-ink-2">
                 <span>{stats.usagePct.toFixed(2)}% used</span>
                 <span>10 GB limit</span>
               </div>
@@ -329,54 +282,51 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
           )}
         </div>
 
-        <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-2">Total Audio Files</p>
-          <span className="text-xl font-serif text-[#f0e8d8]">
+        <div className="bg-surface border border-rule rounded p-5 relative overflow-hidden">
+          <p className="text-[13px] text-ink-2 mb-2">Audio files</p>
+          <span className="tnum text-[22px] font-medium text-ink">
             {stats ? stats.fileCount : 0}
           </span>
-          <p className="text-[10px] font-sans text-[#3a3530] mt-1">6 files per devotional section</p>
+          <p className="text-[13px] text-ink-2 mt-1">6 files per devotional section</p>
         </div>
 
-        <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-2">Devotionals with Audio</p>
-          <span className="text-xl font-serif text-[#f0e8d8]">{devotionals.length}</span>
-          <p className="text-[10px] font-sans text-[#3a3530] mt-1">Average {(stats && devotionals.length > 0 ? formatSize(stats.totalSizeBytes / devotionals.length) : '0 MB')} per day</p>
+        <div className="bg-surface border border-rule rounded p-5 relative overflow-hidden">
+          <p className="text-[13px] text-ink-2 mb-2">Devotionals with audio</p>
+          <span className="tnum text-[22px] font-medium text-ink">{devotionals.length}</span>
+          <p className="text-[13px] text-ink-2 mt-1">Average {(stats && devotionals.length > 0 ? formatSize(stats.totalSizeBytes / devotionals.length) : '0 MB')} per day</p>
         </div>
 
         {/* Cloudflare Workers requests today */}
-        <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-          <p className="text-[9px] tracking-[0.25em] uppercase font-sans text-[#4a4540] mb-2 flex items-center gap-1.5">
-            <Activity size={11} className="text-[#c9a96e]" />
-            Worker Requests Today
+        <div className="bg-surface border border-rule rounded p-5 relative overflow-hidden">
+          <p className="text-[13px] text-ink-2 mb-2 flex items-center gap-1.5">
+            <Activity size={11} className="text-gold-ink" />
+            Delivery requests today
           </p>
 
           {workerUsage && workerUsage.configured ? (
             <>
               <div className="flex items-baseline gap-2">
-                <span className="text-xl font-serif text-[#f0e8d8]">
+                <span className="tnum text-[22px] font-medium text-ink">
                   {workerUsage.requestsToday.toLocaleString()}
                 </span>
-                <span className="text-[10px] text-[#5a5550] font-sans">
+                <span className="text-[13px] text-ink-2">
                   / {workerUsage.dailyLimit.toLocaleString()} (Free Tier)
                 </span>
               </div>
               <div className="mt-3 space-y-1">
-                <div className="w-full bg-[#1c1a14] rounded-full h-1.5 overflow-hidden">
+                <div className="w-full bg-[#ebe4d8] rounded-full h-1.5 overflow-hidden">
                   <div
                     className={`h-1.5 rounded-full transition-all duration-500 ${
                       workerUsage.usagePct >= 90
-                        ? 'bg-red-500'
+                        ? 'bg-bad'
                         : workerUsage.usagePct >= 70
-                        ? 'bg-amber-500'
-                        : 'bg-[#c9a96e]'
+                        ? 'bg-attn-mark'
+                        : 'bg-ink'
                     }`}
                     style={{ width: `${Math.min(workerUsage.usagePct, 100)}%` }}
                   />
                 </div>
-                <div className="flex justify-between text-[9px] font-sans text-[#4a4540]">
+                <div className="flex justify-between text-[13px] text-ink-2">
                   <span>{workerUsage.usagePct.toFixed(2)}% used</span>
                   <span>
                     {workerUsage.errorsToday > 0
@@ -388,8 +338,8 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
             </>
           ) : (
             <div className="flex items-start gap-2 mt-1">
-              <AlertTriangle size={13} className="text-amber-500/70 mt-0.5 shrink-0" />
-              <p className="text-[10px] font-sans text-[#5a5550] leading-relaxed">
+              <AlertTriangle size={13} className="text-attn mt-0.5 shrink-0" />
+              <p className="text-[13px] text-ink-2 leading-relaxed">
                 {workerUsage?.message ||
                   'Add CLOUDFLARE_API_TOKEN (Account Analytics → Read) to track Worker request usage.'}
               </p>
@@ -399,118 +349,118 @@ export default function AudioStorageManager({ onToast }: AudioStorageManagerProp
       </div>
 
       {/* Storage controls */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-[#111009]/40 border border-[#1e1c18] rounded p-4">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-surface border border-rule rounded p-4">
         {/* Bulk Delete */}
         <div className="flex items-center gap-2">
           <button
             onClick={handleBulkDelete}
             disabled={selectedIds.length === 0 || isDeleting}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-sans uppercase tracking-wider bg-red-950/20 border border-red-900/30 text-red-400 hover:bg-red-900/20 disabled:opacity-30 disabled:cursor-not-allowed rounded transition-colors"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-rule-2 bg-surface px-3 text-[13px] font-medium text-bad hover:bg-bad-wash hover:border-[#ecc2bd] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {isDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-            Delete Selected ({selectedIds.length})
+            Delete selected ({selectedIds.length})
           </button>
         </div>
 
         {/* Delete before date */}
         <form onSubmit={handleDeleteBeforeDate} className="flex items-center gap-2">
           <div className="relative">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5a5550]">
+            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-2">
               <Calendar size={12} />
             </span>
             <input
               type="date"
               value={deleteBeforeDate}
               onChange={(e) => setDeleteBeforeDate(e.target.value)}
-              className="bg-black/40 border border-[#2a251b] rounded pl-8 pr-3 py-1.5 text-xs text-[#f0e8d8] font-sans focus:outline-none focus:border-[#c9a96e]/50"
+              className="bg-white border border-rule rounded pl-8 pr-3 py-1.5 text-[13px] text-ink focus-visible:outline-none focus:border-gold-ink"
               required
             />
           </div>
           <button
             type="submit"
             disabled={!deleteBeforeDate || isDeleting}
-            className="px-3 py-1.5 text-[11px] font-sans uppercase tracking-wider bg-red-900/10 border border-red-900/30 text-red-300 hover:bg-red-900/20 disabled:opacity-30 disabled:cursor-not-allowed rounded transition-colors"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-rule-2 bg-surface px-3 text-[13px] font-medium text-bad hover:bg-bad-wash hover:border-[#ecc2bd] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            Clean Up Older Audio
+            Delete audio older than this
           </button>
         </form>
       </div>
 
       {/* Files List */}
       <div className="space-y-3">
-        <h3 className="text-xs font-sans font-semibold tracking-wider uppercase text-[#c9a96e]">
-          Devotional Audio Folders
-        </h3>
+        <h2 className="text-[16px] font-semibold text-ink">
+          Audio by devotional
+        </h2>
 
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-12 text-[#5a5550]">
-            <Loader2 className="animate-spin text-[#c9a96e] mb-3" size={24} />
-            <span className="text-xs font-sans">Listing storage bucket...</span>
+          <div className="flex flex-col items-center justify-center py-12 text-ink-2">
+            <Loader2 className="animate-spin text-gold-ink mb-3" size={24} />
+            <span className="text-[13px]">Listing storage bucket...</span>
           </div>
         ) : devotionals.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 border border-dashed border-[#1e1c18] rounded bg-[#111009]/20 text-[#5a5550] text-center">
-            <HardDrive size={24} className="mb-2 opacity-40 text-[#c9a96e]" />
-            <p className="text-sm font-serif text-[#9a8f82]">No Audio Files Found</p>
-            <p className="text-xs font-sans max-w-xs mt-1">
+          <div className="flex flex-col items-center justify-center py-12 border border-dashed border-rule rounded bg-surface text-ink-2 text-center">
+            <HardDrive size={24} className="mb-2 opacity-40 text-gold-ink" />
+            <p className="text-[15px] font-medium text-ink">No audio files</p>
+            <p className="text-[13px] max-w-xs mt-1">
               Audio files will appear here as they are generated for devotionals.
             </p>
           </div>
         ) : (
-          <div className="border border-[#1e1c18] rounded overflow-x-auto">
-            <table className="w-full text-left border-collapse font-sans text-xs">
+          <div className="border border-rule rounded overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="bg-[#111009] border-b border-[#1e1c18] text-[#5a5550] uppercase tracking-wider text-[9px]">
+                <tr className="bg-surface border-b border-rule text-ink-2 text-[13px]">
                   <th className="py-3 px-4 w-10 text-center">
                     <button
                       onClick={handleSelectAll}
-                      className="text-[#5a5550] hover:text-[#c9a96e] transition-colors"
+                      className="text-ink-2 hover:text-gold-ink transition-colors"
                     >
                       {selectedIds.length === devotionals.length ? (
-                        <CheckSquare size={14} className="text-[#c9a96e]" />
+                        <CheckSquare size={14} className="text-gold-ink" />
                       ) : (
                         <Square size={14} />
                       )}
                     </button>
                   </th>
-                  <th className="py-3 px-4 font-semibold">Devotional Title / ID</th>
-                  <th className="py-3 px-4 font-semibold">Date Created</th>
-                  <th className="py-3 px-4 font-semibold text-center">File Count</th>
-                  <th className="py-3 px-4 font-semibold text-right">Total Size</th>
+                  <th className="py-3 px-4 font-semibold">Devotional</th>
+                  <th className="py-3 px-4 font-semibold">Date</th>
+                  <th className="py-3 px-4 font-semibold text-center">Files</th>
+                  <th className="py-3 px-4 font-semibold text-right">Size</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1e1c18] text-[#9a8f82]">
+              <tbody className="divide-y divide-rule text-ink">
                 {devotionals.map((dev) => {
                   const isSelected = selectedIds.includes(dev.devotionalId);
                   return (
                     <tr
                       key={dev.devotionalId}
-                      className={`hover:bg-[#111009]/30 transition-colors ${
-                        isSelected ? 'bg-[#c9a96e]/5 text-[#c9a96e]' : ''
+                      className={`hover:bg-surface transition-colors ${
+                        isSelected ? 'bg-gold-wash text-gold-ink' : ''
                       }`}
                     >
                       <td className="py-3 px-4 text-center">
                         <button
                           onClick={() => handleSelectRow(dev.devotionalId)}
-                          className="text-[#4a4540] hover:text-[#c9a96e] transition-colors"
+                          className="text-ink-2 hover:text-gold-ink transition-colors"
                         >
                           {isSelected ? (
-                            <CheckSquare size={14} className="text-[#c9a96e]" />
+                            <CheckSquare size={14} className="text-gold-ink" />
                           ) : (
                             <Square size={14} />
                           )}
                         </button>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-serif text-sm text-[#f0e8d8]">{dev.title}</div>
-                        <div className="font-mono text-[10px] opacity-40 mt-0.5">{dev.devotionalId}</div>
+                        <div className="font-reading text-sm text-ink">{dev.title}</div>
+                        <div className="font-mono text-[13px] opacity-40 mt-0.5">{dev.devotionalId}</div>
                       </td>
                       <td className="py-3 px-4">
-                        {dev.date ? formatShortDate(dev.date) : 'Auto Scraped'}
+                        {dev.date ? formatShortDate(dev.date) : 'From Facebook'}
                       </td>
                       <td className="py-3 px-4 text-center font-mono">
                         {dev.files.length} / 6
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-[#f0e8d8]">
+                      <td className="py-3 px-4 text-right font-mono text-ink">
                         {formatSize(dev.totalSize)}
                       </td>
                     </tr>

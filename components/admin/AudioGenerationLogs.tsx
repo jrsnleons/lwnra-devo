@@ -65,38 +65,37 @@ export default function AudioGenerationLogs() {
     <div className="space-y-6">
       {/* ElevenLabs Credit Tracker Card */}
       {stats && (
-        <div className="bg-[#111009] border border-[#1e1c18] rounded p-5 max-w-md relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/20 to-transparent" />
-          <div className="flex items-center gap-2 mb-3 text-[#c9a96e]">
+        <div className="bg-surface border border-rule rounded p-5 max-w-md relative overflow-hidden">
+          <div className="flex items-center gap-2 mb-3 text-gold-ink">
             <Gauge size={14} />
-            <span className="text-[10px] tracking-wider uppercase font-sans font-semibold">
+            <span className="text-[13px] font-semibold">
               ElevenLabs Credits (This Month)
             </span>
           </div>
 
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-serif text-[#f0e8d8]">
+            <span className="tnum text-[22px] font-medium text-ink">
               {stats.currentMonthChars.toLocaleString()}
             </span>
-            <span className="text-xs text-[#5a5550] font-sans">
+            <span className="text-[13px] text-ink-2">
               / {stats.monthlyLimit.toLocaleString()} characters used
             </span>
           </div>
 
           <div className="mt-3 space-y-1">
-            <div className="w-full bg-[#1c1a14] rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-[#ebe4d8] rounded-full h-1.5 overflow-hidden">
               <div
                 className={`h-1.5 rounded-full transition-all duration-500 ${
                   stats.usagePct > 85
-                    ? 'bg-red-500'
+                    ? 'bg-bad'
                     : stats.usagePct > 60
-                    ? 'bg-amber-500'
-                    : 'bg-[#c9a96e]'
+                    ? 'bg-attn-mark'
+                    : 'bg-ink'
                 }`}
                 style={{ width: `${stats.usagePct}%` }}
               />
             </div>
-            <div className="flex justify-between text-[9px] font-sans text-[#4a4540]">
+            <div className="flex justify-between text-[13px] text-ink-2">
               <span>{stats.usagePct.toFixed(1)}% quota used</span>
               <span>Resets first of next month</span>
             </div>
@@ -107,62 +106,62 @@ export default function AudioGenerationLogs() {
       {/* Logs Table */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <History size={14} className="text-[#c9a96e]" />
-          <h3 className="text-xs font-sans font-semibold tracking-wider uppercase text-[#c9a96e]">
-            Recent Audio Generation History
-          </h3>
+          <History size={14} className="text-gold-ink" />
+          <h2 className="text-[16px] font-semibold text-ink">
+            Recent generations
+          </h2>
         </div>
 
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-12 text-[#5a5550]">
-            <Loader2 className="animate-spin text-[#c9a96e] mb-3" size={24} />
-            <span className="text-xs font-sans">Loading activity log...</span>
+          <div className="flex flex-col items-center justify-center py-12 text-ink-2">
+            <Loader2 className="animate-spin text-gold-ink mb-3" size={24} />
+            <span className="text-[13px]">Loading activity log...</span>
           </div>
         ) : logs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 border border-dashed border-[#1e1c18] rounded bg-[#111009]/20 text-[#5a5550] text-center">
-            <Activity size={24} className="mb-2 opacity-40 text-[#c9a96e]" />
-            <p className="text-sm font-serif text-[#9a8f82]">No Activity Logged</p>
-            <p className="text-xs font-sans mt-1">
+          <div className="flex flex-col items-center justify-center py-12 border border-dashed border-rule rounded bg-surface text-ink-2 text-center">
+            <Activity size={24} className="mb-2 opacity-40 text-gold-ink" />
+            <p className="text-[15px] font-medium text-ink">Nothing generated yet</p>
+            <p className="text-[13px] mt-1">
               Generation logs will show up here after running TTS tasks.
             </p>
           </div>
         ) : (
-          <div className="border border-[#1e1c18] rounded overflow-hidden">
-            <table className="w-full text-left border-collapse font-sans text-xs">
+          <div className="border border-rule rounded overflow-hidden">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="bg-[#111009] border-b border-[#1e1c18] text-[#5a5550] uppercase tracking-wider text-[9px]">
+                <tr className="bg-surface border-b border-rule text-ink-2 text-[13px]">
                   <th className="py-3 px-4 font-semibold">Timestamp</th>
                   <th className="py-3 px-4 font-semibold">Devotional ID</th>
-                  <th className="py-3 px-4 font-semibold">Voice Used</th>
+                  <th className="py-3 px-4 font-semibold">Voice</th>
                   <th className="py-3 px-4 font-semibold text-center">Status</th>
                   <th className="py-3 px-4 font-semibold text-center">Characters</th>
                   <th className="py-3 px-4 font-semibold text-right">Duration</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1e1c18] text-[#9a8f82]">
+              <tbody className="divide-y divide-rule text-ink">
                 {logs.map((log) => {
                   const isExpanded = !!expandedLogIds[log.id];
                   return (
                     <React.Fragment key={log.id}>
-                      <tr className="hover:bg-[#111009]/20 transition-colors">
-                        <td className="py-3 px-4 text-[#8a7f72]">
+                      <tr className="hover:bg-surface transition-colors">
+                        <td className="py-3 px-4 text-ink">
                           {formatScheduleStamp(log.createdAt)}
                         </td>
-                        <td className="py-3 px-4 font-mono text-[10px] opacity-60">
+                        <td className="py-3 px-4 font-mono text-[13px] opacity-60">
                           {log.devotionalId}
                         </td>
-                        <td className="py-3 px-4 font-serif text-[#f0e8d8]">
+                        <td className="py-3 px-4 font-reading text-ink">
                           {log.voiceName}
                         </td>
                         <td className="py-3 px-4 text-center">
                           {log.status === 'SUCCESS' ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-emerald-950/40 text-emerald-400 border border-emerald-900/30">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[13px] bg-ok-wash text-ok border border-[#bcd9c6]">
                               Success
                             </span>
                           ) : (
                             <button
                               onClick={() => toggleExpandLog(log.id)}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-red-950/40 text-red-400 border border-red-900/30 hover:bg-red-900/25 transition-colors cursor-pointer select-none"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[13px] bg-bad-wash text-bad border border-[#ecc2bd] hover:bg-bad-wash transition-colors cursor-pointer select-none"
                             >
                               Failed
                               <ChevronDown
@@ -177,20 +176,20 @@ export default function AudioGenerationLogs() {
                         <td className="py-3 px-4 text-center font-mono">
                           {log.charactersUsed.toLocaleString()}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-[#f0e8d8]">
+                        <td className="py-3 px-4 text-right font-mono text-ink">
                           {formatDuration(log.durationSeconds)}
                         </td>
                       </tr>
 
                       {/* Collapsible Error Message Row */}
                       {log.status === 'FAILED' && isExpanded && (
-                        <tr className="bg-red-950/5">
-                          <td colSpan={6} className="px-4 py-2.5 border-b border-[#1e1c18]">
-                            <div className="flex items-start gap-2 bg-red-950/10 border border-red-900/20 rounded p-3 text-[11px] font-mono text-red-400/90 leading-relaxed whitespace-pre-wrap break-all text-left">
+                        <tr className="bg-bad-wash">
+                          <td colSpan={6} className="px-4 py-2.5 border-b border-rule">
+                            <div className="flex items-start gap-2 bg-bad-wash border border-[#ecc2bd] rounded p-3 text-[13px] font-mono text-bad leading-relaxed whitespace-pre-wrap break-all text-left">
                               <AlertCircle size={12} className="flex-shrink-0 mt-0.5" />
                               <div>
-                                <span className="font-semibold uppercase tracking-wider text-[8px] text-red-500 font-sans block mb-1">
-                                  Generation Error Message
+                                <span className="font-semibold text-[13px] text-bad block mb-1">
+                                  What went wrong
                                 </span>
                                 {log.errorMessage || 'Unknown error occurred during TTS synthesis.'}
                               </div>

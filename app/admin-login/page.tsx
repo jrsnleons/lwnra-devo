@@ -1,6 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
+import { btn, field } from "@/components/admin/ui";
+
+// Only follow ?next= back into the admin, never to another site.
+function nextPath(): string {
+  const next = new URLSearchParams(window.location.search).get("next") || "";
+  return /^\/admin(\/|\?|$)/.test(next) ? next : "/admin";
+}
 
 export default function AdminLogin() {
   const [password, setPassword] = useState("");
@@ -10,7 +18,7 @@ export default function AdminLogin() {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLoading) return;
-    
+
     setIsLoading(true);
     setError("");
 
@@ -24,76 +32,65 @@ export default function AdminLogin() {
       const data = await response.json();
 
       if (data.success) {
-        window.location.href = "/admin";
+        window.location.href = nextPath();
       } else {
-        setError(data.error || "Access Denied.");
+        setError(
+          response.status === 401
+            ? "That password is not right."
+            : response.status === 429
+              ? "Too many attempts. Wait a minute and try again."
+              : data.error || "Signing in failed. Try again."
+        );
       }
-    } catch (err) {
-      setError("Failed to establish connection.");
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0e0c] text-[#e8e0d0] flex items-center justify-center p-6 relative"
-      style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}>
-      
-      <div className="fixed inset-0 pointer-events-none opacity-[0.03]"
-        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")", backgroundRepeat: 'repeat', backgroundSize: '128px' }} />
-
-      <div className="w-full max-w-sm bg-[#151310] border border-[#2a2520] rounded-sm p-8 shadow-2xl relative space-y-8">
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a96e]/40 to-transparent" />
-
-        <div className="space-y-3 text-center">
-          <p className="text-[9px] tracking-[0.3em] uppercase text-[#c9a96e] font-sans">
-            System Security
-          </p>
-          <h1 className="text-3xl font-normal text-[#f0e8d8] tracking-tight">
-            Admin Login
-          </h1>
-          
-          <div className="flex items-center gap-3 pt-2">
-            <div className="flex-1 h-px bg-[#2a2520]" />
-            <svg width="8" height="8" viewBox="0 0 12 12" fill="none" className="opacity-30">
-              <path d="M6 0v12M0 6h12" stroke="#c9a96e" strokeWidth="1.2"/>
-            </svg>
-            <div className="flex-1 h-px bg-[#2a2520]" />
+    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-10 text-ink">
+      <div className="flex w-full max-w-[360px] flex-col gap-7">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <svg width="26" height="26" viewBox="0 0 22 22" aria-hidden="true">
+            <path d="M11 2v18M5 8h12" stroke="var(--color-gold)" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          </svg>
+          <div className="flex flex-col gap-1">
+            <h1 className="font-reading text-[26px] font-medium leading-tight">Devotionals admin</h1>
+            <p className="text-[14px] text-ink-2">Living Word NRA</p>
           </div>
         </div>
 
-        <form onSubmit={handleLoginSubmit} className="space-y-5">
-          <div className="space-y-1">
+        <form onSubmit={handleLoginSubmit} className="flex flex-col gap-4 rounded-lg border border-rule bg-surface p-6" noValidate>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="admin-password" className="text-[14px] font-semibold">Password</label>
             <input
+              id="admin-password"
               type="password"
-              placeholder="Password"
+              autoComplete="current-password"
+              autoFocus
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-[#0f0e0c] border border-[#2a2520] rounded-sm px-4 py-3 text-center text-[#f0e8d8] placeholder-[#4a4540] focus:outline-none focus:border-[#c9a96e]/60 transition-all duration-300 font-sans tracking-widest text-sm"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "login-error" : undefined}
+              className={field}
               disabled={isLoading}
               required
             />
+            {error && (
+              <p id="login-error" role="alert" className="text-[13px] font-medium text-bad">
+                {error}
+              </p>
+            )}
           </div>
 
-          {error && (
-            <p className="text-[#c46b6b] text-[11px] italic font-sans text-center bg-[#c46b6b]/5 py-2 border border-[#c46b6b]/10 rounded-sm">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className={`w-full py-2.5 text-xs uppercase tracking-widest font-sans border transition-all duration-300 ${
-              isLoading
-                ? "bg-[#151310] text-[#4a4540] border-[#2a2520] cursor-not-allowed"
-                : "bg-transparent hover:bg-[#c9a96e]/10 text-[#c9a96e] border-[#c9a96e]/30 active:scale-98"
-            }`}
-          >
-            {isLoading ? "Authorizing..." : "Unlock Dashboard"}
+          <button type="submit" disabled={isLoading || !password} className={btn("primary", "md", "w-full")}>
+            {isLoading && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
+            {isLoading ? "Signing in…" : "Sign in"}
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

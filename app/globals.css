@@ -12,8 +12,32 @@
   --foreground: #f5f0e8;
 }
 
+/* Admin palette. Gold is split in two: `gold` for fills and rules, `gold-ink`
+   for gold text on light surfaces (gold itself is ~2:1 on paper). Status:
+   ok = live/ready, attn = needs a person, bad = failed only. */
 @theme {
-  --color-brand: #02E7DC;
+  --color-paper: #f6f3ed;
+  --color-surface: #fdfcf9;
+  --color-ink: #2b2620;
+  --color-ink-2: #6a5f53;
+  --color-rule: #e6dfd3;
+  --color-rule-2: #d6ccbc;
+  --color-gold: #c9a96e;
+  --color-gold-ink: #7f5d22;
+  --color-gold-wash: #f4ebd9;
+  --color-side: #211d18;
+  --color-side-hover: #2c2721;
+  --color-side-active: #38312a;
+  --color-side-ink: #efe8dc;
+  --color-side-2: #b3a796;
+  --color-ok: #2d7650;
+  --color-ok-wash: #e5f0e8;
+  --color-attn: #a24c17;
+  --color-attn-mark: #d0742f;
+  --color-attn-wash: #f8eadf;
+  --color-bad: #b0291f;
+  --color-bad-wash: #f8e4e1;
+  --color-neutral-wash: #efe9df;
 }
 
 @theme inline {
@@ -152,3 +176,33 @@ button:disabled {
   animation: slideInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+
+/* ─── Admin ──────────────────────────────────────────────────────────────── */
+/* Scoped to .admin so none of this reaches the public reader. */
+.admin {
+  font-family: var(--font-admin-sans), system-ui, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+body:has(.admin) { background: var(--color-paper); }
+.admin ::selection { background: #ecdcb8; }
+.admin kbd { font-family: inherit; }
+.admin :where(p, h1, h2, h3, li, dd) { text-wrap: pretty; }
+.admin .font-reading { font-family: var(--font-admin-serif), Georgia, serif; }
+.admin .tnum { font-variant-numeric: tabular-nums; }
+.admin :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+.admin :where(input, textarea, select)::placeholder { color: #6f6458; }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin *, .admin *::before, .admin *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
