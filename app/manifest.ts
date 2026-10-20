@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Daily reflection and devotionals from Living Word NRA',
     start_url: '/',
     display: 'standalone',
-    background_color: '#faf8f4',
-    theme_color: '#141310',
+    background_color: '#fbfaf7',
+    theme_color: '#1a1714',
     icons: [
       {
         src: "/icons/icon-512.png",

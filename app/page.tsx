@@ -1,4 +1,7 @@
-import DevotionalClientWrapper from '@/components/DevotionalClientWrapper';
+import { cookies } from 'next/headers';
+import Reader from '@/components/reader/Reader';
+import ReaderShell from '@/components/reader/ReaderShell';
+import { SESSION_COOKIE, verifyAdminToken } from '@/lib/auth';
 import { getHomePageData } from '@/lib/queries';
 import type { Metadata } from 'next';
 
@@ -112,33 +115,30 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   };
 }
 
-export default async function DashboardPage({ searchParams }: PageProps) {
+const isFuture = (iso: string | null) => !!iso && new Date(iso).getTime() > Date.now();
+
+export default async function HomePage({ searchParams }: PageProps) {
   const { id } = await searchParams;
 
-  const {
-    currentDevotional,
-    olderUrl,
-    newerUrl,
-    tokenStatus,
-    announcementActive,
-    announcementText,
-    scriptureTranslations,
-  } = await getHomePageData(id);
+  // An admin can open a scheduled devotional before it goes live.
+  const store = await cookies();
+  const preview = !!id && (await verifyAdminToken(store.get(SESSION_COOKIE)?.value));
+
+  const { currentDevotional, older, newer, announcementActive, announcementText, scriptureTranslations } = await getHomePageData(id, preview);
 
   if (!currentDevotional) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-[#faf8f4] dark:bg-[#0c0b09]">
-        <div className="text-center space-y-3">
-          <p className="text-sm italic font-serif text-[#5a5550]">No devotionals found.</p>
+      <ReaderShell>
+        <div className="mx-auto flex max-w-[640px] flex-col gap-3 px-6 py-24 text-center">
+          <h1 className="font-r-serif text-[28px] font-medium">The first devotional is on its way</h1>
+          <p className="text-r-ink-2">Devotionals appear here each morning once they’re posted.</p>
         </div>
-      </div>
+      </ReaderShell>
     );
   }
 
-  // currentDevotional is already serialized (ISO strings) by the cached query layer.
-  const serializedDevotional = currentDevotional;
-
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
+  const d = currentDevotional;
 
   return (
     <>
@@ -146,40 +146,38 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "BlogPosting",
-            "headline": serializedDevotional.title || "LWNRA Daily Devotional",
-            "description": serializedDevotional.content.substring(0, 150) + "...",
-            "datePublished": serializedDevotional.createdTime,
-            "dateModified": serializedDevotional.fetchedAt,
-            "mainEntityOfPage": {
-              "@type": "WebPage",
-              "@id": `${siteUrl}/?id=${serializedDevotional.id}`
+            '@context': 'https://schema.org',
+            '@type': 'BlogPosting',
+            headline: d.title || 'LWNRA Daily Devotional',
+            description: d.content.substring(0, 150) + '...',
+            datePublished: d.createdTime,
+            dateModified: d.fetchedAt,
+            mainEntityOfPage: { '@type': 'WebPage', '@id': `${siteUrl}/?id=${d.id}` },
+            author: { '@type': 'Organization', name: 'Living Word NRA', url: siteUrl },
+            publisher: {
+              '@type': 'Organization',
+              name: 'Living Word NRA',
+              logo: { '@type': 'ImageObject', url: `${siteUrl}/icon.png` },
             },
-            "author": {
-              "@type": "Organization",
-              "name": "Living Word NRA",
-              "url": siteUrl
-            },
-            "publisher": {
-              "@type": "Organization",
-              "name": "Living Word NRA",
-              "logo": {
-                "@type": "ImageObject",
-                "url": `${siteUrl}/icon.png`
-              }
-            }
-          })
+          }).replace(/</g, '\\u003c'),
         }}
       />
-      <DevotionalClientWrapper
-        initialDevotional={serializedDevotional}
-        olderUrl={olderUrl}
-        newerUrl={newerUrl}
-        tokenStatus={tokenStatus}
-        scriptureTranslations={scriptureTranslations}
-        announcementActive={announcementActive}
-        announcementText={announcementText}
+      <Reader
+        devotional={{
+          id: d.id,
+          title: d.title,
+          scripture: d.scripture,
+          createdTime: d.createdTime,
+          content: d.content,
+          prayer: d.prayer,
+          reflectionQuestions: d.reflectionQuestions,
+          permalinkUrl: d.permalinkUrl || undefined,
+        }}
+        scheduledFor={isFuture(d.publishAt) ? d.publishAt! : undefined}
+        translations={scriptureTranslations}
+        older={older}
+        newer={newer}
+        announcement={announcementActive && announcementText ? announcementText : undefined}
       />
     </>
   );

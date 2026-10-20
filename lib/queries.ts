@@ -51,30 +51,43 @@ function serialize(d: DevotionalRow): SerializedDevotional {
   };
 }
 
+export interface Neighbor {
+  id: string;
+  title: string;
+  createdTime: string;
+}
+
 export interface HomePageData {
   currentDevotional: SerializedDevotional | null;
-  olderUrl: string | null;
-  newerUrl: string | null;
+  older: Neighbor | null;
+  newer: Neighbor | null;
   tokenStatus: string;
   announcementActive: boolean;
   announcementText: string;
   scriptureTranslations: { translation: string; reference: string; verseText: string }[];
 }
 
-// Cross-request data cache. Keyed by the requested id ('' for the default view).
+// Live means not scheduled, or scheduled for a time that has passed.
+const live = () => ({ OR: [{ publishAt: null }, { publishAt: { lte: new Date() } }] });
+
+const neighbor = (d: { id: string; title: string; createdTime: Date } | null): Neighbor | null =>
+  d ? { id: d.id, title: d.title, createdTime: d.createdTime.toISOString() } : null;
+
+// Cross-request data cache. Keyed by the requested id ('' for the default view)
+// and by whether scheduled devotionals may be shown (an admin previewing one).
 const getHomePageDataCached = unstable_cache(
-  async (id: string): Promise<HomePageData> => {
+  async (id: string, preview: boolean): Promise<HomePageData> => {
     let currentDevotional: DevotionalRow | null = null;
 
     if (id) {
-      currentDevotional = await prisma.devotional.findUnique({ where: { id } });
+      currentDevotional = await prisma.devotional.findFirst({
+        where: preview ? { id } : { id, ...live() },
+      });
     }
 
     if (!currentDevotional) {
       currentDevotional = await prisma.devotional.findFirst({
-        where: {
-          OR: [{ publishAt: null }, { publishAt: { lte: new Date() } }],
-        },
+        where: live(),
         orderBy: { createdTime: 'desc' },
       });
     }
@@ -82,8 +95,8 @@ const getHomePageDataCached = unstable_cache(
     if (!currentDevotional) {
       return {
         currentDevotional: null,
-        olderUrl: null,
-        newerUrl: null,
+        older: null,
+        newer: null,
         tokenStatus: 'ACTIVE',
         announcementActive: false,
         announcementText: '',
@@ -91,16 +104,18 @@ const getHomePageDataCached = unstable_cache(
       };
     }
 
+    const select = { id: true, title: true, createdTime: true } as const;
     const [olderDev, newerDev, systemMetas, scriptureVerses] = await Promise.all([
       prisma.devotional.findFirst({
-        where: { createdTime: { lt: currentDevotional.createdTime } },
+        where: { createdTime: { lt: currentDevotional.createdTime }, ...live() },
         orderBy: { createdTime: 'desc' },
-        select: { id: true },
+        select,
       }),
+      // Scheduled devotionals stay out of "next" until they go live.
       prisma.devotional.findFirst({
-        where: { createdTime: { gt: currentDevotional.createdTime } },
+        where: { createdTime: { gt: currentDevotional.createdTime }, ...live() },
         orderBy: { createdTime: 'asc' },
-        select: { id: true },
+        select,
       }),
       prisma.systemMeta.findMany({
         where: { key: { in: ['FB_TOKEN_STATUS', 'ANNOUNCEMENT_ACTIVE', 'ANNOUNCEMENT_TEXT'] } },
@@ -113,8 +128,8 @@ const getHomePageDataCached = unstable_cache(
 
     return {
       currentDevotional: serialize(currentDevotional),
-      olderUrl: olderDev ? `/?id=${olderDev.id}` : null,
-      newerUrl: newerDev ? `/?id=${newerDev.id}` : null,
+      older: neighbor(olderDev),
+      newer: neighbor(newerDev),
       tokenStatus: systemMetas.find((m) => m.key === 'FB_TOKEN_STATUS')?.value || 'ACTIVE',
       announcementActive: systemMetas.find((m) => m.key === 'ANNOUNCEMENT_ACTIVE')?.value === 'true',
       announcementText: systemMetas.find((m) => m.key === 'ANNOUNCEMENT_TEXT')?.value || '',
@@ -127,6 +142,52 @@ const getHomePageDataCached = unstable_cache(
 
 // React cache() dedupes the call within a single request, so generateMetadata and the
 // page component share one result instead of hitting the data cache (and DB) twice.
-export const getHomePageData = cache((id?: string): Promise<HomePageData> =>
-  getHomePageDataCached(id ?? '')
+export const getHomePageData = cache((id?: string, preview = false): Promise<HomePageData> =>
+  getHomePageDataCached(id ?? '', preview)
 );
+
+export interface ArchiveEntry {
+  id: string;
+  title: string;
+  scripture: string;
+  createdTime: string;
+}
+
+/** Every live devotional, newest first, for the archive calendar and search. */
+export const getArchive = unstable_cache(
+  async (): Promise<ArchiveEntry[]> => {
+    const rows = await prisma.devotional.findMany({
+      where: live(),
+      select: { id: true, title: true, scripture: true, createdTime: true },
+      orderBy: { createdTime: 'desc' },
+    });
+    return rows.map(r => ({ ...r, createdTime: r.createdTime.toISOString() }));
+  },
+  ['archive-list'],
+  { tags: [DEVOTIONALS_TAG], revalidate: REVALIDATE_SECONDS }
+);
+
+/** Live devotionals whose title, passage or text mention `q`. */
+export async function searchDevotionals(q: string): Promise<ArchiveEntry[]> {
+  const term = q.trim().slice(0, 80);
+  if (!term) return [];
+  const rows = await prisma.devotional.findMany({
+    where: {
+      AND: [
+        live(),
+        {
+          OR: [
+            { title: { contains: term, mode: 'insensitive' } },
+            { scripture: { contains: term, mode: 'insensitive' } },
+            { content: { contains: term, mode: 'insensitive' } },
+            { prayer: { contains: term, mode: 'insensitive' } },
+          ],
+        },
+      ],
+    },
+    select: { id: true, title: true, scripture: true, createdTime: true },
+    orderBy: { createdTime: 'desc' },
+    take: 60,
+  });
+  return rows.map(r => ({ ...r, createdTime: r.createdTime.toISOString() }));
+}
