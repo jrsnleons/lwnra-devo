@@ -7,6 +7,7 @@ export const metadata = { title: 'Audio' };
 const TABS = [
   { id: 'voices', label: 'Voices' },
   { id: 'files', label: 'Files' },
+  { id: 'storage', label: 'Storage' },
   { id: 'history', label: 'History' },
 ] as const;
 
@@ -14,13 +15,13 @@ type TabId = (typeof TABS)[number]['id'];
 
 export default async function AudioPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const active: TabId = tab === 'files' || tab === 'history' ? tab : 'voices';
+  const active: TabId = tab === 'files' || tab === 'storage' || tab === 'history' ? tab : 'voices';
 
   return (
     <div className="flex flex-col gap-7">
       <PageHeader
         title="Audio"
-        description="Who narrates each devotional, where the files are kept, and what was generated recently."
+        description="Who narrates each devotional, where the files are kept (browse, upload, rename, delete), and what was generated recently."
       />
       <nav aria-label="Audio sections" className="flex gap-1 border-b border-rule">
         {TABS.map(t => (
