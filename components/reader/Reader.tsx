@@ -338,12 +338,12 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
         style={{ ['--r-col' as string]: `${text.size >= 24 ? 760 : 640}px` }}
         className="px-6 pb-[calc(96px+env(safe-area-inset-bottom))] pt-8 md:px-8 md:pb-16 md:pt-[72px] lg:mx-auto lg:grid lg:max-w-[1360px] lg:grid-cols-[minmax(0,1fr)_minmax(0,var(--r-col))_minmax(0,1fr)] lg:gap-x-12 lg:px-12 xl:gap-x-16"
       >
-        <aside className="hidden lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:mt-3 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:items-end lg:self-start lg:overflow-y-auto">
+        <aside className="hidden lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:mt-3 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:items-end lg:self-start lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
           <div className="w-full max-w-[220px]">
             <SectionRail sections={railSections} />
           </div>
         </aside>
-        <aside className="hidden lg:sticky lg:top-28 lg:col-start-3 lg:row-start-1 lg:mt-3 lg:block lg:max-h-[calc(100dvh-8rem)] lg:max-w-[260px] lg:self-start lg:overflow-y-auto">
+        <aside className="hidden lg:sticky lg:top-28 lg:col-start-3 lg:row-start-1 lg:mt-3 lg:block lg:max-h-[calc(100dvh-8rem)] lg:max-w-[260px] lg:self-start">
           <ActionRail
             hasAudio={audio.hasAudio}
             player={audio.hasAudio && listening ? <NowPlaying docked onClose={() => setPlayerClosed(true)} /> : null}

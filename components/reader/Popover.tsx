@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from 'react';
+import SheetHandle from './SheetHandle';
 
 /**
  * A panel that drops under its trigger on wide screens and rises as a bottom
@@ -62,7 +63,7 @@ export default function Popover({
           align === 'right' ? 'md:right-0' : 'md:left-0'
         }`}
       >
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-r-rule-2 md:hidden" aria-hidden="true" />
+        <SheetHandle targetRef={panel} onDismiss={onClose} className="-mt-3 mb-1" />
         {children}
       </div>
     </>

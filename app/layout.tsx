@@ -26,8 +26,11 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com'),
-  title: "LWNRA Devotionals",
+  title: { default: "LWNRA Devotionals", template: "%s · LWNRA Devotionals" },
   description: "Daily reflection and devotionals from Living Word NRA",
+  keywords: ["daily devotional", "Christian devotional", "Bible reflection", "Living Word NRA", "Philippines church", "scripture reading"],
+  alternates: { canonical: "/" },
+  formatDetection: { telephone: false, email: false, address: false },
   applicationName: "LWNRA Devotionals",
   appleWebApp: {
     capable: true,
@@ -70,11 +73,41 @@ export const metadata: Metadata = {
   }
 };
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
+
+// Tells search engines who publishes the site and lets it name itself in results.
+const siteJsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#org`,
+      name: 'Living Word NRA',
+      url: SITE_URL,
+      logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon.png` },
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#site`,
+      url: SITE_URL,
+      name: 'LWNRA Devotionals',
+      inLanguage: 'en',
+      publisher: { '@id': `${SITE_URL}/#org` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/archive?q={search_term_string}` },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  ],
+}).replace(/</g, '\\u003c');
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={geistSans.variable} suppressHydrationWarning>
       <head>
         <ThemeScript />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: siteJsonLd }} />
       </head>
       <body>
         <ThemeProvider>

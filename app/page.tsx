@@ -80,7 +80,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   const ogImageUrl = `/api/og?${ogSearchParams.toString()}`;
 
   return {
-    title,
+    title: { absolute: title },
     description: desc,
     category: 'Devotional',
     creator: 'Living Word NRA',
@@ -152,9 +152,14 @@ export default async function HomePage({ searchParams }: PageProps) {
             '@context': 'https://schema.org',
             '@type': 'BlogPosting',
             headline: d.title || 'LWNRA Daily Devotional',
-            description: d.content.substring(0, 150) + '...',
+            description: d.content.length > 150 ? d.content.substring(0, 150) + '...' : d.content,
             datePublished: d.createdTime,
             dateModified: d.fetchedAt,
+            inLanguage: 'en',
+            articleSection: 'Daily devotional',
+            keywords: ['devotional', 'Bible reflection', d.scripture].filter(Boolean).join(', '),
+            image: `${siteUrl}/api/og?${new URLSearchParams({ title: d.title, ...(d.scripture ? { scripture: d.scripture } : {}) }).toString()}`,
+            isPartOf: { '@type': 'WebSite', name: 'LWNRA Devotionals', url: siteUrl },
             mainEntityOfPage: { '@type': 'WebPage', '@id': `${siteUrl}/?id=${d.id}` },
             author: { '@type': 'Organization', name: 'Living Word NRA', url: siteUrl },
             publisher: {

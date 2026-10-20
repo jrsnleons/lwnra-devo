@@ -1,5 +1,6 @@
 "use client";
 
+import SheetHandle from './SheetHandle';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Bookmark, Loader2, Search, X } from 'lucide-react';
 import { DEFAULT_SIZE_INDEX, KEYS, TEXT_SIZES, readString, useSavedVerses } from './storage';
@@ -105,6 +106,7 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
         className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-rule bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[560px] md:rounded-xl"
       >
         <div className="flex max-h-[85dvh] flex-col">
+          <SheetHandle targetRef={dialog} onDismiss={() => dialog.current?.close()} className="-mb-1 mt-1" />
           <div className="flex items-center justify-between gap-3 border-b border-r-rule px-5 py-3">
             <h2 id="lookup-title" className="font-r-serif text-[18px] font-medium">
               {result?.reference || 'Look up a passage'}

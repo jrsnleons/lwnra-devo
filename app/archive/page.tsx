@@ -9,11 +9,20 @@ import { readerGate } from '@/lib/readerGate';
 import ArchiveMiniCalendar from '@/components/reader/ArchiveMiniCalendar';
 import { ArchiveShell, ReadMark, SavedList, StreakNote } from '@/components/reader/ArchiveParts';
 
-export const metadata: Metadata = {
-  title: 'All devotionals · LWNRA Devotionals',
-  description: 'Every daily devotional from Living Word NRA, by date, with search.',
-  alternates: { canonical: '/archive' },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; q?: string; tab?: string }>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  return {
+    title: 'All devotionals',
+    description: 'Every daily devotional from Living Word NRA, by date, with search.',
+    alternates: { canonical: '/archive' },
+    // Search results and the saved list are personal views, not pages to index.
+    robots: sp.q || sp.tab ? { index: false, follow: true } : undefined,
+  };
+}
 
 const TZ = 'Asia/Manila';
 /** "2026-10-20": the Manila calendar day of an instant. */
