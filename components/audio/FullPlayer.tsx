@@ -120,7 +120,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
 
   return (
     <div
-      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-rule font-r-sans ${animClasses}`}
+      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 xl:w-[28rem] lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-rule font-r-sans ${animClasses}`}
     >
       {/* Top Header — gear (settings) left, close right */}
       <header className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-r-rule bg-r-raised">

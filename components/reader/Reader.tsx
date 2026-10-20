@@ -15,6 +15,7 @@ import { ListenButton, NowPlaying, NowReadingTag } from './Listening';
 import { useNotice } from './Notice';
 import { TRANSLATIONS, useVerseLookup, type Translation } from './VerseDialog';
 import SelectionMenu from './SelectionMenu';
+import { ActionRail, SectionRail, type RailSection } from './DesktopRails';
 import { KEYS, readJSON, readString, useFavorites, useMarkRead, useTextSettings, write, type SavedDevotional } from './storage';
 
 export interface ReaderDevotional {
@@ -213,6 +214,16 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
     [verseLines, devotional.reflectionQuestions, body, prayer]
   );
 
+  const railSections = useMemo<RailSection[]>(
+    () => [
+      ...(devotional.scripture ? [{ id: 's-passage', label: 'The Passage' }] : []),
+      ...(devotional.reflectionQuestions.length > 0 ? [{ id: 's-questions', label: 'Reflect & Apply' }] : []),
+      ...(body.length > 0 ? [{ id: 's-word', label: 'Today’s Word' }] : []),
+      ...(prayer.length > 0 ? [{ id: 's-prayer', label: 'Prayer' }] : []),
+    ],
+    [devotional.scripture, devotional.reflectionQuestions.length, body.length, prayer.length]
+  );
+
   const listening = audio.hasInteracted && !playerClosed;
   const nowSection = listening ? audio.sections[audio.currentSectionIndex]?.section : undefined;
   const sentence = listening ? audio.sections[audio.currentSectionIndex]?.sentences?.[audio.currentSentenceIndex]?.text : undefined;
@@ -251,7 +262,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
 
   const sectionHead = (id: string, label: string, section: string, extra?: React.ReactNode) => (
     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-      <h2 id={id} className="r-rubric">{label}</h2>
+      <h2 id={id} tabIndex={-1} className="r-rubric">{label}</h2>
       {nowSection === section && audio.isPlaying ? <NowReadingTag /> : extra}
     </div>
   );
@@ -316,11 +327,35 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
         </>
       }
     >
-      <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="px-6 pb-[calc(96px+env(safe-area-inset-bottom))] pt-8 md:px-8 md:pb-16 md:pt-[72px]">
+      <div
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        // From 1024px the page becomes three columns: contents, text, actions.
+        // The text column keeps its measure; the rails use the width around it.
+        style={{ ['--r-col' as string]: `${text.size >= 24 ? 760 : 640}px` }}
+        className="px-6 pb-[calc(96px+env(safe-area-inset-bottom))] pt-8 md:px-8 md:pb-16 md:pt-[72px] lg:mx-auto lg:grid lg:max-w-[1360px] lg:grid-cols-[minmax(0,1fr)_minmax(0,var(--r-col))_minmax(0,1fr)] lg:gap-x-12 lg:px-12 xl:gap-x-16"
+      >
+        <aside className="hidden lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:mt-3 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:items-end lg:self-start lg:overflow-y-auto">
+          <div className="w-full max-w-[220px]">
+            <SectionRail sections={railSections} minutes={readingMinutes(devotional)} />
+          </div>
+        </aside>
+        <aside className="hidden lg:sticky lg:top-28 lg:col-start-3 lg:row-start-1 lg:mt-3 lg:block lg:max-h-[calc(100dvh-8rem)] lg:max-w-[260px] lg:self-start lg:overflow-y-auto">
+          <ActionRail
+            hasAudio={audio.hasAudio}
+            isSaved={isSaved}
+            onSave={toggleSaved}
+            onShare={share}
+            onLookup={() => lookup()}
+            older={older}
+            newer={newer}
+            hrefFor={hrefFor}
+          />
+        </aside>
         <article
           // Keyed by day so the opening lines settle in again on each new devotional.
           key={devotional.id}
-          className="mx-auto"
+          className="mx-auto w-full lg:col-start-2 lg:row-start-1"
           // Large sizes get a wider column so lines don't get too short, and
           // numbers move into a gutter instead of hanging off the edge.
           style={{ ...readStyle, maxWidth: text.size >= 24 ? 760 : 640 }}
@@ -441,7 +476,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             <span className="text-[14px] text-r-ink-2">
               {streak >= 2 ? `You’ve read ${streak} days in a row.` : 'Thank you for reading today.'}
             </span>
-            <div className="-mr-2.5 hidden gap-0.5 md:flex">
+            <div className="-mr-2.5 hidden gap-0.5 md:flex lg:hidden">
               <button type="button" className={iconButton} onClick={toggleSaved} aria-pressed={isSaved}>
                 <Bookmark key={String(isSaved)} size={17} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} className={isSaved ? 'r-bump' : ''} /> {isSaved ? 'Saved' : 'Save'}
               </button>

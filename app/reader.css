@@ -287,3 +287,6 @@ html:has(.reader) { scroll-padding-top: 88px; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Jumping to a section from the contents rail clears the sticky header. */
+.reader h2[id] { scroll-margin-top: 104px; outline: none; }
