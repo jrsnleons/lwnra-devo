@@ -50,6 +50,9 @@ const GOLD_SOFT = '#d2b47c';
 const RULE = 'rgba(201, 169, 110, 0.28)';
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
+/** Titles arrive in capitals from the Facebook posts; caps need a little air. */
+const tracking = (t: string) => (t === t.toUpperCase() ? '0.015em' : '-0.015em');
+
 function truncate(text: string, max: number): string {
   const t = text.replace(/\s+/g, ' ').trim();
   if (t.length <= max) return t;
@@ -121,7 +124,7 @@ function LinkCard({ title, scripture, date, excerpt }: { title: string; scriptur
       <Masthead />
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'center', maxWidth: 900, gap: 22 }}>
         {date && <span style={{ fontFamily: SANS, fontWeight: 500, fontSize: 20, letterSpacing: '0.08em', color: INK_2 }}>{date}</span>}
-        <span style={{ fontFamily: SERIF, fontWeight: 500, fontSize: titleSize, lineHeight: 1.08, letterSpacing: '-0.015em', color: INK, textWrap: 'balance' }}>{t}</span>
+        <span style={{ fontFamily: SERIF, fontWeight: 500, fontSize: titleSize, lineHeight: 1.08, letterSpacing: tracking(t), color: INK, textWrap: 'balance' }}>{t}</span>
         {scripture && <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 32, color: GOLD_SOFT }}>{truncate(scripture, 60)}</span>}
         {excerpt && (
           <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 23, lineHeight: 1.5, color: INK_2, maxWidth: 820, marginTop: 4 }}>
@@ -155,7 +158,7 @@ function DevotionalPicture({ title, scripture, date, excerpt }: { title: string;
       <Masthead size="lg" />
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'center', gap: 30 }}>
         {date && <span style={{ fontFamily: SANS, fontWeight: 500, fontSize: 26, letterSpacing: '0.08em', color: INK_2 }}>{date}</span>}
-        <span style={{ fontFamily: SERIF, fontWeight: 500, fontSize: t.length > 60 ? 72 : 88, lineHeight: 1.06, letterSpacing: '-0.015em', color: INK, textWrap: 'balance' }}>{t}</span>
+        <span style={{ fontFamily: SERIF, fontWeight: 500, fontSize: t.length > 60 ? 72 : 88, lineHeight: 1.06, letterSpacing: tracking(t), color: INK, textWrap: 'balance' }}>{t}</span>
         {scripture && <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 40, color: GOLD_SOFT }}>{truncate(scripture, 60)}</span>}
         {passage && (
           <div style={{ display: 'flex', borderLeft: `3px solid ${RULE}`, paddingLeft: 30, marginTop: 14 }}>
