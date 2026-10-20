@@ -45,12 +45,12 @@ export default function ArchiveMiniCalendar({
           {older ? (
             <Link href={older.href} aria-label={older.label} className={step}><ChevronLeft size={18} aria-hidden="true" /></Link>
           ) : (
-            <span className="flex h-11 w-11 items-center justify-center text-r-rule-2" aria-hidden="true"><ChevronLeft size={18} /></span>
+            <span className="flex h-11 w-11 items-center justify-center text-r-line-2" aria-hidden="true"><ChevronLeft size={18} /></span>
           )}
           {newer ? (
             <Link href={newer.href} aria-label={newer.label} className={step}><ChevronRight size={18} aria-hidden="true" /></Link>
           ) : (
-            <span className="flex h-11 w-11 items-center justify-center text-r-rule-2" aria-hidden="true"><ChevronRight size={18} /></span>
+            <span className="flex h-11 w-11 items-center justify-center text-r-line-2" aria-hidden="true"><ChevronRight size={18} /></span>
           )}
         </div>
       </div>
@@ -78,7 +78,7 @@ export default function ArchiveMiniCalendar({
                     <span className="sr-only">{d.hit ? `, matches: ${d.title}` : `, ${d.title}`}</span>
                   </Link>
                 ) : (
-                  <span className={`${base} text-r-rule-2`}>{day}</span>
+                  <span className={`${base} text-r-line-2`}>{day}</span>
                 )}
               </li>
             );

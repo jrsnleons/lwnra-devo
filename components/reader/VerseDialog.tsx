@@ -1,5 +1,6 @@
 "use client";
 
+import SheetHandle from './SheetHandle';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Bookmark, Loader2, Search, X } from 'lucide-react';
 import { DEFAULT_SIZE_INDEX, KEYS, TEXT_SIZES, readString, useSavedVerses } from './storage';
@@ -102,10 +103,11 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
       <dialog
         ref={dialog}
         aria-labelledby="lookup-title"
-        className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-rule bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[560px] md:rounded-xl"
+        className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-line bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[560px] md:rounded-xl"
       >
         <div className="flex max-h-[85dvh] flex-col">
-          <div className="flex items-center justify-between gap-3 border-b border-r-rule px-5 py-3">
+          <SheetHandle targetRef={dialog} onDismiss={() => dialog.current?.close()} className="-mb-1 mt-1" />
+          <div className="flex items-center justify-between gap-3 border-b border-r-line px-5 py-3">
             <h2 id="lookup-title" className="font-r-serif text-[18px] font-medium">
               {result?.reference || 'Look up a passage'}
             </h2>
@@ -130,7 +132,7 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
                 onChange={e => setQuery(e.target.value)}
                 placeholder="e.g. Psalm 23 or John 3:16-18"
                 autoComplete="off"
-                className="h-11 min-w-0 flex-1 rounded-lg border border-r-rule-2 bg-r-bg px-3 text-[16px] text-r-ink placeholder:text-r-ink-2 focus:border-r-gold focus:outline-none"
+                className="h-11 min-w-0 flex-1 rounded-lg border border-r-line-2 bg-r-bg px-3 text-[16px] text-r-ink placeholder:text-r-ink-2 focus:border-r-gold focus:outline-none"
               />
               <button type="submit" aria-label="Look up" className="flex h-11 w-11 flex-none items-center justify-center rounded-lg bg-r-ink text-r-bg">
                 <Search size={18} aria-hidden="true" />

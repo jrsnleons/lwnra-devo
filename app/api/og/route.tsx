@@ -2,457 +2,265 @@ import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { MARK_FULL, MARK_SMALL } from '@/components/BrandMark';
+import { formatLongDate } from '@/lib/format/date';
 
 export const runtime = 'nodejs';
 
-// ── Font loading ────────────────────────────────────────────────────────────
-// Satori (next/og) cannot use next/font — it needs raw font files. We read the
-// vendored EB Garamond TTFs straight from disk (they ship in the deployment
-// bundle) once per cold start. Reading from disk avoids the self-HTTP-fetch
-// pattern, which can hang a serverless function on cold start. If a read fails
-// we fall back to the system serif so the image never breaks — and never hangs.
-type LoadedFonts = { regular: ArrayBuffer; italic: ArrayBuffer };
-let fontCache: LoadedFonts | null = null;
+// ── Fonts ───────────────────────────────────────────────────────────────────
+// Satori (next/og) can't use next/font, so the cards read static Literata and
+// Hanken Grotesk instances (Latin subsets, in public/fonts) from disk once per
+// cold start. If a read fails the image still renders in the fallback face.
+type Font = { name: string; data: ArrayBuffer; style: 'normal' | 'italic'; weight: 400 | 500 | 600 };
+let fontCache: Font[] | null = null;
 
-async function loadFonts(): Promise<LoadedFonts | null> {
+async function loadFonts(): Promise<Font[] | null> {
   if (fontCache) return fontCache;
+  const dir = join(process.cwd(), 'public', 'fonts');
+  const files: [string, string, Font['style'], Font['weight']][] = [
+    ['Literata-Regular.ttf', 'Literata', 'normal', 400],
+    ['Literata-Medium.ttf', 'Literata', 'normal', 500],
+    ['Literata-Italic.ttf', 'Literata', 'italic', 400],
+    ['HankenGrotesk-Medium.ttf', 'Hanken Grotesk', 'normal', 500],
+    ['HankenGrotesk-SemiBold.ttf', 'Hanken Grotesk', 'normal', 600],
+  ];
   try {
-    const dir = join(process.cwd(), 'public', 'fonts');
-    const [regular, italic] = await Promise.all([
-      readFile(join(dir, 'EBGaramond-Regular.ttf')),
-      readFile(join(dir, 'EBGaramond-Italic.ttf')),
-    ]);
-    // Slice to a clean ArrayBuffer (Buffer may be a view into a larger pool).
-    fontCache = {
-      regular: regular.buffer.slice(regular.byteOffset, regular.byteOffset + regular.byteLength),
-      italic: italic.buffer.slice(italic.byteOffset, italic.byteOffset + italic.byteLength),
-    };
+    fontCache = await Promise.all(
+      files.map(async ([file, name, style, weight]) => {
+        const b = await readFile(join(dir, file));
+        return { name, style, weight, data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer };
+      })
+    );
     return fontCache;
   } catch {
     return null;
   }
 }
 
-// Serif stack: custom font first, then system fallbacks for resilience.
-const SERIF = '"EB Garamond", Georgia, serif';
+const SERIF = 'Literata, Georgia, serif';
+const SANS = '"Hanken Grotesk", sans-serif';
 
-// Brand palette
-const BG_DARK = '#0c0b09';
-const BG_GRADIENT_TOP = '#17140f';
-const DEFAULT_TEXT = '#f0e8d8';
-const DEFAULT_ACCENT = '#c9a96e';
+// The reader's dark page: candlelight brown, warm ink, gold.
+const BG = '#1a1714';
+const GLOW = '#2e261c';
+const INK = '#f1e9dc';
+const INK_2 = '#b3a692';
+const GOLD = '#c9a96e';
+const GOLD_SOFT = '#d2b47c';
+const RULE = 'rgba(201, 169, 110, 0.28)';
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
-function formatColor(colorStr: string | null, defaultColor: string): string {
-  if (!colorStr) return defaultColor;
-  const clean = colorStr.trim();
-  if (clean.startsWith('#')) return clean;
-  if (/^[0-9A-Fa-f]{3,8}$/.test(clean)) {
-    return `#${clean}`;
-  }
-  return clean;
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  if (!hex.startsWith('#')) return hex;
-  let c = hex.substring(1);
-  if (c.length === 3) {
-    c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
-  }
-  const r = parseInt(c.substring(0, 2), 16);
-  const g = parseInt(c.substring(2, 4), 16);
-  const b = parseInt(c.substring(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-// Scale the quote font size down as the passage grows so it always fits the card.
-function quoteFontSize(text: string): number {
-  const len = text.length;
-  if (len < 80) return 56;
-  if (len < 140) return 48;
-  if (len < 220) return 40;
-  if (len < 320) return 34;
-  if (len < 450) return 28;
-  return 24;
-}
+/** Titles arrive in capitals from the Facebook posts; caps need a little air. */
+const tracking = (t: string) => (t === t.toUpperCase() ? '0.015em' : '-0.015em');
 
 function truncate(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return text.slice(0, max - 1).trimEnd() + '…';
+  const t = text.replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  return cut.slice(0, cut.lastIndexOf(' ') > max * 0.6 ? cut.lastIndexOf(' ') : cut.length).replace(/[,;:.\s]+$/, '') + '…';
 }
 
-// Decorative cross mark used across both card formats.
-function CrossMark({ accent, size = 40 }: { accent: string; size?: number }) {
+/** Drops verse numbers ("16 For God…") so an excerpt reads as one passage. */
+function verseExcerpt(text: string): string {
+  return text
+    .split('\n')
+    .map(l => l.trim().replace(/^\d+\s+/, ''))
+    .filter(Boolean)
+    .join(' ');
+}
+
+function Mark({ size, color = GOLD, opacity = 1 }: { size: number; color?: string; opacity?: number }) {
+  const m = size < 28 ? MARK_SMALL : MARK_FULL;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <path
-        d="M12 2v20M7 8h10"
-        stroke={accent}
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" style={{ opacity }}>
+      <path d={m.stem} stroke={color} strokeWidth={m.stemWidth} />
+      <circle cx={m.ring.cx} cy={m.ring.cy} r={m.ring.r} stroke={color} strokeWidth={m.ring.width} />
+      {size >= 28 && <path d={MARK_FULL.ends} stroke={color} strokeWidth={MARK_FULL.endsWidth} strokeLinecap="round" />}
     </svg>
   );
 }
 
-// ── Square quote/verse card (1080×1080) — for sharing a highlight or verse ──────
-function VerseCard({
-  text,
-  reference,
-  attribution,
-  textColor,
-  accentColor,
-  citationStyle = 'caps',
-}: {
-  text: string;
-  reference: string;
-  attribution: string;
-  textColor: string;
-  accentColor: string;
-  citationStyle?: 'caps' | 'title';
-}) {
-  const quote = truncate(text, 520);
-  const fontSize = quoteFontSize(quote);
-
+function Masthead({ size = 'md' }: { size?: 'md' | 'lg' }) {
+  const lg = size === 'lg';
   return (
-    <div
-      style={{
-        height: '100%',
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: BG_DARK,
-        backgroundImage: `radial-gradient(circle at 50% 0%, ${BG_GRADIENT_TOP}, ${BG_DARK} 70%)`,
-        padding: '72px 80px',
-        boxSizing: 'border-box',
-        position: 'relative',
-      }}
-    >
-      {/* Inner frame */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '36px',
-          left: '36px',
-          right: '36px',
-          bottom: '36px',
-          border: `1px solid ${hexToRgba(accentColor, 0.18)}`,
-          borderRadius: '6px',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* Header */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
-        <CrossMark accent={accentColor} size={46} />
-        <span
-          style={{
-            fontFamily: 'sans-serif',
-            fontSize: '15px',
-            fontWeight: 600,
-            textTransform: 'uppercase',
-            letterSpacing: '0.42em',
-            color: accentColor,
-          }}
-        >
-          LWNRA Devotionals
-        </span>
-      </div>
-
-      {/* Quote body */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flex: 1,
-          padding: '40px 0',
-        }}
-      >
-        <span
-          style={{
-            fontFamily: SERIF,
-            fontSize: '120px',
-            lineHeight: '0.5',
-            color: hexToRgba(accentColor, 0.5),
-            marginBottom: '8px',
-          }}
-        >
-          “
-        </span>
-        <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', maxWidth: '880px' }}>
-          <p
-            style={{
-              fontFamily: SERIF,
-              fontSize: `${fontSize}px`,
-              fontStyle: 'italic',
-              fontWeight: 'normal',
-              color: textColor,
-              lineHeight: '1.45',
-              margin: 0,
-            }}
-          >
-            {quote}
-          </p>
-        </div>
-        {reference && (
-          <span
-            style={
-              citationStyle === 'title'
-                ? {
-                    // Exposition highlight → show the devotional title in italic serif.
-                    fontFamily: SERIF,
-                    fontSize: '26px',
-                    fontStyle: 'italic',
-                    fontWeight: 'normal',
-                    letterSpacing: '0.01em',
-                    color: accentColor,
-                    marginTop: '36px',
-                    textAlign: 'center',
-                    maxWidth: '760px',
-                  }
-                : {
-                    // Verse highlight → scripture reference in gold uppercase caps.
-                    fontFamily: 'sans-serif',
-                    fontSize: '24px',
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.14em',
-                    color: accentColor,
-                    marginTop: '36px',
-                  }
-            }
-          >
-            {citationStyle === 'title' ? truncate(reference, 90) : reference}
-          </span>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-        <div style={{ display: 'flex', width: '60px', height: '1px', backgroundColor: hexToRgba(accentColor, 0.3) }} />
-        <span
-          style={{
-            fontFamily: 'sans-serif',
-            fontSize: '14px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.22em',
-            color: hexToRgba(textColor, 0.5),
-            textAlign: 'center',
-          }}
-        >
-          {truncate(attribution || 'Living Word NRA · Daily Word', 60)}
-        </span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: lg ? 18 : 14 }}>
+      <Mark size={lg ? 58 : 46} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontFamily: SANS, fontWeight: 600, fontSize: lg ? 22 : 18, letterSpacing: '0.16em', color: INK }}>LIVING WORD NRA</span>
+        <span style={{ fontFamily: SANS, fontWeight: 500, fontSize: lg ? 17 : 14, letterSpacing: '0.22em', color: GOLD_SOFT }}>DAILY DEVOTIONAL</span>
       </div>
     </div>
   );
 }
 
-// ── Landscape devotional card (1200×630) — link share preview ───────────────────
-function DevotionalCard({
-  title,
-  scripture,
-  date,
-  textColor,
-  accentColor,
-}: {
-  title: string;
-  scripture: string;
-  date: string;
-  textColor: string;
-  accentColor: string;
-}) {
+const page = (padding: string) => ({
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column' as const,
+  position: 'relative' as const,
+  backgroundColor: BG,
+  backgroundImage: `radial-gradient(circle at 18% 0%, ${GLOW} 0%, ${BG} 58%)`,
+  padding,
+  overflow: 'hidden' as const,
+});
+
+/** A large, faint mark bleeding off the right edge: the card's one ornament. */
+function Watermark({ size, right, top }: { size: number; right: number; top: number }) {
   return (
-    <div
-      style={{
-        height: '100%',
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: BG_DARK,
-        backgroundImage: `radial-gradient(circle at 50% -10%, ${BG_GRADIENT_TOP}, ${BG_DARK} 65%)`,
-        border: '22px solid #100e0a',
-        padding: '56px 88px',
-        boxSizing: 'border-box',
-        position: 'relative',
-      }}
-    >
-      {/* Gold inner frame */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '18px',
-          left: '18px',
-          right: '18px',
-          bottom: '18px',
-          border: `1px solid ${hexToRgba(accentColor, 0.18)}`,
-          borderRadius: '4px',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* Header */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '34px' }}>
-        <div style={{ display: 'flex', marginBottom: '14px' }}>
-          <CrossMark accent={accentColor} size={42} />
-        </div>
-        <span
-          style={{
-            fontFamily: 'sans-serif',
-            fontSize: '13px',
-            fontWeight: 600,
-            textTransform: 'uppercase',
-            letterSpacing: '0.44em',
-            color: accentColor,
-          }}
-        >
-          LWNRA Devotionals
-        </span>
-      </div>
-
-      {/* Title */}
-      <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', maxWidth: '940px' }}>
-        <h1
-          style={{
-            fontFamily: SERIF,
-            fontSize: title.length > 60 ? '44px' : '54px',
-            fontWeight: 'normal',
-            fontStyle: 'italic',
-            color: textColor,
-            lineHeight: '1.18',
-            margin: 0,
-          }}
-        >
-          {truncate(title, 120)}
-        </h1>
-      </div>
-
-      {/* Scripture citation */}
-      {scripture && (
-        <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', marginTop: '22px' }}>
-          <span
-            style={{
-              fontFamily: 'sans-serif',
-              fontSize: '20px',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.12em',
-              color: accentColor,
-              opacity: 0.92,
-            }}
-          >
-            {truncate(scripture, 80)}
-          </span>
-        </div>
-      )}
-
-      {/* Footer */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          width: '100%',
-          position: 'absolute',
-          bottom: '46px',
-          left: 0,
-          padding: '0 70px',
-          boxSizing: 'border-box',
-        }}
-      >
-        <span
-          style={{
-            fontFamily: 'sans-serif',
-            fontSize: '11px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.2em',
-            color: hexToRgba(textColor, 0.45),
-          }}
-        >
-          Living Word NRA · Daily Word
-        </span>
-        {date && (
-          <span
-            style={{
-              fontFamily: 'sans-serif',
-              fontSize: '11px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.15em',
-              color: hexToRgba(textColor, 0.6),
-            }}
-          >
-            {date}
-          </span>
-        )}
-      </div>
+    <div style={{ position: 'absolute', right, top, display: 'flex' }}>
+      <Mark size={size} opacity={0.06} />
     </div>
   );
 }
+
+// ── 1200×630 link preview ───────────────────────────────────────────────────
+function LinkCard({ title, scripture, date, excerpt }: { title: string; scripture: string; date: string; excerpt: string }) {
+  const t = truncate(title, 90);
+  const titleSize = t.length > 60 ? 54 : t.length > 34 ? 64 : 76;
+  return (
+    <div style={page('64px 84px 56px')}>
+      <Watermark size={620} right={-150} top={-20} />
+      <Masthead />
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'center', maxWidth: 900, gap: 22 }}>
+        {date && <span style={{ fontFamily: SANS, fontWeight: 500, fontSize: 20, letterSpacing: '0.08em', color: INK_2 }}>{date}</span>}
+        <span style={{ fontFamily: SERIF, fontWeight: 500, fontSize: titleSize, lineHeight: 1.08, letterSpacing: tracking(t), color: INK, textWrap: 'balance' }}>{t}</span>
+        {scripture && <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 32, color: GOLD_SOFT }}>{truncate(scripture, 60)}</span>}
+        {excerpt && (
+          <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 23, lineHeight: 1.5, color: INK_2, maxWidth: 820, marginTop: 4 }}>
+            “{truncate(excerpt, t.length > 60 ? 90 : 150)}”
+          </span>
+        )}
+      </div>
+      <Footer />
+    </div>
+  );
+}
+
+function Footer({ big = false }: { big?: boolean }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+      <div style={{ display: 'flex', width: 56, height: 2, backgroundColor: GOLD }} />
+      <span style={{ display: 'flex', fontFamily: SANS, fontWeight: 500, fontSize: big ? 24 : 19, letterSpacing: '0.04em', color: INK_2 }}>
+        Read or listen at <span style={{ color: INK, marginLeft: 6 }}>{SITE}</span>
+      </span>
+    </div>
+  );
+}
+
+// ── 1080×1350 picture of a devotional ───────────────────────────────────────
+function DevotionalPicture({ title, scripture, date, excerpt }: { title: string; scripture: string; date: string; excerpt: string }) {
+  const t = truncate(title, 110);
+  const passage = truncate(excerpt, 300);
+  return (
+    <div style={page('84px 88px 80px')}>
+      <Watermark size={760} right={-260} top={-60} />
+      <Masthead size="lg" />
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'center', gap: 30 }}>
+        {date && <span style={{ fontFamily: SANS, fontWeight: 500, fontSize: 26, letterSpacing: '0.08em', color: INK_2 }}>{date}</span>}
+        <span style={{ fontFamily: SERIF, fontWeight: 500, fontSize: t.length > 60 ? 72 : 88, lineHeight: 1.06, letterSpacing: tracking(t), color: INK, textWrap: 'balance' }}>{t}</span>
+        {scripture && <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 40, color: GOLD_SOFT }}>{truncate(scripture, 60)}</span>}
+        {passage && (
+          <div style={{ display: 'flex', borderLeft: `3px solid ${RULE}`, paddingLeft: 30, marginTop: 14 }}>
+            <span style={{ fontFamily: SERIF, fontSize: passage.length > 200 ? 31 : 36, lineHeight: 1.55, color: INK }}>{passage}</span>
+          </div>
+        )}
+      </div>
+      <Footer big />
+    </div>
+  );
+}
+
+// ── 1080×1350 (or 1080×1080) picture of a selected passage ──────────────────
+function QuotePicture({ text, reference, title, date, scripture, square }: { text: string; reference: string; title: string; date: string; scripture: boolean; square: boolean }) {
+  const quote = truncate(text, square ? 380 : 520);
+  const len = quote.length;
+  const size = len < 90 ? 66 : len < 160 ? 56 : len < 260 ? 47 : len < 380 ? 40 : 35;
+  return (
+    <div style={page(square ? '72px 84px 64px' : '84px 88px 80px')}>
+      <Watermark size={square ? 640 : 760} right={square ? -220 : -260} top={-60} />
+      <Masthead size="lg" />
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'center', gap: 34 }}>
+        <span style={{ fontFamily: SERIF, fontSize: 150, lineHeight: 0.6, height: 60, color: GOLD }}>“</span>
+        <span style={{ fontFamily: SERIF, fontStyle: scripture ? 'normal' : 'italic', fontSize: size, lineHeight: 1.42, letterSpacing: '-0.005em', color: INK }}>{quote}</span>
+        {(reference || title) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {reference && <span style={{ fontFamily: SANS, fontWeight: 600, fontSize: 26, letterSpacing: '0.14em', color: GOLD_SOFT }}>{truncate(reference, 50).toUpperCase()}</span>}
+            {title && (
+              <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 28, color: INK_2 }}>
+                {truncate(title, 70)}{date ? ` · ${date}` : ''}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <Footer big />
+    </div>
+  );
+}
+
+// ── Data ────────────────────────────────────────────────────────────────────
+type Card = { title: string; scripture: string; date: string; excerpt: string };
+
+/** A published devotional by id, with its passage text. Scheduled ones stay hidden. */
+async function lookup(id: string): Promise<Card | null> {
+  try {
+    const { prisma } = await import('@/lib/db');
+    const d = await prisma.devotional.findFirst({
+      where: { id, OR: [{ publishAt: null }, { publishAt: { lte: new Date() } }] },
+      select: { title: true, scripture: true, createdTime: true, verses: true, scriptureVerses: { select: { translation: true, reference: true, verseText: true } } },
+    });
+    if (!d) return null;
+    const order = ['ESV', 'NIV', 'NLT'];
+    const v = [...d.scriptureVerses].filter(x => x.verseText?.trim()).sort((a, b) => order.indexOf(a.translation) - order.indexOf(b.translation))[0];
+    return {
+      title: d.title,
+      scripture: v?.reference || d.scripture,
+      date: formatLongDate(d.createdTime),
+      excerpt: verseExcerpt(v?.verseText || d.verses.join('\n')),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const HOME: Card = { title: 'A word for every morning', scripture: 'Scripture, reflection and prayer', date: '', excerpt: '' };
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
+    const q = new URL(request.url).searchParams;
+    const mode = q.get('mode') || 'link';
+    const id = q.get('id');
 
-    const mode = searchParams.get('mode') || 'default';
-    const textColor = formatColor(searchParams.get('textColor') || searchParams.get('color'), DEFAULT_TEXT);
-    const accentColor = formatColor(searchParams.get('accentColor') || searchParams.get('accent'), DEFAULT_ACCENT);
+    const fromDb = id ? await lookup(id) : null;
+    // Older links carried the details in the URL; they still work.
+    const card: Card = fromDb ?? (q.get('title') && q.get('title') !== 'LWNRA Devotionals'
+      ? { title: q.get('title')!, scripture: q.get('scripture') || '', date: q.get('date') || '', excerpt: q.get('excerpt') || '' }
+      : HOME);
 
-    // Load EB Garamond; if it fails the cards fall back to the system serif.
-    const loaded = await loadFonts();
-    const fonts = loaded
-      ? [
-          { name: 'EB Garamond', data: loaded.regular, style: 'normal' as const, weight: 400 as const },
-          { name: 'EB Garamond', data: loaded.italic, style: 'italic' as const, weight: 400 as const },
-        ]
-      : undefined;
+    const fonts = (await loadFonts()) ?? undefined;
+    const headers = {
+      // Social sites fetch these repeatedly; the CDN keeps them for a week.
+      'Cache-Control': 'public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400',
+    };
 
-    // Verse / highlight quote card — square format for social sharing.
     if (mode === 'verse' || mode === 'quote') {
-      const text = searchParams.get('text') || searchParams.get('verse') || '';
-      const reference = searchParams.get('reference') || searchParams.get('scripture') || '';
-      const attribution = searchParams.get('attribution') || '';
-      // 'title' renders the citation as an italic-serif devotional title
-      // (exposition highlights); 'caps' renders gold uppercase scripture refs.
-      const citationStyle = searchParams.get('citationStyle') === 'title' ? 'title' : 'caps';
-
+      const square = q.get('format') === 'square';
+      const section = q.get('section') || (q.get('citationStyle') === 'title' ? 'EXPOSITION' : 'SCRIPTURE');
+      const scripture = section === 'SCRIPTURE';
+      const reference = q.get('reference') || (scripture ? card.scripture : '');
       return new ImageResponse(
-        (
-          <VerseCard
-            text={text}
-            reference={reference}
-            attribution={attribution}
-            textColor={textColor}
-            accentColor={accentColor}
-            citationStyle={citationStyle}
-          />
-        ),
-        { width: 1080, height: 1080, ...(fonts ? { fonts } : {}) }
+        <QuotePicture text={q.get('text') || q.get('verse') || card.excerpt} reference={reference} title={card === HOME ? '' : card.title} date={card.date} scripture={scripture} square={square} />,
+        { width: 1080, height: square ? 1080 : 1350, fonts, headers }
       );
     }
 
-    // Default: landscape devotional link-share card.
-    const title = searchParams.get('title') || 'Daily Devotional';
-    const scripture = searchParams.get('scripture') || '';
-    const date = searchParams.get('date') || '';
+    if (mode === 'card') {
+      return new ImageResponse(<DevotionalPicture {...card} />, { width: 1080, height: 1350, fonts, headers });
+    }
 
-    return new ImageResponse(
-      (
-        <DevotionalCard
-          title={title}
-          scripture={scripture}
-          date={date}
-          textColor={textColor}
-          accentColor={accentColor}
-        />
-      ),
-      { width: 1200, height: 630, ...(fonts ? { fonts } : {}) }
-    );
+    return new ImageResponse(<LinkCard {...card} />, { width: 1200, height: 630, fonts, headers });
   } catch {
-    return new Response(`Failed to generate the image`, { status: 500 });
+    return new Response('Failed to generate the image', { status: 500 });
   }
 }

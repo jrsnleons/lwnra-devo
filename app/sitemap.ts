@@ -5,7 +5,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
 
   // Fetch devotionals to generate dynamic routes
-  let devotionals: { id: string; createdTime: Date }[] = [];
+  let devotionals: { id: string; createdTime: Date; updatedAt: Date }[] = [];
   try {
     devotionals = await prisma.devotional.findMany({
       where: {
@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           { publishAt: { lte: new Date() } },
         ],
       },
-      select: { id: true, createdTime: true },
+      select: { id: true, createdTime: true, updatedAt: true },
       orderBy: { createdTime: 'desc' },
     });
   } catch (err) {
@@ -23,7 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const devotionalUrls = devotionals.map((dev) => ({
     url: `${baseUrl}/?id=${dev.id}`,
-    lastModified: new Date(dev.createdTime),
+    lastModified: new Date(dev.updatedAt ?? dev.createdTime),
     changeFrequency: 'monthly' as const,
     priority: 0.8,
   }));

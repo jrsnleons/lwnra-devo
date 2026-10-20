@@ -10,10 +10,12 @@ import type { AudioSettings, WordHighlightStyle } from './AudioPlayerProvider';
 
 interface FullPlayerProps {
   fontTheme?: 'serif' | 'sans';
+  /** The reader's text size; the read-along text follows it. */
+  textSize?: number;
   onVisibilityChange?: (open: boolean) => void;
 }
 
-export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: FullPlayerProps) {
+export default function FullPlayer({ fontTheme = 'serif', textSize, onVisibilityChange }: FullPlayerProps) {
   const {
     isPlaying,
     currentSectionIndex,
@@ -38,6 +40,14 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
   } = useAudioPlayer();
 
   const [showSettings, setShowSettings] = useState(false);
+  const pillsRef = useRef<HTMLDivElement>(null);
+
+  // Keep the current part's tab in view as the narration moves on.
+  useEffect(() => {
+    if (!isFullPlayerOpen) return;
+    const pill = pillsRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    pill?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [currentSectionIndex, isFullPlayerOpen]);
 
   const [isVisible, setIsVisible] = useState(false);
 
@@ -107,10 +117,8 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
     e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
-  const sectionPills = ['INTRO', 'SCRIPTURE', 'REFLECTION', 'EXPOSITION', 'PRAYER', 'OUTRO'].map(name => ({
-    name,
-    label: SECTION_LABELS[name],
-  }));
+  // One tab per part this narration actually has, in playing order.
+  const sectionPills = sections.map((sec, idx) => ({ idx, label: SECTION_LABELS[sec.section] ?? sec.section }));
 
   // Colors come from the reader's tokens (app/reader.css), which switch with
   // the `.dark` class on <html> like the rest of the reading site.
@@ -122,10 +130,10 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
 
   return (
     <div
-      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 xl:w-[28rem] lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-rule font-r-sans ${animClasses}`}
+      className={`fixed inset-0 lg:left-auto lg:right-0 lg:w-96 xl:w-[28rem] lg:h-screen lg:border-l z-50 flex flex-col select-none transition-transform duration-300 ease-out shadow-[0_0_40px_rgba(0,0,0,0.15)] bg-r-bg text-r-ink border-r-line font-r-sans ${animClasses}`}
     >
       {/* Top Header — gear (settings) left, close right */}
-      <header className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-r-rule bg-r-raised">
+      <header className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-r-line bg-r-raised">
         <button
           onClick={() => setShowSettings((s) => !s)}
           className={`w-11 h-11 -ml-2 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
@@ -168,7 +176,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
       {/* Playback error banner — surfaces the real iOS failure reason on-screen
           (MediaError code or play() rejection) since phones have no console. */}
       {errorMessage && (
-        <div role="alert" className="flex items-start gap-2 border-b border-r-rule bg-r-wash px-4 py-2.5">
+        <div role="alert" className="flex items-start gap-2 border-b border-r-line bg-r-wash px-4 py-2.5">
           <p className="flex-1 text-[14px] text-r-ink">The narration couldn’t play on this device. Check your connection and try again.</p>
           <button
             onClick={clearError}
@@ -181,27 +189,33 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
       )}
 
       {/* Section navigation tabs — right-edge fade hints at horizontal overflow */}
-      <div className="relative border-b border-r-rule">
-        <div className="py-3.5 px-4 overflow-x-auto scrollbar-none flex justify-start gap-2">
-          {sectionPills.map((pill, idx) => {
-            const matchingData = sections.find((s) => s.section === pill.name);
-            const isAvailable = !!matchingData;
-            const isActive = idx === currentSectionIndex;
-
+      <div className="relative border-b border-r-line">
+        <div ref={pillsRef} className="py-3.5 px-4 overflow-x-auto scrollbar-none flex justify-start gap-2">
+          {sectionPills.map(pill => {
+            const isActive = pill.idx === currentSectionIndex;
+            const isPast = pill.idx < currentSectionIndex;
             return (
               <button
-                key={pill.name}
-                disabled={!isAvailable}
-                onClick={() => setSection(idx)}
-                className={`px-3 py-2 rounded-lg text-[14px] font-medium whitespace-nowrap transition-all border border-solid cursor-pointer ${
+                key={pill.idx}
+                onClick={() => setSection(pill.idx)}
+                aria-current={isActive ? 'true' : undefined}
+                className={`relative px-3 py-2 rounded-lg text-[14px] font-medium whitespace-nowrap transition-all border border-solid cursor-pointer overflow-hidden ${
                   isActive
-                    ? 'bg-r-ink text-r-bg border-transparent'
-                    : isAvailable
-                    ? 'bg-r-raised text-r-ink border-r-rule hover:border-r-rule-2'
-                    : 'bg-transparent text-r-ink-2 border-transparent opacity-20 cursor-not-allowed'
+                    ? 'bg-r-gold text-r-on-gold border-transparent'
+                    : isPast
+                    ? 'bg-transparent text-r-ink-2 border-r-line hover:text-r-ink'
+                    : 'bg-r-raised text-r-ink border-r-line hover:border-r-line-2'
                 }`}
               >
                 {pill.label}
+                {/* How far through this part the voice is. */}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-r-on-gold/30"
+                    style={{ transform: `scaleX(${Math.min(1, livePct / 100)})` }}
+                  />
+                )}
               </button>
             );
           })}
@@ -217,13 +231,14 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
           currentSentenceIndex={currentSentenceIndex}
           currentTime={currentTime}
           onSentenceClick={(time) => seek(time)}
+          textSize={textSize}
         />
       </div>
 
       {/* Bottom Controls Panel — safe-area padding keeps controls clear of the
           iOS home indicator in PWA standalone mode. */}
       <footer
-        className="border-t px-6 pt-6 sm:px-8 sm:pt-8 space-y-5 flex-shrink-0 border-r-rule bg-r-raised"
+        className="border-t px-6 pt-6 sm:px-8 sm:pt-8 space-y-5 flex-shrink-0 border-r-line bg-r-raised"
         style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}
       >
         {/* Progress Bar & Timestamps */}
@@ -238,7 +253,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
-            <div className="relative h-1.5 w-full rounded-lg bg-r-rule">
+            <div className="relative h-1.5 w-full rounded-lg bg-r-line">
               <div
                 className={`absolute left-0 top-0 h-full bg-r-gold rounded-lg ${isScrubbing ? '' : ''}`}
                 style={{ width: `${progressPct}%` }}
@@ -326,7 +341,7 @@ function SettingsPanel({ open, onClose, settings, updateSettings }: SettingsPane
         onClick={onClose}
         aria-hidden
       />
-      <div className="absolute left-0 right-0 top-16 z-20 border-b border-r-rule bg-r-raised shadow-xl px-5 py-4 space-y-4 animate-fade-in-up">
+      <div className="absolute left-0 right-0 top-16 z-20 border-b border-r-line bg-r-raised shadow-xl px-5 py-4 space-y-4 animate-fade-in-up">
         <p className="text-[14px] font-semibold text-r-ink">
           Read-along
         </p>
@@ -400,7 +415,7 @@ function ToggleRow({
         aria-label={label}
         onClick={() => onChange(!value)}
         className={`relative w-11 h-6 shrink-0 rounded-full transition-colors cursor-pointer ${
-          value ? 'bg-r-gold' : 'bg-r-rule'
+          value ? 'bg-r-gold' : 'bg-r-line'
         }`}
       >
         <span
@@ -427,7 +442,7 @@ function SegmentRow({
   return (
     <div className="space-y-1.5">
       <p className="text-[15px] font-medium text-r-ink">{label}</p>
-      <div className="flex gap-1 p-0.5 rounded-lg bg-r-bg border border-r-rule">
+      <div className="flex gap-1 p-0.5 rounded-lg bg-r-bg border border-r-line">
         {options.map((opt) => {
           const active = opt.value === value;
           return (

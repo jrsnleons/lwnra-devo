@@ -1,5 +1,6 @@
 "use client";
 
+import SheetHandle from '@/components/reader/SheetHandle';
 import React, { useEffect, useRef, useState } from 'react';
 import { Share, Smartphone, SquarePlus, X } from 'lucide-react';
 import { KEYS, readString } from './reader/storage';
@@ -94,7 +95,7 @@ export default function A2HSOnboarding() {
         <div
           role="region"
           aria-label="Add to home screen"
-          className="fixed inset-x-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-r-rule bg-r-raised py-3 pl-4 pr-2 text-r-ink shadow-[0_10px_40px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:right-6"
+          className="fixed inset-x-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-r-line bg-r-raised py-3 pl-4 pr-2 text-r-ink shadow-[0_10px_40px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:right-6"
         >
           <Smartphone size={20} aria-hidden="true" className="flex-none text-r-gold-ink" />
           <p className="min-w-0 flex-1 text-[14px] leading-snug">
@@ -124,9 +125,10 @@ export default function A2HSOnboarding() {
         onClick={e => {
           if (e.target === steps.current) steps.current?.close();
         }}
-        className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-rule bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[420px] md:rounded-xl"
+        className="m-auto mb-0 w-full max-w-none rounded-t-2xl border border-r-line bg-r-raised p-0 text-r-ink backdrop:bg-black/40 md:mb-auto md:max-w-[420px] md:rounded-xl"
       >
-        <div className="flex flex-col gap-5 px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-4 md:pb-5">
+        <SheetHandle targetRef={steps} onDismiss={() => steps.current?.close()} className="mt-1" />
+        <div className="flex flex-col gap-5 px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-1 md:pb-5 md:pt-4">
           <div className="flex items-center justify-between gap-3">
             <h2 id="a2hs-title" className="font-r-serif text-[20px] font-medium">Add to your home screen</h2>
             <button type="button" onClick={() => steps.current?.close()} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-r-ink-2 hover:bg-r-wash hover:text-r-ink">

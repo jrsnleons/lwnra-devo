@@ -40,7 +40,7 @@ export function SectionRail({ sections }: { sections: RailSection[] }) {
   return (
     <nav aria-label="In this devotional" className="flex flex-col gap-3">
       <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-r-ink-2">In this devotional</p>
-      <ul className="m-0 flex list-none flex-col gap-0.5 border-l border-r-rule p-0">
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {sections.map(s => {
           const on = s.id === active;
           return (
@@ -49,7 +49,7 @@ export function SectionRail({ sections }: { sections: RailSection[] }) {
                 href={`#${s.id}`}
                 onClick={e => jump(e, s.id)}
                 aria-current={on ? 'location' : undefined}
-                className={`-ml-px flex min-h-10 items-center border-l-2 py-1.5 pl-4 pr-2 text-[15px] no-underline ${on ? 'border-r-gold font-medium text-r-ink' : 'border-transparent text-r-ink-2 hover:text-r-ink'}`}
+                className={`flex min-h-10 items-center rounded-lg px-3 py-1.5 text-[15px] no-underline ${on ? 'bg-r-seg font-medium text-r-ink' : 'text-r-ink-2 hover:bg-r-wash hover:text-r-ink'}`}
               >
                 {s.label}
               </a>

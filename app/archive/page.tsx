@@ -9,11 +9,20 @@ import { readerGate } from '@/lib/readerGate';
 import ArchiveMiniCalendar from '@/components/reader/ArchiveMiniCalendar';
 import { ArchiveShell, ReadMark, SavedList, StreakNote } from '@/components/reader/ArchiveParts';
 
-export const metadata: Metadata = {
-  title: 'All devotionals · LWNRA Devotionals',
-  description: 'Every daily devotional from Living Word NRA, by date, with search.',
-  alternates: { canonical: '/archive' },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string; q?: string; tab?: string }>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  return {
+    title: 'All devotionals',
+    description: 'Every daily devotional from Living Word NRA, by date, with search.',
+    alternates: { canonical: '/archive' },
+    // Search results and the saved list are personal views, not pages to index.
+    robots: sp.q || sp.tab ? { index: false, follow: true } : undefined,
+  };
+}
 
 const TZ = 'Asia/Manila';
 /** "2026-10-20": the Manila calendar day of an instant. */
@@ -96,7 +105,7 @@ export default async function ArchivePage({
                 type="search"
                 defaultValue={q}
                 placeholder="Search by word, verse or book"
-                className="h-12 w-full rounded-lg border border-r-rule-2 bg-r-raised pl-11 pr-4 text-[16px] text-r-ink placeholder:text-r-ink-2 focus:border-r-gold focus:outline-none"
+                className="h-12 w-full rounded-lg border border-r-line-2 bg-r-raised pl-11 pr-4 text-[16px] text-r-ink placeholder:text-r-ink-2 focus:border-r-gold focus:outline-none"
               />
             </div>
             {!q && (
@@ -122,7 +131,7 @@ export default async function ArchivePage({
                 <Link href="/archive" className="text-[14px] text-r-gold-ink underline underline-offset-4">Clear search</Link>
               </div>
               {results.length > 0 && (
-                <ul className="divide-y divide-r-rule border-y border-r-rule">
+                <ul className="divide-y divide-r-line border-y border-r-line">
                   {results.map(d => (
                     <li key={d.id}>
                       <Link href={`/?id=${encodeURIComponent(d.id)}`} className="flex flex-col gap-0.5 py-3 text-r-ink no-underline hover:underline hover:underline-offset-4">
@@ -149,7 +158,7 @@ export default async function ArchivePage({
             </div>
           ) : (
             <>
-              <nav aria-label="Browse" className="flex gap-6 border-b border-r-rule">
+              <nav aria-label="Browse" className="flex gap-6 border-b border-r-line">
                 <Link href={`/archive${sp.month ? `?month=${month}` : ''}`} className={tabClass(tab === 'date')} aria-current={tab === 'date' ? 'page' : undefined}>By date</Link>
                 <Link href="/archive?tab=saved" className={tabClass(tab === 'saved')} aria-current={tab === 'saved' ? 'page' : undefined}>Saved</Link>
               </nav>
@@ -169,12 +178,12 @@ export default async function ArchivePage({
                           {older ? (
                             <Link href={monthHref(older)} aria-label={monthName(older)} className="flex h-11 w-11 items-center justify-center rounded-lg text-r-ink hover:bg-r-wash"><ChevronLeft size={18} aria-hidden="true" /></Link>
                           ) : (
-                            <span className="flex h-11 w-11 items-center justify-center text-r-rule-2" aria-hidden="true"><ChevronLeft size={18} /></span>
+                            <span className="flex h-11 w-11 items-center justify-center text-r-line-2" aria-hidden="true"><ChevronLeft size={18} /></span>
                           )}
                           {newer ? (
                             <Link href={monthHref(newer)} aria-label={monthName(newer)} className="flex h-11 w-11 items-center justify-center rounded-lg text-r-ink hover:bg-r-wash"><ChevronRight size={18} aria-hidden="true" /></Link>
                           ) : (
-                            <span className="flex h-11 w-11 items-center justify-center text-r-rule-2" aria-hidden="true"><ChevronRight size={18} /></span>
+                            <span className="flex h-11 w-11 items-center justify-center text-r-line-2" aria-hidden="true"><ChevronRight size={18} /></span>
                           )}
                         </div>
                       </div>
@@ -186,20 +195,20 @@ export default async function ArchivePage({
                           <span key={w} className="px-1 text-center md:px-2.5 md:text-left">{w}</span>
                         ))}
                       </div>
-                      <ol aria-label={monthName(month)} className="m-0 grid list-none grid-cols-7 border-l border-t border-r-rule p-0">
+                      <ol aria-label={monthName(month)} className="m-0 grid list-none grid-cols-7 border-l border-t border-r-line p-0">
                         {Array.from({ length: firstWeekday }, (_, i) => (
-                          <li key={`b${i}`} aria-hidden="true" className="border-b border-r border-r-rule" />
+                          <li key={`b${i}`} aria-hidden="true" className="border-b border-r border-r-line" />
                         ))}
                         {Array.from({ length: daysInMonth }, (_, i) => {
                           const day = i + 1;
                           const d = byDay.get(day);
                           const key = `${month}-${String(day).padStart(2, '0')}`;
                           const isToday = key === today;
-                          const cell = 'min-h-[52px] border-b border-r border-r-rule md:min-h-[112px]';
+                          const cell = 'min-h-[52px] border-b border-r border-r-line md:min-h-[112px]';
                           if (!d) {
                             return (
                               <li key={day} className={cell}>
-                                <span className={`tnum flex justify-center p-2 text-[13px] md:justify-start md:p-2.5 ${key > today ? 'text-r-rule-2' : 'text-r-ink-2'}`}>
+                                <span className={`tnum flex justify-center p-2 text-[13px] md:justify-start md:p-2.5 ${key > today ? 'text-r-line-2' : 'text-r-ink-2'}`}>
                                   {day}
                                   <span className="sr-only">{key > today ? ', not yet' : ', no devotional'}</span>
                                 </span>
@@ -226,7 +235,7 @@ export default async function ArchivePage({
                     </div>
 
                     {/* Phones show day numbers only in the grid; titles follow as a list. */}
-                    <ul className="mt-2 divide-y divide-r-rule border-y border-r-rule md:hidden">
+                    <ul className="mt-2 divide-y divide-r-line border-y border-r-line md:hidden">
                       {inMonth.map(d => (
                         <li key={d.id}>
                           <Link href={`/?id=${encodeURIComponent(d.id)}`} className="flex items-baseline gap-4 py-3 text-r-ink no-underline">

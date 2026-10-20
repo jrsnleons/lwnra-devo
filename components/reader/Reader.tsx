@@ -15,8 +15,10 @@ import { ListenButton, NowPlaying, NowReadingTag } from './Listening';
 import { useNotice } from './Notice';
 import { TRANSLATIONS, useVerseLookup, type Translation } from './VerseDialog';
 import SelectionMenu from './SelectionMenu';
+import ShareSheet, { type ShareTarget } from './ShareSheet';
 import { ActionRail, SectionRail, type RailSection } from './DesktopRails';
 import { useMediaQuery } from './useMediaQuery';
+import { useSentenceHighlight } from './useSentenceHighlight';
 import { KEYS, readJSON, readString, useFavorites, useMarkRead, useTextSettings, write, type SavedDevotional } from './storage';
 
 export interface ReaderDevotional {
@@ -59,6 +61,26 @@ function readingMinutes(d: ReaderDevotional) {
   return Math.max(1, Math.round(words / 200));
 }
 
+/** Selected text without the verse numbers that ride along when a selection spans verses. */
+function cleanQuote(text: string, section?: string): string {
+  const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+  return (section === 'SCRIPTURE' ? lines.map(l => l.replace(/^\d+\s*/, '')) : lines).join(' ').replace(/\s+/g, ' ');
+}
+
+/** "John 3:16-18" narrowed to the verses a selection covers, e.g. "John 3:17". */
+function verseReference(reference: string, lines: string[], from?: string, to?: string): string {
+  const num = (block?: string) => {
+    const i = Number(block?.split(':')[1]);
+    return Number.isFinite(i) ? lines[i]?.match(/^(\d+)\s/)?.[1] : undefined;
+  };
+  const a = num(from);
+  const b = num(to) ?? a;
+  const m = reference.match(/^(.*\d):\d+(?:[-–]\d+)?$/);
+  if (!a || !m) return reference;
+  const [lo, hi] = [Number(a), Number(b)].sort((x, y) => x - y);
+  return `${m[1]}:${lo === hi ? lo : `${lo}-${hi}`}`;
+}
+
 // ─── Day navigation ─────────────────────────────────────────────────────────
 
 function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: ReaderDevotional; older: Neighbor | null; newer: Neighbor | null; hrefFor: (id: string) => string; compact?: boolean }) {
@@ -69,7 +91,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
           <ChevronLeft size={18} aria-hidden="true" />
         </Link>
       ) : (
-        <span className={`${iconButton} text-r-rule-2 hover:bg-transparent`} aria-hidden="true"><ChevronLeft size={18} /></span>
+        <span className={`${iconButton} text-r-line-2 hover:bg-transparent`} aria-hidden="true"><ChevronLeft size={18} /></span>
       )}
       <Link href="/archive" className={`${iconButton} tnum ${compact ? 'px-1.5 text-[15px]' : 'gap-2.5 text-[15px]'}`} aria-label={`${formatLongDate(devotional.createdTime)}. Open the calendar of all devotionals.`}>
         {!compact && <CalendarDays size={17} aria-hidden="true" className="text-r-ink-2" />}
@@ -80,7 +102,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
       ) : (
-        <span className={`${iconButton} text-r-rule-2 hover:bg-transparent`} title="The next devotional arrives tomorrow morning" aria-hidden="true">
+        <span className={`${iconButton} text-r-line-2 hover:bg-transparent`} title="The next devotional arrives tomorrow morning" aria-hidden="true">
           <ChevronRight size={18} />
         </span>
       )}
@@ -153,25 +175,6 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
     }
   };
 
-  const share = async () => {
-    const url = `${window.location.origin}/?id=${encodeURIComponent(devotional.id)}`;
-    const data = { title: devotional.title, text: devotional.scripture ? `${devotional.title} · ${devotional.scripture}` : devotional.title, url };
-    if (navigator.share) {
-      try {
-        await navigator.share(data);
-      } catch {
-        // Cancelled by the reader.
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      notify('Link copied.');
-    } catch {
-      notify('Could not copy the link.');
-    }
-  };
-
   // Arrow keys move between days; edge swipes do the same on touch screens.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -227,6 +230,18 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
     [devotional.scripture, devotional.reflectionQuestions.length, body.length, prayer.length]
   );
 
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const share = () => setShareTarget({ id: devotional.id, title: devotional.title, scripture: passage?.reference || devotional.scripture });
+  const shareQuote = (text: string, from?: string, to?: string) => {
+    const section = from?.split(':')[0];
+    setShareTarget({
+      id: devotional.id,
+      title: devotional.title,
+      scripture: passage?.reference || devotional.scripture,
+      quote: { text: cleanQuote(text, section), section, reference: section === 'SCRIPTURE' ? verseReference(passage?.reference || devotional.scripture, verseLines, from, to) : undefined },
+    });
+  };
+
   const listening = audio.hasInteracted && !playerClosed;
   const nowSection = listening ? audio.sections[audio.currentSectionIndex]?.section : undefined;
   const sentence = listening ? audio.sections[audio.currentSectionIndex]?.sentences?.[audio.currentSentenceIndex]?.text : undefined;
@@ -237,6 +252,9 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
     const hit = blocks.find(b => b.section === nowSection && b.norm.includes(probe));
     return hit ? `${hit.section}:${hit.index}` : null;
   }, [blocks, nowSection, sentence]);
+
+  // Within that paragraph, mark the sentence itself where the browser can.
+  useSentenceHighlight(now, sentence);
 
   // Bring the paragraph being read into view if it has scrolled away, unless
   // the reader turned auto-scroll off in the read-along settings.
@@ -301,8 +319,8 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
       bottomBar={
         <>
           {!playerClosed && !wide && <NowPlaying onClose={() => setPlayerClosed(true)} />}
-          <FullPlayer fontTheme={text.face} />
-          <nav aria-label="Devotional actions" className="r-material fixed inset-x-0 bottom-0 z-30 flex border-t border-r-rule px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+          <FullPlayer fontTheme={text.face} textSize={text.size} />
+          <nav aria-label="Devotional actions" className="r-material fixed inset-x-0 bottom-0 z-30 flex border-t border-r-line px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
             {audio.hasAudio && (
               <button type="button" className={`${actionBtn} ${listening ? 'text-r-gold-ink' : ''}`} onClick={audio.isPlaying ? audio.pause : audio.play} aria-pressed={audio.isPlaying}>
                 <ListenGlyph playing={audio.isPlaying} />
@@ -338,12 +356,12 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
         style={{ ['--r-col' as string]: `${text.size >= 24 ? 760 : 640}px` }}
         className="px-6 pb-[calc(96px+env(safe-area-inset-bottom))] pt-8 md:px-8 md:pb-16 md:pt-[72px] lg:mx-auto lg:grid lg:max-w-[1360px] lg:grid-cols-[minmax(0,1fr)_minmax(0,var(--r-col))_minmax(0,1fr)] lg:gap-x-12 lg:px-12 xl:gap-x-16"
       >
-        <aside className="hidden lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:mt-3 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:items-end lg:self-start lg:overflow-y-auto">
+        <aside className="hidden lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:mt-3 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:items-end lg:self-start lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
           <div className="w-full max-w-[220px]">
             <SectionRail sections={railSections} />
           </div>
         </aside>
-        <aside className="hidden lg:sticky lg:top-28 lg:col-start-3 lg:row-start-1 lg:mt-3 lg:block lg:max-h-[calc(100dvh-8rem)] lg:max-w-[260px] lg:self-start lg:overflow-y-auto">
+        <aside className="hidden lg:sticky lg:top-28 lg:col-start-3 lg:row-start-1 lg:mt-3 lg:block lg:max-h-[calc(100dvh-8rem)] lg:max-w-[260px] lg:self-start">
           <ActionRail
             hasAudio={audio.hasAudio}
             player={audio.hasAudio && listening ? <NowPlaying docked onClose={() => setPlayerClosed(true)} /> : null}
@@ -364,7 +382,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
           aria-labelledby="dev-title"
         >
           {scheduledFor && (
-            <p className="mb-8 rounded-lg border border-r-rule-2 bg-r-wash px-4 py-3 text-[14px] text-r-ink">
+            <p className="mb-8 rounded-lg border border-r-line-2 bg-r-wash px-4 py-3 text-[14px] text-r-ink">
               Preview. This devotional goes live on {formatScheduleStamp(scheduledFor)}. Only signed-in admins can see it until then.
             </p>
           )}
@@ -374,7 +392,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             </h1>
             <p className="r-meta r-rise r-rise-1 tnum flex flex-wrap items-center gap-x-3.5 gap-y-1 text-r-ink-2">
               {devotional.scripture && <span>{passage?.reference || devotional.scripture}</span>}
-              <span aria-hidden="true" className="text-r-rule-2">·</span>
+              <span aria-hidden="true" className="text-r-line-2">·</span>
               <span>{readingMinutes(devotional)} min read</span>
             </p>
           </header>
@@ -467,7 +485,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             )}
           </div>
 
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-r-rule py-4">
+          <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-y border-r-line py-4">
             <span className="text-[14px] text-r-ink-2">
               {streak >= 2 ? `You’ve read ${streak} days in a row.` : 'Thank you for reading today.'}
             </span>
@@ -512,7 +530,8 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
           )}
         </article>
       </div>
-      <SelectionMenu onHighlight={addHighlight} title={devotional.title} />
+      <SelectionMenu onHighlight={addHighlight} onShare={shareQuote} title={devotional.title} />
+      <ShareSheet target={shareTarget} onClose={() => setShareTarget(null)} />
     </ReaderShell>
   );
 }

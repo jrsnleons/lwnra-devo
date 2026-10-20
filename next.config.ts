@@ -44,6 +44,10 @@ const nextConfig: NextConfig = {
   // Explicitly declare Turbopack as the bundler to suppress the
   // webpack-config conflict warning from @ducanh2912/next-pwa
   turbopack: {},
+  // The share-image route reads its fonts from disk.
+  outputFileTracingIncludes: {
+    '/api/og': ['./public/fonts/**/*'],
+  },
 };
 
 export default withPWA(nextConfig);
