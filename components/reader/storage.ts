@@ -134,6 +134,25 @@ export function useReadHistory() {
   return useStored<string[]>(KEYS.history, [], asArray<string>);
 }
 
+/**
+ * Tells the dashboard someone read or listened today. At most once per kind per
+ * device per Manila day, so the counts mean people rather than page loads.
+ */
+export function reportVisit(kind: 'read' | 'listen') {
+  try {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+    const k = `lwnra_counted_${kind}`;
+    if (readString(k) === today) return;
+    write(k, today);
+    const body = JSON.stringify({ kind });
+    if (!navigator.sendBeacon?.('/api/stats', new Blob([body], { type: 'application/json' }))) {
+      fetch('/api/stats', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
+    }
+  } catch {
+    // Counting is best effort and must never get in the way of reading.
+  }
+}
+
 /** Marks a devotional as read (keeps the last 400) and returns the reading streak. */
 export function useMarkRead(id: string | null) {
   const [streak, setStreak] = useState(0);
@@ -142,6 +161,7 @@ export function useMarkRead(id: string | null) {
     if (!id) return;
     const history = readJSON<string[]>(KEYS.history, []);
     if (!history.includes(id)) write(KEYS.history, [...history, id].slice(-400));
+    reportVisit('read');
 
     // Consecutive days on which the reader opened a devotional, in their own time zone.
     const dayKey = (d: Date) => d.toLocaleDateString('sv');

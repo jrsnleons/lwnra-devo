@@ -1,8 +1,9 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AudioLines, Pause, Play, RotateCcw, ScrollText, X } from 'lucide-react';
 import { useAudioPlayer } from '@/components/audio/AudioPlayerProvider';
+import { reportVisit } from './storage';
 
 export const SECTION_LABELS: Record<string, string> = {
   INTRO: 'Introduction',
@@ -70,6 +71,11 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
     errorMessage,
     clearError,
   } = useAudioPlayer();
+
+  useEffect(() => {
+    if (isPlaying) reportVisit('listen');
+  }, [isPlaying]);
+
   const { position, total } = useOverallPosition();
 
   if (!hasAudio || !hasInteracted) return null;

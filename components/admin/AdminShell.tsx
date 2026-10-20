@@ -57,9 +57,11 @@ async function signOut() {
 export default function AdminShell({
   children,
   systemNeedsAttention,
+  paused = false,
 }: {
   children: React.ReactNode;
   systemNeedsAttention: boolean;
+  paused?: boolean;
 }) {
   const pathname = usePathname() || '/admin';
   const router = useRouter();
@@ -167,6 +169,16 @@ export default function AdminShell({
               <Search size={20} aria-hidden="true" />
             </Link>
           </header>
+
+          {paused && pathname !== '/admin/system' && (
+            <Link
+              href="/admin/system#pause"
+              className="flex items-center justify-center gap-2 bg-attn-wash px-4 py-2.5 text-center text-[14px] font-medium text-attn no-underline hover:underline"
+            >
+              <span className="h-2 w-2 flex-none rounded-full bg-attn-mark" aria-hidden="true" />
+              The site is paused for readers. Turn it back on in System.
+            </Link>
+          )}
 
           <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-28 pt-6 sm:px-8 sm:pt-9 lg:px-10 lg:pb-12">
             {children}

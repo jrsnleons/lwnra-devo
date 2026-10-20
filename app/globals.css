@@ -207,3 +207,12 @@ body:has(.admin) { background: var(--color-paper); }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Dashboard marks settle in once on load. */
+@keyframes a-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes a-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+.a-grow { transform-origin: bottom; animation: a-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.a-pop { animation: a-pop 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .a-grow, .a-pop { animation: none; }
+}

@@ -1,7 +1,8 @@
-import { cookies } from 'next/headers';
 import Reader from '@/components/reader/Reader';
 import ReaderShell from '@/components/reader/ReaderShell';
-import { SESSION_COOKIE, verifyAdminToken } from '@/lib/auth';
+import Maintenance from '@/components/reader/Maintenance';
+import PausedBanner from '@/components/reader/PausedBanner';
+import { readerGate } from '@/lib/readerGate';
 import { getHomePageData } from '@/lib/queries';
 import type { Metadata } from 'next';
 
@@ -120,9 +121,10 @@ const isFuture = (iso: string | null) => !!iso && new Date(iso).getTime() > Date
 export default async function HomePage({ searchParams }: PageProps) {
   const { id } = await searchParams;
 
+  const gate = await readerGate();
+  if (gate.blocked) return <Maintenance message={gate.message} />;
   // An admin can open a scheduled devotional before it goes live.
-  const store = await cookies();
-  const preview = !!id && (await verifyAdminToken(store.get(SESSION_COOKIE)?.value));
+  const preview = !!id && gate.isAdmin;
 
   const { currentDevotional, older, newer, announcementActive, announcementText, scriptureTranslations } = await getHomePageData(id, preview);
 
@@ -142,6 +144,7 @@ export default async function HomePage({ searchParams }: PageProps) {
 
   return (
     <>
+      {gate.paused && <PausedBanner />}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

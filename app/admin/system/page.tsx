@@ -5,11 +5,13 @@ import { FetchFromFacebookButton } from '@/components/admin/actions';
 import { EmptyState, PageHeader, SectionTitle, Tag } from '@/components/admin/ui';
 import Connections from '@/components/admin/system/Connections';
 import ParserTester from '@/components/admin/system/ParserTester';
+import PauseSite from '@/components/admin/system/PauseSite';
+import { getMaintenance } from '@/lib/services/siteStatus';
 
 export const metadata = { title: 'System' };
 
 export default async function SystemPage() {
-  const data = await getSystemData();
+  const [data, pause] = await Promise.all([getSystemData(), getMaintenance(true)]);
   const expiry = tokenExpiry(data.tokenCreatedAt);
   const lastFailure = data.logs.find(l => l.status !== 'SUCCESS');
 
@@ -19,6 +21,11 @@ export default async function SystemPage() {
         title="System"
         description="The services the devotionals depend on, the nightly Facebook sync, and a way to check how a post will be read."
       />
+
+      <section id="pause" aria-labelledby="pause-h" className="flex scroll-mt-6 flex-col gap-3.5">
+        <SectionTitle id="pause-h">Emergency pause</SectionTitle>
+        <PauseSite on={pause.on} message={pause.message} since={pause.since} />
+      </section>
 
       <section aria-labelledby="conn-h" className="flex flex-col gap-3.5">
         <SectionTitle id="conn-h">Connections</SectionTitle>

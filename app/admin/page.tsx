@@ -8,11 +8,13 @@ import { btn, PageHeader, Panel, SectionTitle } from '@/components/admin/ui';
 import WeekStrip from '@/components/admin/today/WeekStrip';
 import NeedsYou from '@/components/admin/today/NeedsYou';
 import SystemSummary from '@/components/admin/today/SystemSummary';
+import Insights from '@/components/admin/today/Insights';
+import { getInsights } from '@/lib/admin/insights';
 
 export const metadata = { title: 'Today' };
 
 export default async function TodayPage() {
-  const data = await getTodayData();
+  const [data, insights] = await Promise.all([getTodayData(), getInsights()]);
   const { todayKey, week } = data;
 
   const today = week.find(w => w.dayKey === todayKey)?.devotional ?? null;
@@ -93,6 +95,11 @@ export default async function TodayPage() {
           <p className="text-[13px] text-ink-2">{plural(data.totalDevotionals, 'devotional')} in the archive.</p>
         </div>
       </div>
+
+      <section aria-labelledby="insights-h" className="flex flex-col gap-3.5">
+        <SectionTitle id="insights-h">How it’s going</SectionTitle>
+        <Insights data={insights} />
+      </section>
     </div>
   );
 }

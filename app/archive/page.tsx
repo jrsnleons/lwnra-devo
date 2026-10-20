@@ -3,6 +3,9 @@ import type { Metadata } from 'next';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { getArchive, searchDevotionals, type ArchiveEntry } from '@/lib/queries';
 import { formatLongDate } from '@/lib/format/date';
+import Maintenance from '@/components/reader/Maintenance';
+import PausedBanner from '@/components/reader/PausedBanner';
+import { readerGate } from '@/lib/readerGate';
 import { ArchiveShell, ReadMark, SavedList, StreakNote } from '@/components/reader/ArchiveParts';
 
 export const metadata: Metadata = {
@@ -28,6 +31,8 @@ export default async function ArchivePage({
 }: {
   searchParams: Promise<{ month?: string; q?: string; tab?: string }>;
 }) {
+  const gate = await readerGate();
+  if (gate.blocked) return <Maintenance message={gate.message} />;
   const sp = await searchParams;
   const q = (sp.q ?? '').trim().slice(0, 80);
   const tab = sp.tab === 'saved' ? 'saved' : 'date';
@@ -53,6 +58,8 @@ export default async function ArchivePage({
   const monthHref = (k: string) => `/archive?month=${k}`;
 
   return (
+    <>
+    {gate.paused && <PausedBanner />}
     <ArchiveShell>
       <div className="px-5 pb-20 pt-10 md:px-8 md:pt-14">
         <div className="mx-auto flex max-w-[1080px] flex-col gap-7">
@@ -221,6 +228,7 @@ export default async function ArchivePage({
         </div>
       </div>
     </ArchiveShell>
+    </>
   );
 }
 
