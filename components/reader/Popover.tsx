@@ -52,13 +52,13 @@ export default function Popover({
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/30 md:hidden" aria-hidden="true" />
+      <div className="r-fade fixed inset-0 z-40 bg-black/30 md:hidden" aria-hidden="true" />
       <div
         ref={panel}
         role="dialog"
         tabIndex={-1}
         aria-label={label}
-        className={`fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-r-rule bg-r-raised px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-5 text-r-ink shadow-[0_-8px_30px_rgba(0,0,0,0.12)] focus:outline-none md:absolute md:inset-x-auto md:bottom-auto md:top-full md:mt-2 md:w-[320px] md:rounded-xl md:border md:pb-5 md:shadow-[0_10px_40px_rgba(0,0,0,0.12)] ${
+        className={`r-sheet fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-r-rule bg-r-raised px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-5 text-r-ink shadow-[0_-8px_30px_rgba(0,0,0,0.12)] focus:outline-none md:absolute md:inset-x-auto md:bottom-auto md:top-full md:mt-2 md:w-[320px] md:rounded-xl md:border md:pb-5 md:shadow-[0_10px_40px_rgba(0,0,0,0.12)] ${
           align === 'right' ? 'md:right-0' : 'md:left-0'
         }`}
       >

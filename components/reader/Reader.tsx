@@ -288,7 +288,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
         <>
           {!playerClosed && <NowPlaying onClose={() => setPlayerClosed(true)} />}
           <FullPlayer fontTheme={text.face} />
-          <nav aria-label="Devotional actions" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-r-rule bg-r-bg px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+          <nav aria-label="Devotional actions" className="r-material fixed inset-x-0 bottom-0 z-30 flex border-t border-r-rule px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
             {audio.hasAudio && (
               <button type="button" className={`${actionBtn} ${listening ? 'text-r-gold-ink' : ''}`} onClick={audio.isPlaying ? audio.pause : audio.play} aria-pressed={audio.isPlaying}>
                 <ListenGlyph playing={audio.isPlaying} />
@@ -305,7 +305,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
               </Popover>
             </div>
             <button type="button" className={actionBtn} onClick={toggleSaved} aria-pressed={isSaved}>
-              <Bookmark size={22} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} />
+              <Bookmark key={String(isSaved)} size={22} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} className={isSaved ? 'r-bump' : ''} />
               {isSaved ? 'Saved' : 'Save'}
             </button>
             <button type="button" className={actionBtn} onClick={share}>
@@ -318,6 +318,8 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
     >
       <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="px-6 pb-[calc(96px+env(safe-area-inset-bottom))] pt-8 md:px-8 md:pb-16 md:pt-[72px]">
         <article
+          // Keyed by day so the opening lines settle in again on each new devotional.
+          key={devotional.id}
           className="mx-auto"
           // Large sizes get a wider column so lines don't get too short, and
           // numbers move into a gutter instead of hanging off the edge.
@@ -331,10 +333,10 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             </p>
           )}
           <header className="mb-10 md:mb-14">
-            <h1 id="dev-title" className="r-title mb-3 font-r-serif font-medium leading-[1.15] tracking-[-0.015em] text-balance md:leading-[1.12]">
+            <h1 id="dev-title" className="r-title r-rise mb-3 font-r-serif font-medium leading-[1.15] tracking-[-0.015em] text-balance md:leading-[1.12]">
               {devotional.title}
             </h1>
-            <p className="r-meta tnum flex flex-wrap items-center gap-x-3.5 gap-y-1 text-r-ink-2">
+            <p className="r-meta r-rise r-rise-1 tnum flex flex-wrap items-center gap-x-3.5 gap-y-1 text-r-ink-2">
               {devotional.scripture && <span>{passage?.reference || devotional.scripture}</span>}
               <span aria-hidden="true" className="text-r-rule-2">·</span>
               <span>{readingMinutes(devotional)} min read</span>
@@ -347,7 +349,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             </p>
           </header>
 
-          <div className="r-read" data-highlightable>
+          <div className="r-read r-rise r-rise-2" data-highlightable>
             {devotional.scripture && (
               <section aria-labelledby="s-passage">
                 {sectionHead(
@@ -441,7 +443,7 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
             </span>
             <div className="-mr-2.5 hidden gap-0.5 md:flex">
               <button type="button" className={iconButton} onClick={toggleSaved} aria-pressed={isSaved}>
-                <Bookmark size={17} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} /> {isSaved ? 'Saved' : 'Save'}
+                <Bookmark key={String(isSaved)} size={17} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} className={isSaved ? 'r-bump' : ''} /> {isSaved ? 'Saved' : 'Save'}
               </button>
               <button type="button" className={iconButton} onClick={share}>
                 <Share size={17} aria-hidden="true" /> Share

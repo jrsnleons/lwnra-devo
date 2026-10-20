@@ -87,7 +87,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   return (
     <section
       aria-label="Now playing"
-      className="fixed inset-x-2 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-2.5 rounded-xl border border-r-rule bg-r-raised px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:left-1/2 md:w-[min(640px,calc(100%-48px))] md:-translate-x-1/2"
+      className="r-toast fixed inset-x-2 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex flex-col gap-2.5 rounded-xl border border-r-rule bg-r-raised px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.12)] md:inset-x-auto md:bottom-6 md:left-1/2 md:w-[min(640px,calc(100%-48px))] md:-translate-x-1/2"
     >
       {errorMessage ? (
         <div className="flex items-center gap-3">

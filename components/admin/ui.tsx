@@ -6,7 +6,7 @@ import React from 'react';
 type Variant = 'default' | 'primary' | 'ghost' | 'danger';
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-md border font-medium whitespace-nowrap transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-2 rounded-md border font-medium whitespace-nowrap transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
 const variants: Record<Variant, string> = {
   default: 'border-rule-2 bg-surface text-ink hover:bg-white hover:border-[#bfb3a1]',
   primary: 'border-ink bg-ink text-[#fbf8f2] hover:bg-[#3d362e] hover:border-[#3d362e]',

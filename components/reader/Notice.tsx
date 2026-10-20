@@ -30,7 +30,7 @@ export function NoticeProvider({ children }: { children: React.ReactNode }) {
         className="pointer-events-none fixed inset-x-0 bottom-[calc(88px+env(safe-area-inset-bottom))] z-[60] flex justify-center px-4 md:bottom-8"
       >
         {message && (
-          <p key={key} className="max-w-[440px] rounded-lg bg-r-ink px-4 py-2.5 text-center text-[14px] text-r-bg shadow-[0_6px_24px_rgba(0,0,0,0.18)]">
+          <p key={key} className="r-toast max-w-[440px] rounded-lg bg-r-ink px-4 py-2.5 text-center text-[14px] text-r-bg shadow-[0_6px_24px_rgba(0,0,0,0.18)]">
             {message}
           </p>
         )}

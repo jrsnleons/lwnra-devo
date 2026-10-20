@@ -179,7 +179,7 @@ export default async function ArchivePage({
                               <Link
                                 href={`/?id=${encodeURIComponent(d.id)}`}
                                 aria-current={isToday ? 'date' : undefined}
-                                className={`flex h-full flex-col items-center gap-1.5 p-2 text-r-ink no-underline transition-colors hover:bg-r-wash md:items-stretch md:p-2.5 ${isToday ? 'bg-r-now' : ''}`}
+                                className={`r-lift flex h-full flex-col items-center gap-1.5 p-2 text-r-ink no-underline hover:bg-r-wash md:items-stretch md:p-2.5 ${isToday ? 'bg-r-now' : ''}`}
                               >
                                 <span className={`tnum flex items-center gap-1 text-[13px] md:justify-between ${isToday ? 'font-semibold text-r-gold-ink' : 'font-medium text-r-ink-2'}`}>
                                   {day}

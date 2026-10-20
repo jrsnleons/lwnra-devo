@@ -213,6 +213,17 @@ body:has(.admin) { background: var(--color-paper); }
 @keyframes a-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
 .a-grow { transform-origin: bottom; animation: a-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .a-pop { animation: a-pop 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes a-page { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes a-toast { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: none; } }
+.a-page { animation: a-page 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.a-toast { animation: a-toast 360ms cubic-bezier(0.34, 1.3, 0.64, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .a-grow, .a-pop { animation: none; }
+  .a-grow, .a-pop, .a-page, .a-toast { animation: none; }
+}
+
+/* The light/dark switch cross-fades the page. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
