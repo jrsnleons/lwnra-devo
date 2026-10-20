@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Bookmark, Search, Share } from 'lucide-react';
 import { ListenButton } from './Listening';
 import { iconButton } from './ReaderShell';
@@ -12,7 +11,7 @@ export interface RailSection {
 }
 
 /** "On this page": jumps to a part of the devotional and marks the one in view. */
-export function SectionRail({ sections, minutes }: { sections: RailSection[]; minutes: number }) {
+export function SectionRail({ sections }: { sections: RailSection[] }) {
   const [active, setActive] = useState(sections[0]?.id);
 
   useEffect(() => {
@@ -58,42 +57,36 @@ export function SectionRail({ sections, minutes }: { sections: RailSection[]; mi
           );
         })}
       </ul>
-      <p className="tnum pl-4 text-[14px] text-r-ink-2">{minutes} min read</p>
     </nav>
   );
 }
 
-interface Neighbor {
-  id: string;
-  title: string;
-}
-
-/** Listen, save, share and the neighbouring days, kept in reach beside the text. */
+/**
+ * Listen, save, share and look up, kept in reach beside the text. While the
+ * narration is playing, its player takes the Listen button's place so the page
+ * never shows two play buttons.
+ */
 export function ActionRail({
   hasAudio,
+  player,
   isSaved,
   onSave,
   onShare,
   onLookup,
-  older,
-  newer,
-  hrefFor,
 }: {
   hasAudio: boolean;
+  /** The docked player; shown instead of the Listen button when set. */
+  player: React.ReactNode;
   isSaved: boolean;
   onSave: () => void;
   onShare: () => void;
   onLookup: () => void;
-  older: Neighbor | null;
-  newer: Neighbor | null;
-  hrefFor: (id: string) => string;
 }) {
   const row = `${iconButton} w-full justify-start gap-3 px-3 text-[15px]`;
-  const day = 'group flex flex-col gap-0.5 rounded-lg px-3 py-2 text-r-ink no-underline hover:bg-r-wash';
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3">
+      {player ?? (hasAudio && <ListenButton className={`${row} font-medium text-r-gold-ink`} />)}
       <div className="flex flex-col gap-0.5">
-        {hasAudio && <ListenButton className={`${row} font-medium text-r-gold-ink`} />}
         <button type="button" className={row} onClick={onSave} aria-pressed={isSaved}>
           <Bookmark size={18} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} /> {isSaved ? 'Saved' : 'Save for later'}
         </button>
@@ -104,23 +97,6 @@ export function ActionRail({
           <Search size={18} aria-hidden="true" /> Look up a passage
         </button>
       </div>
-      {(older || newer) && (
-        <nav aria-label="Neighbouring days" className="flex flex-col gap-0.5 border-t border-r-rule pt-4">
-          {newer && (
-            <Link href={hrefFor(newer.id)} className={day}>
-              <span className="text-[13px] text-r-ink-2">Next day →</span>
-              <span className="font-r-serif text-[16px] leading-snug group-hover:underline group-hover:underline-offset-4">{newer.title}</span>
-            </Link>
-          )}
-          {older && (
-            <Link href={hrefFor(older.id)} className={day}>
-              <span className="text-[13px] text-r-ink-2">← Previous day</span>
-              <span className="font-r-serif text-[16px] leading-snug group-hover:underline group-hover:underline-offset-4">{older.title}</span>
-            </Link>
-          )}
-          <p className="px-3 pt-2 text-[13px] text-r-ink-2">Tip: the ← and → keys change the day.</p>
-        </nav>
-      )}
     </div>
   );
 }

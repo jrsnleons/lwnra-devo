@@ -95,3 +95,28 @@ export async function clearReferences(keys: string[]): Promise<void> {
     });
   }
 }
+
+/**
+ * Every file in `files` that no database row points at. A row's URL counts for
+ * a key when the URL's path is the key, or ends with "/<key>" (a CDN prefix),
+ * so a file is only called unused when no stored URL could be pointing at it.
+ */
+export async function findUnusedKeys(keys: string[]): Promise<string[]> {
+  const [audio, outros] = await Promise.all([
+    prisma.devotionalAudio.findMany({ select: { audioUrl: true } }),
+    prisma.voicePool.findMany({ where: { outroAudioUrl: { not: null } }, select: { outroAudioUrl: true } }),
+  ]);
+  const used = new Set<string>();
+  for (const url of [...audio.map(a => a.audioUrl), ...outros.map(o => o.outroAudioUrl!)]) {
+    let path: string;
+    try {
+      path = decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '');
+    } catch {
+      path = url;
+    }
+    // Every tail of the path, so "cdn/audio/x.mp3" also marks "audio/x.mp3".
+    const parts = path.split('/');
+    for (let i = 0; i < parts.length; i++) used.add(parts.slice(i).join('/'));
+  }
+  return keys.filter(k => !used.has(k));
+}
