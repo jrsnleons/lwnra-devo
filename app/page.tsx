@@ -5,6 +5,7 @@ import PausedBanner from '@/components/reader/PausedBanner';
 import { readerGate } from '@/lib/readerGate';
 import { getHomePageData } from '@/lib/queries';
 import type { Metadata } from 'next';
+import { ogImagePath } from '@/lib/og';
 
 interface PageProps {
   searchParams: Promise<{ id?: string }>;
@@ -21,13 +22,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     const title = "LWNRA Devotionals";
     const desc = "Daily reflection and devotionals from Living Word NRA";
     
-    const ogSearchParams = new URLSearchParams();
-    ogSearchParams.set('title', 'LWNRA Devotionals');
-    ogSearchParams.set('scripture', 'Daily reflection & devotionals');
-    // Using custom brand colors
-    ogSearchParams.set('textColor', 'f0e8d8');
-    ogSearchParams.set('accentColor', 'c9a96e');
-    const ogImageUrl = `/api/og?${ogSearchParams.toString()}`;
+    const ogImageUrl = ogImagePath();
 
     return {
       title,
@@ -69,15 +64,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     ? `${currentDevotional.content.substring(0, 150)}...` 
     : "Daily reflection and devotionals from Living Word NRA";
   
-  const ogSearchParams = new URLSearchParams();
-  ogSearchParams.set('title', currentDevotional.title);
-  if (currentDevotional.scripture) ogSearchParams.set('scripture', currentDevotional.scripture);
-  const dateFormatted = new Date(currentDevotional.createdTime).toLocaleDateString('en-PH', {
-    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
-  });
-  ogSearchParams.set('date', dateFormatted);
-  
-  const ogImageUrl = `/api/og?${ogSearchParams.toString()}`;
+  const ogImageUrl = ogImagePath(currentDevotional.id);
 
   return {
     title: { absolute: title },
@@ -158,7 +145,7 @@ export default async function HomePage({ searchParams }: PageProps) {
             inLanguage: 'en',
             articleSection: 'Daily devotional',
             keywords: ['devotional', 'Bible reflection', d.scripture].filter(Boolean).join(', '),
-            image: `${siteUrl}/api/og?${new URLSearchParams({ title: d.title, ...(d.scripture ? { scripture: d.scripture } : {}) }).toString()}`,
+            image: `${siteUrl}${ogImagePath(d.id)}`,
             isPartOf: { '@type': 'WebSite', name: 'LWNRA Devotionals', url: siteUrl },
             mainEntityOfPage: { '@type': 'WebPage', '@id': `${siteUrl}/?id=${d.id}` },
             author: { '@type': 'Organization', name: 'Living Word NRA', url: siteUrl },

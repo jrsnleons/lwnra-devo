@@ -11,16 +11,13 @@ import { VerseLookupProvider, useVerseLookup } from './VerseDialog';
 import { useReminder } from './useReminder';
 import { KEYS, readString, write } from './storage';
 import Popover from './Popover';
+import BrandMark from '@/components/BrandMark';
 
 const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
 const Welcome = dynamic(() => import('./Welcome'), { ssr: false });
 
-export function CrossMark({ size = 20 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true">
-      <path d="M11 2v18M5 8h12" stroke="var(--r-gold)" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-    </svg>
-  );
+export function CrossMark({ size = 24 }: { size?: number }) {
+  return <BrandMark size={size} />;
 }
 
 export const iconButton =
@@ -179,7 +176,10 @@ export default function ReaderShell({
         <span className="r-progress" aria-hidden="true" />
         <Link href="/" className="flex flex-1 items-center gap-2.5 rounded-lg px-2 py-2 text-r-ink no-underline md:flex-[1_1_200px] md:px-0" aria-label="Living Word NRA, today’s devotional">
           <CrossMark />
-          <span className="hidden font-r-serif text-[18px] font-medium md:inline">Living Word NRA</span>
+          <span className="hidden items-baseline gap-2.5 md:flex">
+            <span className="font-r-serif text-[18px] font-medium tracking-[-0.005em]">Living Word NRA</span>
+            <span className="hidden font-r-serif text-[15px] tracking-[0.08em] text-r-gold-ink [font-variant-caps:all-small-caps] xl:inline">Devotionals</span>
+          </span>
         </Link>
         <div className="hidden md:block">{center}</div>
         <div className="md:hidden">{phoneCenter}</div>

@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { ToastProvider } from './Toast';
+import BrandMark from '@/components/BrandMark';
 
 interface NavItem {
   href: string;
@@ -38,12 +39,8 @@ function isActive(pathname: string, item: NavItem): boolean {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-function CrossMark({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true">
-      <path d="M11 2v18M5 8h12" stroke="#c9a96e" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-    </svg>
-  );
+function CrossMark({ size = 24 }: { size?: number }) {
+  return <BrandMark size={size} color="#c9a96e" />;
 }
 
 async function signOut() {
@@ -158,7 +155,7 @@ export default function AdminShell({
           {/* Phone top bar */}
           <header className="sticky top-0 z-30 flex items-center justify-between bg-side py-1.5 pl-4 pr-1.5 text-side-ink lg:hidden">
             <Link href="/admin" className="flex items-center gap-2.5 text-side-ink no-underline">
-              <CrossMark size={20} />
+              <CrossMark size={22} />
               <span className="font-reading text-[16px] font-medium">LWNRA</span>
             </Link>
             <Link

@@ -10,10 +10,12 @@ import type { AudioSettings, WordHighlightStyle } from './AudioPlayerProvider';
 
 interface FullPlayerProps {
   fontTheme?: 'serif' | 'sans';
+  /** The reader's text size; the read-along text follows it. */
+  textSize?: number;
   onVisibilityChange?: (open: boolean) => void;
 }
 
-export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: FullPlayerProps) {
+export default function FullPlayer({ fontTheme = 'serif', textSize, onVisibilityChange }: FullPlayerProps) {
   const {
     isPlaying,
     currentSectionIndex,
@@ -38,6 +40,14 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
   } = useAudioPlayer();
 
   const [showSettings, setShowSettings] = useState(false);
+  const pillsRef = useRef<HTMLDivElement>(null);
+
+  // Keep the current part's tab in view as the narration moves on.
+  useEffect(() => {
+    if (!isFullPlayerOpen) return;
+    const pill = pillsRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    pill?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [currentSectionIndex, isFullPlayerOpen]);
 
   const [isVisible, setIsVisible] = useState(false);
 
@@ -107,10 +117,8 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
     e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
-  const sectionPills = ['INTRO', 'SCRIPTURE', 'REFLECTION', 'EXPOSITION', 'PRAYER', 'OUTRO'].map(name => ({
-    name,
-    label: SECTION_LABELS[name],
-  }));
+  // One tab per part this narration actually has, in playing order.
+  const sectionPills = sections.map((sec, idx) => ({ idx, label: SECTION_LABELS[sec.section] ?? sec.section }));
 
   // Colors come from the reader's tokens (app/reader.css), which switch with
   // the `.dark` class on <html> like the rest of the reading site.
@@ -182,26 +190,32 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
 
       {/* Section navigation tabs — right-edge fade hints at horizontal overflow */}
       <div className="relative border-b border-r-line">
-        <div className="py-3.5 px-4 overflow-x-auto scrollbar-none flex justify-start gap-2">
-          {sectionPills.map((pill, idx) => {
-            const matchingData = sections.find((s) => s.section === pill.name);
-            const isAvailable = !!matchingData;
-            const isActive = idx === currentSectionIndex;
-
+        <div ref={pillsRef} className="py-3.5 px-4 overflow-x-auto scrollbar-none flex justify-start gap-2">
+          {sectionPills.map(pill => {
+            const isActive = pill.idx === currentSectionIndex;
+            const isPast = pill.idx < currentSectionIndex;
             return (
               <button
-                key={pill.name}
-                disabled={!isAvailable}
-                onClick={() => setSection(idx)}
-                className={`px-3 py-2 rounded-lg text-[14px] font-medium whitespace-nowrap transition-all border border-solid cursor-pointer ${
+                key={pill.idx}
+                onClick={() => setSection(pill.idx)}
+                aria-current={isActive ? 'true' : undefined}
+                className={`relative px-3 py-2 rounded-lg text-[14px] font-medium whitespace-nowrap transition-all border border-solid cursor-pointer overflow-hidden ${
                   isActive
-                    ? 'bg-r-ink text-r-bg border-transparent'
-                    : isAvailable
-                    ? 'bg-r-raised text-r-ink border-r-line hover:border-r-line-2'
-                    : 'bg-transparent text-r-ink-2 border-transparent opacity-20 cursor-not-allowed'
+                    ? 'bg-r-gold text-r-on-gold border-transparent'
+                    : isPast
+                    ? 'bg-transparent text-r-ink-2 border-r-line hover:text-r-ink'
+                    : 'bg-r-raised text-r-ink border-r-line hover:border-r-line-2'
                 }`}
               >
                 {pill.label}
+                {/* How far through this part the voice is. */}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-r-on-gold/30"
+                    style={{ transform: `scaleX(${Math.min(1, livePct / 100)})` }}
+                  />
+                )}
               </button>
             );
           })}
@@ -217,6 +231,7 @@ export default function FullPlayer({ fontTheme = 'serif', onVisibilityChange }: 
           currentSentenceIndex={currentSentenceIndex}
           currentTime={currentTime}
           onSentenceClick={(time) => seek(time)}
+          textSize={textSize}
         />
       </div>
 

@@ -141,11 +141,42 @@ body:has(.reader) { background: var(--r-bg); }
   cursor: pointer;
 }
 
-/* The paragraph the narration is reading. */
+/* The paragraph the narration is reading. Where the browser can mark text
+   without changing the page (CSS Custom Highlight API), the sentence being
+   read gets the marker instead and the paragraph only a hairline in the
+   margin; elsewhere the whole paragraph is tinted. */
+.reader [data-block] {
+  border-radius: 2px;
+  transition: background-color 500ms ease, box-shadow 500ms ease;
+}
 .reader [data-now="true"] {
   background: var(--r-now);
   box-shadow: 0 0 0 10px var(--r-now);
-  border-radius: 2px;
+}
+@supports selector(::highlight(a)) {
+  .reader [data-now="true"] { background: transparent; box-shadow: none; }
+  .reader [data-block]:not(.r-hang) { position: relative; }
+  .reader [data-now="true"]::before {
+    content: '';
+    position: absolute;
+    left: -16px;
+    top: 0.3em;
+    bottom: 0.3em;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--r-gold);
+    animation: r-fade 400ms ease-out both;
+  }
+  @media (min-width: 768px) {
+    /* Clear the verse and question numbers hanging in the margin. */
+    .reader article:not([data-large]) .r-hang[data-now="true"]::before { left: -2.9em; }
+  }
+}
+::highlight(r-now-sentence) {
+  background-color: var(--r-now);
+  color: var(--r-ink);
+  text-decoration: underline 1.5px var(--r-gold);
+  text-underline-offset: 0.28em;
 }
 
 /* Seek bar: gold up to the playhead (--p), the rule colour after it. */

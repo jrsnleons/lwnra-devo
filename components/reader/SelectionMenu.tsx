@@ -1,17 +1,26 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Copy, Highlighter } from 'lucide-react';
+import { Copy, Highlighter, Share } from 'lucide-react';
 import { useNotice } from './Notice';
 
 /**
- * Appears beside selected devotional text with Highlight and Copy. It sits
+ * Appears beside selected devotional text with Highlight, Share and Copy. It sits
  * below the selection on touch screens, where the system's own menu takes the
  * space above.
  */
-export default function SelectionMenu({ onHighlight, title }: { onHighlight: (text: string) => void; title: string }) {
+export default function SelectionMenu({
+  onHighlight,
+  onShare,
+  title,
+}: {
+  onHighlight: (text: string) => void;
+  /** `from` and `to` are the data-block ids ("SCRIPTURE:2") where the selection starts and ends. */
+  onShare?: (text: string, from?: string, to?: string) => void;
+  title: string;
+}) {
   const notify = useNotice();
-  const [sel, setSel] = useState<{ text: string; top: number; left: number } | null>(null);
+  const [sel, setSel] = useState<{ text: string; top: number; left: number; from?: string; to?: string } | null>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -25,10 +34,11 @@ export default function SelectionMenu({ onHighlight, title }: { onHighlight: (te
       if (!anchor?.closest('[data-highlightable]')) return setSel(null);
       const rect = s.getRangeAt(0).getBoundingClientRect();
       if (!rect.width && !rect.height) return;
-      const left = Math.min(Math.max(rect.left + rect.width / 2, 110), window.innerWidth - 110);
+      const block = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('[data-block]')?.dataset.block;
+      const left = Math.min(Math.max(rect.left + rect.width / 2, 160), window.innerWidth - 160);
       const above = rect.top - 56;
       const top = coarse || above < 12 ? rect.bottom + 14 : above;
-      setSel({ text, top, left });
+      setSel({ text, top, left, from: block(s.anchorNode), to: block(s.focusNode) });
     };
 
     const onChange = () => {
@@ -80,6 +90,21 @@ export default function SelectionMenu({ onHighlight, title }: { onHighlight: (te
         <Highlighter size={16} aria-hidden="true" /> Highlight
       </button>
       <span className="w-px bg-white/15" aria-hidden="true" />
+      {onShare && (
+        <>
+          <button
+            type="button"
+            className={btn}
+            onClick={() => {
+              onShare(sel.text, sel.from, sel.to);
+              clear();
+            }}
+          >
+            <Share size={16} aria-hidden="true" /> Share
+          </button>
+          <span className="w-px bg-white/15" aria-hidden="true" />
+        </>
+      )}
       <button
         type="button"
         className={btn}
