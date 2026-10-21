@@ -78,6 +78,8 @@ model AudioGenerationLog {
   charactersUsed  Int      @default(0)
   durationSeconds Float?   // Audio duration produced
   errorMessage    String?
+  modelId         String?  // ElevenLabs model the run used; null on rows from before usage tracking
+  apiKeyLabel     String?  // Masked tag of the ElevenLabs API key ("…a1b2"), never the key itself
   createdAt       DateTime @default(now())
 
   @@index([createdAt])

@@ -6,11 +6,13 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { creditsFor, ensureUsageColumns } from '@/lib/services/audioUsage';
 
 export async function GET(req: NextRequest) {
   const limit = Number(req.nextUrl.searchParams.get('limit') || '50');
 
   try {
+    await ensureUsageColumns();
     const logs = await prisma.audioGenerationLog.findMany({
       take: limit,
       orderBy: { createdAt: 'desc' },
@@ -61,6 +63,9 @@ export async function GET(req: NextRequest) {
         section: l.section,
         status: l.status,
         charactersUsed: l.charactersUsed,
+        modelId: l.modelId,
+        apiKeyLabel: l.apiKeyLabel,
+        credits: creditsFor(l.modelId, l.charactersUsed),
         durationSeconds: l.durationSeconds,
         errorMessage: l.errorMessage,
         createdAt: l.createdAt.toISOString(),

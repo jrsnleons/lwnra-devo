@@ -17,6 +17,7 @@ import { uploadAudio, deleteDevotionalAudio } from './r2Storage';
 import { pickRandomVoice, getOutroCache, cacheOutro, getVoiceByElevenLabsId } from './voicePool';
 import { getNarrationDefaults } from './narrationSettings';
 import { modelName } from './ttsModels';
+import { apiKeyLabel, ensureUsageColumns } from './audioUsage';
 import { sendDiscordAlert, DISCORD_RED, DISCORD_GREEN } from './discord';
 import type { SentenceTimestamp } from './elevenlabs';
 
@@ -282,24 +283,28 @@ export async function generateDevotionalAudio(
   });
 
   // 7. Log generation
-  await prisma.audioGenerationLog
-    .create({
-      data: {
-        devotionalId,
-        voiceId: voice.voiceId,
-        voiceName: voice.name,
-        status: overallStatus === 'SUCCESS' ? 'SUCCESS' : 'FAILED',
-        charactersUsed: totalCharacters,
-        durationSeconds: results.reduce((sum, r) => sum + r.duration, 0),
-        errorMessage:
-          failedCount > 0
-            ? results
-                .filter((r) => r.status === 'FAILED')
-                .map((r) => `${r.section}: ${r.error}`)
-                .join('; ')
-            : null,
-      },
-    })
+  await ensureUsageColumns()
+    .then(() =>
+      prisma.audioGenerationLog.create({
+        data: {
+          devotionalId,
+          voiceId: voice.voiceId,
+          voiceName: voice.name,
+          status: overallStatus === 'SUCCESS' ? 'SUCCESS' : 'FAILED',
+          charactersUsed: totalCharacters,
+          modelId,
+          apiKeyLabel: apiKeyLabel(),
+          durationSeconds: results.reduce((sum, r) => sum + r.duration, 0),
+          errorMessage:
+            failedCount > 0
+              ? results
+                  .filter((r) => r.status === 'FAILED')
+                  .map((r) => `${r.section}: ${r.error}`)
+                  .join('; ')
+              : null,
+        },
+      })
+    )
     .catch((err: unknown) => console.error('Failed to log audio generation:', err));
 
   // 8. Discord alert on failure
