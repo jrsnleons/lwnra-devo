@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { getBibleSettings } from '@/lib/services/translationSettings';
 import { addDays, manilaDayKey, manilaDayStart, mondayOf } from '@/lib/format/manila';
 import {
   audioState,
@@ -51,7 +52,7 @@ type SummaryRow = {
   scriptureVerses: { translation: string }[];
 };
 
-function toSummary(row: SummaryRow, now: number): DevotionalSummary {
+function toSummary(row: SummaryRow, now: number, expected: string[]): DevotionalSummary {
   const ready = row.audioSections.filter(s => s.status === 'READY');
   return {
     id: row.id,
@@ -65,7 +66,7 @@ function toSummary(row: SummaryRow, now: number): DevotionalSummary {
     audioSeconds: ready.reduce((sum, s) => sum + (s.audioDuration || 0), 0),
     audioReadySections: ready.length,
     audioTotalSections: row.audioSections.length,
-    missing: missingTranslations(row.scriptureVerses.map(v => v.translation)),
+    missing: missingTranslations(row.scriptureVerses.map(v => v.translation), expected),
   };
 }
 
@@ -112,7 +113,7 @@ export async function getTodayData(now = Date.now()): Promise<TodayData> {
   // Look a week ahead from today as well, so Sunday's view still warns about Monday.
   const lookaheadEnd = addDays(todayKey, 7) > addDays(monday, 7) ? addDays(todayKey, 7) : addDays(monday, 7);
 
-  const [rows, recentProblems, meta, lastSync, pushes, totalDevotionals] = await Promise.all([
+  const [rows, recentProblems, meta, lastSync, pushes, totalDevotionals, bible] = await Promise.all([
     prisma.devotional.findMany({
       where: { createdTime: { gte: manilaDayStart(monday), lt: manilaDayStart(lookaheadEnd) } },
       select: summarySelect,
@@ -134,9 +135,10 @@ export async function getTodayData(now = Date.now()): Promise<TodayData> {
     prisma.cronLog.findFirst({ orderBy: { triggeredAt: 'desc' } }),
     prisma.pushCampaign.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
     prisma.devotional.count(),
+    getBibleSettings(),
   ]);
 
-  const summaries = rows.map(r => toSummary(r, now));
+  const summaries = rows.map(r => toSummary(r, now, bible.translations));
   const byDay = new Map<string, DevotionalSummary>();
   for (const s of summaries) if (!byDay.has(s.dayKey)) byDay.set(s.dayKey, s);
 
@@ -251,6 +253,8 @@ export const PAGE_SIZE = 25;
 
 export interface DevotionalsPage {
   rows: DevotionalSummary[];
+  /** The translations the site offers, for the "all there" label. */
+  translations: string[];
   total: number;
   page: number;
   pageCount: number;
@@ -275,12 +279,15 @@ export async function getDevotionalsPage(
 
   // Status needs the audio and translation rollups, so classify a light
   // projection of the matching rows and page through the ids.
-  const light = await prisma.devotional.findMany({
-    where,
-    select: summarySelect,
-    orderBy: { createdTime: 'desc' },
-  });
-  const all = light.map(r => toSummary(r, now));
+  const [light, bible] = await Promise.all([
+    prisma.devotional.findMany({
+      where,
+      select: summarySelect,
+      orderBy: { createdTime: 'desc' },
+    }),
+    getBibleSettings(),
+  ]);
+  const all = light.map(r => toSummary(r, now, bible.translations));
   const scheduled = all.filter(s => s.state === 'scheduled');
   const attention = all.filter(s => needsAttention(s, todayKey));
   const chosen = filter === 'scheduled' ? scheduled : filter === 'attention' ? attention : all;
@@ -292,6 +299,7 @@ export async function getDevotionalsPage(
   const safePage = Math.min(Math.max(1, page), pageCount);
   return {
     rows: chosen.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    translations: bible.translations,
     total: chosen.length,
     page: safePage,
     pageCount,
@@ -355,15 +363,18 @@ export interface SystemData {
   tokenDays: number | null;
   webhookHint: string | null;
   missingVersesCount: number;
+  /** What the Bible text section needs to show. */
+  bible: { translations: string[]; provider: string };
   logs: { id: string; status: string; triggeredAt: string; postsSynced: number; errorMessage: string | null }[];
   successCount: number;
 }
 
 export async function getSystemData(now = Date.now()): Promise<SystemData> {
-  const [meta, logs, verseCounts] = await Promise.all([
+  const [meta, logs, verseCounts, bible] = await Promise.all([
     getMeta(['FB_TOKEN_CREATED_AT', 'DISCORD_WEBHOOK_URL']),
     prisma.cronLog.findMany({ orderBy: { triggeredAt: 'desc' }, take: 60 }),
-    prisma.devotional.findMany({ select: { _count: { select: { scriptureVerses: true } } } }),
+    prisma.devotional.findMany({ select: { scriptureVerses: { select: { translation: true } } } }),
+    getBibleSettings(),
   ]);
   const webhook = meta.DISCORD_WEBHOOK_URL || '';
   return {
@@ -371,7 +382,8 @@ export async function getSystemData(now = Date.now()): Promise<SystemData> {
     tokenDays: tokenDaysLeft(meta.FB_TOKEN_CREATED_AT, now),
     // Never send the webhook URL itself to the browser: it is a write credential.
     webhookHint: webhook ? webhook.slice(-4) : null,
-    missingVersesCount: verseCounts.filter(v => v._count.scriptureVerses < 3).length,
+    missingVersesCount: verseCounts.filter(v => missingTranslations(v.scriptureVerses.map(s => s.translation), bible.translations).length > 0).length,
+    bible,
     logs: logs.map(l => ({
       id: l.id,
       status: l.status,

@@ -1,6 +1,8 @@
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { prisma } from './db';
+import { DEFAULT_TRANSLATIONS } from './translations';
+import { getBibleSettings } from './services/translationSettings';
 
 // Tag used to invalidate all cached homepage reads. Call revalidateTag(DEVOTIONALS_TAG)
 // from any write path (create / edit / delete / scrape) for an immediate refresh.
@@ -65,6 +67,8 @@ export interface HomePageData {
   announcementActive: boolean;
   announcementText: string;
   scriptureTranslations: { translation: string; reference: string; verseText: string }[];
+  /** The translations the admin offers, in order. */
+  translationOrder: string[];
 }
 
 // Live means not scheduled, or scheduled for a time that has passed.
@@ -101,11 +105,12 @@ const getHomePageDataCached = unstable_cache(
         announcementActive: false,
         announcementText: '',
         scriptureTranslations: [],
+        translationOrder: DEFAULT_TRANSLATIONS,
       };
     }
 
     const select = { id: true, title: true, createdTime: true } as const;
-    const [olderDev, newerDev, systemMetas, scriptureVerses] = await Promise.all([
+    const [olderDev, newerDev, systemMetas, scriptureVerses, bible] = await Promise.all([
       prisma.devotional.findFirst({
         where: { createdTime: { lt: currentDevotional.createdTime }, ...live() },
         orderBy: { createdTime: 'desc' },
@@ -124,6 +129,7 @@ const getHomePageDataCached = unstable_cache(
         where: { devotionalId: currentDevotional.id },
         select: { translation: true, reference: true, verseText: true },
       }),
+      getBibleSettings(),
     ]);
 
     return {
@@ -134,6 +140,7 @@ const getHomePageDataCached = unstable_cache(
       announcementActive: systemMetas.find((m) => m.key === 'ANNOUNCEMENT_ACTIVE')?.value === 'true',
       announcementText: systemMetas.find((m) => m.key === 'ANNOUNCEMENT_TEXT')?.value || '',
       scriptureTranslations: scriptureVerses,
+      translationOrder: bible.translations,
     };
   },
   ['home-page-data'],

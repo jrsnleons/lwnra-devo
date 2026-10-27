@@ -113,7 +113,7 @@ export default async function HomePage({ searchParams }: PageProps) {
   // An admin can open a scheduled devotional before it goes live.
   const preview = !!id && gate.isAdmin;
 
-  const { currentDevotional, older, newer, announcementActive, announcementText, scriptureTranslations } = await getHomePageData(id, preview);
+  const { currentDevotional, older, newer, announcementActive, announcementText, scriptureTranslations, translationOrder } = await getHomePageData(id, preview);
 
   if (!currentDevotional) {
     return (
@@ -170,6 +170,7 @@ export default async function HomePage({ searchParams }: PageProps) {
         }}
         scheduledFor={isFuture(d.publishAt) ? d.publishAt! : undefined}
         translations={scriptureTranslations}
+        translationOrder={translationOrder}
         older={older}
         newer={newer}
         announcement={announcementActive && announcementText ? announcementText : undefined}

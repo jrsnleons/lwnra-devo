@@ -5,8 +5,10 @@ import { FetchFromFacebookButton } from '@/components/admin/actions';
 import { EmptyState, PageHeader, SectionTitle, Tag } from '@/components/admin/ui';
 import Connections from '@/components/admin/system/Connections';
 import ParserTester from '@/components/admin/system/ParserTester';
+import Translations from '@/components/admin/system/Translations';
 import PauseSite from '@/components/admin/system/PauseSite';
 import { getMaintenance } from '@/lib/services/siteStatus';
+import type { ProviderId } from '@/lib/translations';
 
 export const metadata = { title: 'System' };
 
@@ -36,6 +38,11 @@ export default async function SystemPage() {
           webhookHint={data.webhookHint}
           missingVersesCount={data.missingVersesCount}
         />
+      </section>
+
+      <section id="bible" aria-labelledby="bible-h" className="flex scroll-mt-6 flex-col gap-3.5">
+        <SectionTitle id="bible-h">Bible translations</SectionTitle>
+        <Translations translations={data.bible.translations} provider={data.bible.provider as ProviderId} />
       </section>
 
       <section id="sync" aria-labelledby="sync-h" className="flex scroll-mt-6 flex-col gap-3.5">

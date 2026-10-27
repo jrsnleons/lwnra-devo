@@ -1,7 +1,7 @@
 // Plain-language status rules for the admin. Pure: the clock is always passed
 // in, so every rule here is deterministic and testable.
 
-export const TRANSLATIONS = ['ESV', 'NIV', 'NLT'] as const;
+import { DEFAULT_TRANSLATIONS } from '../translations';
 
 /** Facebook long-lived page tokens last 60 days from when they were saved. */
 export const FB_TOKEN_LIFETIME_DAYS = 60;
@@ -30,10 +30,10 @@ export function audioState(audioStatus: string | null | undefined): AudioState {
   }
 }
 
-/** Translations from ESV/NIV/NLT that have no stored text. */
-export function missingTranslations(present: string[]): string[] {
+/** Translations the site offers (the defaults unless the admin changed them) that have no stored text. */
+export function missingTranslations(present: string[], expected: readonly string[] = DEFAULT_TRANSLATIONS): string[] {
   const have = new Set(present.map(t => t.toUpperCase()));
-  return TRANSLATIONS.filter(t => !have.has(t));
+  return expected.filter(t => !have.has(t));
 }
 
 /**

@@ -5,9 +5,9 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Bookmark, Loader2, Search, X } from 'lucide-react';
 import { DEFAULT_SIZE_INDEX, KEYS, TEXT_SIZES, readString, useSavedVerses } from './storage';
 import { useNotice } from './Notice';
+import { DEFAULT_TRANSLATIONS } from '@/lib/translations';
 
-export const TRANSLATIONS = ['ESV', 'NIV', 'NLT'] as const;
-export type Translation = (typeof TRANSLATIONS)[number];
+export type Translation = string;
 
 type Open = (reference?: string, context?: string) => void;
 const LookupContext = createContext<Open>(() => {});
@@ -25,7 +25,10 @@ interface Result {
 export function VerseLookupProvider({ children }: { children: React.ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
-  const [translation, setTranslation] = useState<Translation>('ESV');
+  // The admin chooses these; the defaults hold until the list arrives.
+  const [choices, setChoices] = useState<string[]>(DEFAULT_TRANSLATIONS);
+  const choicesRef = useRef<string[]>(DEFAULT_TRANSLATIONS);
+  const [translation, setTranslation] = useState<Translation>(DEFAULT_TRANSLATIONS[0]);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -60,7 +63,7 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
   const open: Open = useCallback(
     (reference, ctx = '') => {
       const saved = readString('lwnra_preferred_translation');
-      const t = (TRANSLATIONS as readonly string[]).includes(saved || '') ? (saved as Translation) : 'ESV';
+      const t = saved && choicesRef.current.includes(saved) ? saved : choicesRef.current[0];
       setTranslation(t);
       setContext(ctx);
       setSize(TEXT_SIZES[Number(readString(KEYS.size))] ?? TEXT_SIZES[DEFAULT_SIZE_INDEX]);
@@ -72,6 +75,18 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
     },
     [lookUp]
   );
+
+  useEffect(() => {
+    fetch('/api/translations')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (Array.isArray(data?.translations) && data.translations.length > 0) {
+          choicesRef.current = data.translations;
+          setChoices(data.translations);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const d = dialog.current;
@@ -141,7 +156,7 @@ export function VerseLookupProvider({ children }: { children: React.ReactNode })
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div role="group" aria-label="Translation" className="flex gap-0.5">
-                {TRANSLATIONS.map(t => (
+                {choices.map(t => (
                   <button
                     key={t}
                     type="button"

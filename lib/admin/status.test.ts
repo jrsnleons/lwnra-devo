@@ -34,6 +34,7 @@ describe('missingTranslations', () => {
   it('lists the translations that have no text', () => {
     expect(missingTranslations(['ESV', 'niv'])).toEqual(['NLT']);
     expect(missingTranslations([])).toEqual(['ESV', 'NIV', 'NLT']);
+    expect(missingTranslations(['esv', 'KJV'], ['ESV', 'KJV', 'NKJV'])).toEqual(['NKJV']);
   });
 });
 

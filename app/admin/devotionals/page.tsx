@@ -123,7 +123,7 @@ export default async function DevotionalsPage({
                   <td className="order-3 md:px-4 md:py-3"><StateTag state={d.state} /></td>
                   <td className="order-4 text-[14px] md:px-4 md:py-3">
                     {d.missing.length === 0 ? (
-                      <span className="text-ink-2">ESV, NIV, NLT</span>
+                      <span className="text-ink-2">{data.translations.join(', ')}</span>
                     ) : (
                       <span className="font-medium text-attn">{d.missing.join(', ')} missing</span>
                     )}

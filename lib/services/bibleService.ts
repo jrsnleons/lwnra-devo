@@ -1,11 +1,13 @@
 import { prisma } from '../db';
+import type { ProviderId } from '../translations';
+import { getBibleSettings } from './translationSettings';
 
-// Bolls.life API - Free Bible API with no auth required
+// Both providers are free and need no auth. Which one is used, and which
+// translations are fetched, is chosen in the admin (System > Bible text).
 const BOLLS_BASE_URL = 'https://bolls.life';
+const GETBIBLE_BASE_URL = 'https://api.getbible.net/v2';
 
-// Supported translations
-export const TRANSLATIONS = ['ESV', 'NIV', 'NLT'] as const;
-export type Translation = typeof TRANSLATIONS[number];
+export type Translation = string;
 
 // Canonical book name to Bolls.life book ID mapping (1-66)
 const BOOK_MAP: Record<string, number> = {
@@ -105,16 +107,30 @@ export function parseScriptureReference(reference: string): {
   return { bookId, chapter, startVerse, endVerse };
 }
 
-interface BollsVerse {
-  pk: number;
+interface ChapterVerse {
   verse: number;
   text: string;
-  chapter: number;
-  book: number;
 }
 
-// Resilience knobs for the single upstream (bolls.life). The cron + CMS fetch
-// paths are the only place a bolls outage actually bites — already-cached verses
+/** The URL for one chapter and how to read the provider's reply. */
+function chapterRequest(provider: ProviderId, translation: string, bookId: number, chapter: number): {
+  url: string;
+  read: (json: any) => ChapterVerse[];
+} {
+  if (provider === 'getbible') {
+    return {
+      url: `${GETBIBLE_BASE_URL}/${translation.toLowerCase()}/${bookId}/${chapter}.json`,
+      read: json => (Array.isArray(json?.verses) ? json.verses : []),
+    };
+  }
+  return {
+    url: `${BOLLS_BASE_URL}/get-chapter/${translation}/${bookId}/${chapter}/`,
+    read: json => (Array.isArray(json) ? json : []),
+  };
+}
+
+// Resilience knobs for the upstream provider. The cron + CMS fetch
+// paths are the only place an outage actually bites — already-cached verses
 // are served from our own DB. So we (1) retry transient failures with backoff
 // and a hard timeout, and (2) fall back to last-known-good text we already
 // stored for the same passage on the failure path (see findLastKnownGood).
@@ -124,20 +140,21 @@ const RETRY_BASE_DELAY_MS = 600;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A bolls.life failure that is worth retrying (network/timeout/5xx/429). */
+/** A provider failure that is worth retrying (network/timeout/5xx/429). */
 class RetryableBollsError extends Error {}
 
 /**
- * Fetch a chapter from Bolls.life with a per-attempt timeout and exponential
+ * Fetch a chapter from the chosen provider with a per-attempt timeout and exponential
  * backoff on transient failures. 4xx responses (other than 429) are treated as
  * permanent — retrying a 404 for a nonexistent passage just wastes time.
  */
 async function fetchChapterFromBolls(
+  provider: ProviderId,
   translation: string,
   bookId: number,
   chapter: number
-): Promise<BollsVerse[]> {
-  const url = `${BOLLS_BASE_URL}/get-chapter/${translation}/${bookId}/${chapter}/`;
+): Promise<ChapterVerse[]> {
+  const { url, read } = chapterRequest(provider, translation, bookId, chapter);
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -150,7 +167,7 @@ async function fetchChapterFromBolls(
       });
 
       if (!response.ok) {
-        const msg = `Bolls.life API error: ${response.status} for ${translation} ${bookId}:${chapter}`;
+        const msg = `${provider} API error: ${response.status} for ${translation} ${bookId}:${chapter}`;
         // 5xx and 429 are transient; other 4xx are permanent.
         if (response.status >= 500 || response.status === 429) {
           throw new RetryableBollsError(msg);
@@ -158,7 +175,7 @@ async function fetchChapterFromBolls(
         throw new Error(msg);
       }
 
-      return await response.json();
+      return read(await response.json());
     } catch (err) {
       lastError = err;
       // AbortError (timeout) and network TypeErrors are retryable; an explicit
@@ -171,7 +188,7 @@ async function fetchChapterFromBolls(
       if (!retryable || attempt === MAX_ATTEMPTS) {
         if (err instanceof Error && err.name === 'AbortError') {
           throw new Error(
-            `Bolls.life request timed out after ${FETCH_TIMEOUT_MS}ms for ${translation} ${bookId}:${chapter}`
+            `${provider} request timed out after ${FETCH_TIMEOUT_MS}ms for ${translation} ${bookId}:${chapter}`
           );
         }
         throw err;
@@ -185,20 +202,23 @@ async function fetchChapterFromBolls(
   }
 
   // Unreachable (loop either returns or throws), but satisfies the type checker.
-  throw lastError instanceof Error ? lastError : new Error('Bolls.life fetch failed');
+  throw lastError instanceof Error ? lastError : new Error(`${provider} fetch failed`);
 }
 
 /**
- * Fetch a specific verse range from Bolls.life and return formatted text
+ * Fetch a specific verse range and return formatted text. Uses the provider
+ * chosen in the admin unless one is passed (the admin's "test" does).
  */
 export async function fetchVerses(
   translation: Translation,
   bookId: number,
   chapter: number,
   startVerse: number,
-  endVerse: number
+  endVerse: number,
+  provider?: ProviderId
 ): Promise<string> {
-  const chapterData = await fetchChapterFromBolls(translation, bookId, chapter);
+  const chosen = provider ?? (await getBibleSettings()).provider;
+  const chapterData = await fetchChapterFromBolls(chosen, translation, bookId, chapter);
 
   const filteredVerses = chapterData.filter(
     v => v.verse >= startVerse && v.verse <= endVerse
@@ -253,8 +273,9 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
   result.parsed = true;
 
   const { bookId, chapter, startVerse, endVerse } = parsed;
+  const { translations, provider } = await getBibleSettings();
 
-  for (const translation of TRANSLATIONS) {
+  for (const translation of translations) {
     try {
       // Check if already cached
       const existing = await prisma.scriptureVerse.findUnique({
@@ -271,7 +292,7 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
         continue;
       }
 
-      const verseText = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
+      const verseText = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, provider);
 
       await prisma.scriptureVerse.upsert({
         where: {
@@ -319,12 +340,13 @@ export async function fetchScriptureTranslations(reference: string): Promise<{
   }
 
   const { bookId, chapter, startVerse, endVerse } = parsed;
+  const { translations, provider } = await getBibleSettings();
   const verses: Partial<Record<Translation, string>> = {};
   const errors: Partial<Record<Translation, string>> = {};
 
-  for (const translation of TRANSLATIONS) {
+  for (const translation of translations) {
     try {
-      verses[translation] = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
+      verses[translation] = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, provider);
     } catch (error: any) {
       errors[translation] = error.message;
     }
