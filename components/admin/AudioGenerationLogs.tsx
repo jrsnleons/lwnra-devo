@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { History, Activity, AlertCircle, Loader2, Gauge, ChevronDown } from 'lucide-react';
 import { formatScheduleStamp } from '@/lib/format/date';
+import { modelName } from '@/lib/services/ttsModels';
 
 interface LogEntry {
   id: string;
@@ -10,6 +11,9 @@ interface LogEntry {
   voiceName: string;
   status: 'SUCCESS' | 'FAILED';
   charactersUsed: number;
+  credits: number;
+  modelId: string | null;
+  apiKeyLabel: string | null;
   durationSeconds: number | null;
   errorMessage: string | null;
   createdAt: string;
@@ -134,7 +138,9 @@ export default function AudioGenerationLogs() {
                   <th className="py-3 px-4 font-semibold">Devotional ID</th>
                   <th className="py-3 px-4 font-semibold">Voice</th>
                   <th className="py-3 px-4 font-semibold text-center">Status</th>
-                  <th className="py-3 px-4 font-semibold text-center">Characters</th>
+                  <th className="py-3 px-4 font-semibold">Model · key</th>
+                  <th className="py-3 px-4 font-semibold text-right">Characters</th>
+                  <th className="py-3 px-4 font-semibold text-right">Credits</th>
                   <th className="py-3 px-4 font-semibold text-right">Duration</th>
                 </tr>
               </thead>
@@ -173,8 +179,16 @@ export default function AudioGenerationLogs() {
                             </button>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-center font-mono">
+                        <td className="py-3 px-4 text-ink-2">
+                          {log.modelId ? modelName(log.modelId) : 'Unknown model'}
+                          <span className="font-mono"> · {log.apiKeyLabel ?? '—'}</span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono">
                           {log.charactersUsed.toLocaleString()}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono">
+                          {Math.round(log.credits).toLocaleString()}
+                          {!log.modelId && <span className="text-ink-2" title="Model wasn't recorded, so this assumes one credit per character"> *</span>}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-ink">
                           {formatDuration(log.durationSeconds)}
@@ -184,7 +198,7 @@ export default function AudioGenerationLogs() {
                       {/* Collapsible Error Message Row */}
                       {log.status === 'FAILED' && isExpanded && (
                         <tr className="bg-bad-wash">
-                          <td colSpan={6} className="px-4 py-2.5 border-b border-rule">
+                          <td colSpan={8} className="px-4 py-2.5 border-b border-rule">
                             <div className="flex items-start gap-2 bg-bad-wash border border-[#ecc2bd] rounded p-3 text-[13px] font-mono text-bad leading-relaxed whitespace-pre-wrap break-all text-left">
                               <AlertCircle size={12} className="flex-shrink-0 mt-0.5" />
                               <div>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, ChevronLeft, DownloadCloud, Loader2, Trash2 } from 'lucide-react';
 import type { EditableDevotional } from '@/lib/admin/data';
-import { TRANSLATIONS, publishState } from '@/lib/admin/status';
+import { publishState } from '@/lib/admin/status';
 import { fromManilaInput, manilaDayKey, manilaTimeInput } from '@/lib/format/manila';
 import { longDayLabel, timeLabel } from '@/lib/admin/format';
 import AudioManagementPanel from '../AudioManagementPanel';
@@ -59,8 +59,11 @@ export default function DevotionalEditor({
   devotional,
   newDay,
   todayKey,
+  translationCodes,
 }: {
   devotional: EditableDevotional | null;
+  /** The translations the admin offers, in order. */
+  translationCodes: string[];
   /** For a new devotional: the day it is for. */
   newDay: string;
   todayKey: string;
@@ -73,7 +76,7 @@ export default function DevotionalEditor({
   const [form, setForm] = useState<FormState>(saved);
   // Read the clock once per mount; render must stay pure. Saving remounts the form.
   const [now] = useState(() => Date.now());
-  const [tab, setTab] = useState<string>('ESV');
+  const [tab, setTab] = useState<string>(translationCodes[0]);
   const [saving, setSaving] = useState(false);
   const [fetchingVerses, setFetchingVerses] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -191,7 +194,7 @@ export default function DevotionalEditor({
       toast(
         failed.length > 0
           ? `Filled ${Object.keys(data.verses).join(', ')}. ${failed.join(', ')} could not be found. Save to keep them.`
-          : 'Filled ESV, NIV and NLT. Save to keep them.',
+          : `Filled ${Object.keys(data.verses).join(', ')}. Save to keep them.`,
         failed.length > 0 ? 'info' : 'success',
       );
     } catch {
@@ -294,7 +297,7 @@ export default function DevotionalEditor({
           <fieldset className="flex flex-col gap-2">
             <legend className={`${label} mb-2`}>Scripture text</legend>
             <div role="tablist" aria-label="Translation" className="flex gap-1 border-b border-rule">
-              {TRANSLATIONS.map(t => {
+              {translationCodes.map(t => {
                 const on = tab === t;
                 const empty = !form.translations[t]?.trim();
                 return (

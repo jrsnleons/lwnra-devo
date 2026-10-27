@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseScriptureReference, fetchVerses, Translation } from '@/lib/services/bibleService';
+import { parseScriptureReference, fetchVerses } from '@/lib/services/bibleService';
+import { getBibleSettings } from '@/lib/services/translationSettings';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const reference = searchParams.get('reference');
-  const translation = (searchParams.get('translation')?.toUpperCase() || 'ESV') as Translation;
+  const settings = await getBibleSettings();
+  const translation = searchParams.get('translation')?.toUpperCase() || settings.translations[0];
+
+  // Only translations the admin has switched on, so this can't be used to ask the provider for anything else.
+  if (!settings.translations.includes(translation)) {
+    return NextResponse.json({ error: `Translation not available: ${translation}` }, { status: 400 });
+  }
 
   if (!reference) {
     return NextResponse.json({ error: "Missing reference parameter" }, { status: 400 });
@@ -18,7 +25,7 @@ export async function GET(request: NextRequest) {
   const { bookId, chapter, startVerse, endVerse } = parsed;
 
   try {
-    const text = await fetchVerses(translation, bookId, chapter, startVerse, endVerse);
+    const text = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, settings.provider);
     
     // Parse the output back into verse lines for the client-side UI
     const verses = text.split('\n').map(line => {

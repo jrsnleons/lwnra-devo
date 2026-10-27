@@ -1,3 +1,4 @@
+import { parseTranslationList } from '../translations';
 import { describe, expect, it } from 'vitest';
 import {
   audioState,
@@ -34,6 +35,16 @@ describe('missingTranslations', () => {
   it('lists the translations that have no text', () => {
     expect(missingTranslations(['ESV', 'niv'])).toEqual(['NLT']);
     expect(missingTranslations([])).toEqual(['ESV', 'NIV', 'NLT']);
+    expect(missingTranslations(['esv', 'KJV'], ['ESV', 'KJV', 'NKJV'])).toEqual(['NKJV']);
+  });
+});
+
+describe('ESV safety net', () => {
+  it('keeps ESV, first, in any saved list', () => {
+    expect(parseTranslationList('["NIV","KJV"]')).toEqual(['ESV', 'NIV', 'KJV']);
+    expect(parseTranslationList('["KJV","esv"]')).toEqual(['ESV', 'KJV']);
+    expect(parseTranslationList('not json')).toEqual(['ESV', 'NIV', 'NLT']);
+    expect(parseTranslationList('[]')).toEqual(['ESV']);
   });
 });
 

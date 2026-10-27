@@ -13,7 +13,8 @@ import TextSettings from './TextSettings';
 import RichText, { normalize, paragraphs } from './RichText';
 import { ListenButton, NowPlaying, NowReadingTag } from './Listening';
 import { useNotice } from './Notice';
-import { TRANSLATIONS, useVerseLookup, type Translation } from './VerseDialog';
+import { useVerseLookup, type Translation } from './VerseDialog';
+import { DEFAULT_TRANSLATIONS } from '@/lib/translations';
 import SelectionMenu from './SelectionMenu';
 import ShareSheet, { type ShareTarget } from './ShareSheet';
 import { ActionRail, SectionRail, type RailSection } from './DesktopRails';
@@ -42,6 +43,8 @@ export interface Neighbor {
 export interface ReaderProps {
   devotional: ReaderDevotional;
   translations: { translation: string; reference: string; verseText: string }[];
+  /** The translations to offer, in order. Defaults to ESV, NIV and NLT. */
+  translationOrder?: string[];
   older: Neighbor | null;
   newer: Neighbor | null;
   announcement?: string;
@@ -114,7 +117,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
 
 type Block = { section: 'SCRIPTURE' | 'REFLECTION' | 'EXPOSITION' | 'PRAYER'; index: number; norm: string };
 
-function ReaderBody({ devotional, translations, older, newer, announcement, scheduledFor, hrefFor = defaultHref }: ReaderProps) {
+function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANSLATIONS, older, newer, announcement, scheduledFor, hrefFor = defaultHref }: ReaderProps) {
   const router = useRouter();
   const notify = useNotice();
   const lookup = useVerseLookup();
@@ -128,13 +131,13 @@ function ReaderBody({ devotional, translations, older, newer, announcement, sche
   // From 1024px the player docks in the right rail instead of floating.
   const wide = useMediaQuery('(min-width: 1024px)');
   const [highlights, setHighlights] = useState<string[]>([]);
-  const available = TRANSLATIONS.filter(t => translations.some(x => x.translation === t && x.verseText?.trim()));
-  const [translation, setTranslation] = useState<Translation>('ESV');
+  const available = translationOrder.filter(t => translations.some(x => x.translation === t && x.verseText?.trim()));
+  const [translation, setTranslation] = useState<Translation>(translationOrder[0]);
 
   useEffect(() => {
     const saved = readString(KEYS.translation);
-    if (saved && (TRANSLATIONS as readonly string[]).includes(saved)) setTranslation(saved as Translation);
-  }, []);
+    if (saved && translationOrder.includes(saved)) setTranslation(saved);
+  }, [translationOrder]);
 
   useEffect(() => {
     setHighlights(readJSON<string[]>(KEYS.highlights(devotional.id), []));

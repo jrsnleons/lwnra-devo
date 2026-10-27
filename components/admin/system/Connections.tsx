@@ -239,7 +239,7 @@ function BibleRow({ missing }: { missing: number }) {
       name="Bible text"
       status={
         missing === 0 ? (
-          'Every devotional has its ESV, NIV and NLT text.'
+          'Every devotional has its text in each translation you offer.'
         ) : (
           <span className="font-medium text-attn">
             {missing === 1 ? 'One devotional is' : `${missing} devotionals are`} missing at least one translation.

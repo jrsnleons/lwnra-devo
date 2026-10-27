@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getEditableDevotional } from '@/lib/admin/data';
 import { manilaToday } from '@/lib/format/manila';
+import { getBibleSettings } from '@/lib/services/translationSettings';
 import DevotionalEditor from '@/components/admin/editor/DevotionalEditor';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -11,9 +12,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function EditDevotionalPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const devotional = await getEditableDevotional(decodeURIComponent(id));
+  const [devotional, bible] = await Promise.all([getEditableDevotional(decodeURIComponent(id)), getBibleSettings()]);
   if (!devotional) notFound();
   const todayKey = manilaToday();
   // key: remount the form when navigating between devotionals.
-  return <DevotionalEditor key={devotional.id + devotional.updatedAt} devotional={devotional} newDay={todayKey} todayKey={todayKey} />;
+  return <DevotionalEditor key={devotional.id + devotional.updatedAt} devotional={devotional} newDay={todayKey} todayKey={todayKey} translationCodes={bible.translations} />;
 }
