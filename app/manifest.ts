@@ -41,6 +41,12 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any"
       },
       {
+        src: "/icons/icon-384.png",
+        sizes: "384x384",
+        type: "image/png",
+        purpose: "any"
+      },
+      {
         src: "/icons/apple-touch-icon.png",
         sizes: "180x180",
         type: "image/png",
@@ -81,6 +87,13 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable"
+      },
+      {
+        // Android 13+ themed icons recolour this single-colour glyph.
+        src: "/icons/icon-monochrome-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "monochrome"
       }
     ],
     // Shown in the install sheet on Android and desktop Chrome.
