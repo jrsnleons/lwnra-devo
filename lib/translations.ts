@@ -4,6 +4,17 @@
 
 export const DEFAULT_TRANSLATIONS: string[] = ['ESV', 'NIV', 'NLT'];
 
+/**
+ * The translation that can never be removed. The audio narration reads it and
+ * the reader falls back to it, so the site breaks without it.
+ */
+export const REQUIRED_TRANSLATION = 'ESV';
+
+/** The list with the required translation guaranteed, and always first. */
+export function withRequired(codes: string[]): string[] {
+  return [REQUIRED_TRANSLATION, ...codes.filter(c => c !== REQUIRED_TRANSLATION)];
+}
+
 export const PROVIDERS = [
   {
     id: 'bolls',
@@ -38,8 +49,7 @@ export function parseTranslationList(raw: string | null | undefined): string[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [...DEFAULT_TRANSLATIONS];
     const codes = parsed.map(normalizeCode).filter((c): c is string => c !== null);
-    const unique = Array.from(new Set(codes));
-    return unique.length > 0 ? unique : [...DEFAULT_TRANSLATIONS];
+    return withRequired(Array.from(new Set(codes)));
   } catch {
     return [...DEFAULT_TRANSLATIONS];
   }

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Loader2, Plus, X } from 'lucide-react';
 import { useToast } from '../Toast';
 import { btn, field, hint, label } from '../ui';
-import { PROVIDERS, type ProviderId } from '@/lib/translations';
+import { PROVIDERS, REQUIRED_TRANSLATION, type ProviderId } from '@/lib/translations';
 
 async function call(body: Record<string, unknown>): Promise<{ success: boolean; error?: string }> {
   const res = await fetch('/api/admin/translations', {
@@ -60,6 +60,11 @@ export default function Translations({ translations, provider }: { translations:
         setSwitching({ id, unavailable });
         return;
       }
+      // ESV is checked even if it was somehow missing from the list.
+      if (!translations.includes(REQUIRED_TRANSLATION) && !(await call({ action: 'test', code: REQUIRED_TRANSLATION, provider: id })).success) {
+        setSwitching({ id, unavailable: [REQUIRED_TRANSLATION] });
+        return;
+      }
     } finally {
       setBusy(null);
     }
@@ -79,16 +84,20 @@ export default function Translations({ translations, provider }: { translations:
           {translations.map(t => (
             <li key={t} className="flex items-center gap-1 rounded-md border border-rule-2 bg-white py-1 pl-3 pr-1 text-[14px] font-medium text-ink">
               {t}
-              <button
-                type="button"
-                onClick={() => setRemoving(t)}
-                disabled={translations.length === 1 || busy !== null}
-                aria-label={`Remove ${t}`}
-                title={translations.length === 1 ? 'Keep at least one translation' : `Remove ${t}`}
-                className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-neutral-wash hover:text-ink disabled:opacity-40"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
+              {t === REQUIRED_TRANSLATION ? (
+                <span className="mr-2 text-[12px] font-normal text-ink-2" title="Narration and the reader depend on ESV, so it can’t be removed">required</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setRemoving(t)}
+                  disabled={busy !== null}
+                  aria-label={`Remove ${t}`}
+                  title={`Remove ${t}`}
+                  className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-neutral-wash hover:text-ink disabled:opacity-40"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -172,7 +181,11 @@ export default function Translations({ translations, provider }: { translations:
               {PROVIDERS.find(p => p.id === switching.id)?.name} could not load {switching.unavailable.join(', ')}. New devotionals would be missing {switching.unavailable.length === 1 ? 'it' : 'them'}; text already saved is not affected.
             </p>
             <div className="flex gap-2">
-              <button type="button" onClick={confirmSwitch} disabled={busy !== null} className={btn('default', 'sm')}>Switch anyway</button>
+              {switching.unavailable.includes(REQUIRED_TRANSLATION) ? (
+                <p className="text-[13px] text-ink-2 self-center">ESV is required, so this switch isn’t allowed.</p>
+              ) : (
+                <button type="button" onClick={confirmSwitch} disabled={busy !== null} className={btn('default', 'sm')}>Switch anyway</button>
+              )}
               <button type="button" onClick={() => setSwitching(null)} className={btn('ghost', 'sm')}>Cancel</button>
             </div>
           </div>

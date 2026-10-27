@@ -9,6 +9,7 @@ import {
   isProviderId,
   normalizeCode,
   parseTranslationList,
+  withRequired,
   type ProviderId,
 } from '@/lib/translations';
 
@@ -35,8 +36,8 @@ async function put(key: string, value: string) {
 }
 
 export async function saveTranslations(codes: string[]): Promise<void> {
-  const clean = Array.from(new Set(codes.map(normalizeCode).filter((c): c is string => c !== null)));
-  if (clean.length === 0) throw new Error('Keep at least one translation.');
+  // ESV is always kept, whatever list is passed in.
+  const clean = withRequired(Array.from(new Set(codes.map(normalizeCode).filter((c): c is string => c !== null))));
   await put(TRANSLATIONS_KEY, JSON.stringify(clean));
 }
 

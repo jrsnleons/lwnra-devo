@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db';
 import { DEVOTIONALS_TAG } from '@/lib/queries';
 import { fetchVerses } from '@/lib/services/bibleService';
 import { getBibleSettings, saveProvider, saveTranslations } from '@/lib/services/translationSettings';
-import { isProviderId, normalizeCode, type ProviderId } from '@/lib/translations';
+import { isProviderId, normalizeCode, REQUIRED_TRANSLATION, type ProviderId } from '@/lib/translations';
 
 // John 3:16 exists in every translation, so it is a cheap "does this provider have it?" check.
 async function check(provider: ProviderId, code: string): Promise<string | null> {
@@ -42,12 +42,15 @@ export async function POST(request: NextRequest) {
     } else if (body.action === 'remove') {
       const code = normalizeCode(body.code);
       if (!code || !settings.translations.includes(code)) return fail('That translation is not on the list.');
-      if (settings.translations.length === 1) return fail('Keep at least one translation.');
+      if (code === REQUIRED_TRANSLATION) return fail(`${REQUIRED_TRANSLATION} can’t be removed. The audio narration and the reader depend on it.`);
       await saveTranslations(settings.translations.filter(t => t !== code));
       // The saved text stays unless asked for, so adding it back later is instant.
       if (body.deleteText === true) await prisma.scriptureVerse.deleteMany({ where: { translation: code } });
     } else if (body.action === 'provider') {
       if (!isProviderId(body.provider)) return fail('Unknown provider.');
+      // Never switch to a provider that can't load ESV: narration and the reader depend on it.
+      const problem = await check(body.provider, REQUIRED_TRANSLATION);
+      if (problem) return fail(`That provider can’t load ${REQUIRED_TRANSLATION}, which the site requires, so it was not switched. ${problem}`, 422);
       await saveProvider(body.provider);
     } else if (body.action === 'test') {
       const code = normalizeCode(body.code);
