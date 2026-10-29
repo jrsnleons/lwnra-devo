@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyAdminToken } from "@/lib/auth";
-import { isHardMaintenance, showsMaintenancePage } from "@/lib/maintenanceMode";
+import { isHardMaintenance, maintenanceMessage, renderMaintenanceHtml, showsMaintenancePage } from "@/lib/maintenanceMode";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Hard switch: serve a static page without touching the database.
   if (isHardMaintenance() && showsMaintenancePage(pathname)) {
-    return NextResponse.rewrite(new URL("/maintenance.html", request.url), {
+    return new NextResponse(renderMaintenanceHtml(maintenanceMessage()), {
       status: 503,
-      headers: { "Retry-After": "3600", "Cache-Control": "no-store" },
+      headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "3600", "Cache-Control": "no-store" },
     });
   }
 
