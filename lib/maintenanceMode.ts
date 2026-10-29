@@ -48,6 +48,7 @@ export function renderMaintenanceHtml(message: string): string {
   .eyebrow { margin:0; font:500 13px system-ui, sans-serif; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); }
   h1 { margin:0; font-size:30px; font-weight:500; line-height:1.2; }
   p { margin:0; font-size:18px; line-height:1.6; color:var(--ink2); }
+  a { color:var(--gold); text-underline-offset:3px; }
 </style>
 </head>
 <body>
@@ -56,6 +57,7 @@ export function renderMaintenanceHtml(message: string): string {
   <p class="eyebrow">Living Word NRA</p>
   <h1>We’ll be right back</h1>
   <p>${text}</p>
+  <p>In the meantime, you can read the devotionals on our <a href="https://www.facebook.com/lwnra" rel="noopener">Facebook page</a>.</p>
   <p style="font-size:14px">Thank you for your patience.</p>
 </main>
 </body>

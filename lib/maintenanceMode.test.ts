@@ -31,5 +31,6 @@ describe('maintenance message', () => {
     expect(html).not.toContain('<script>x');
     expect(html).toContain('&lt;script&gt;x&lt;/script&gt; &amp; &quot;q&quot;');
     expect(html).toContain('We’ll be right back');
+    expect(html).toContain('href="https://www.facebook.com/lwnra"');
   });
 });
