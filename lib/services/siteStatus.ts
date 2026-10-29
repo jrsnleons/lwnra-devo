@@ -26,7 +26,7 @@ async function read(): Promise<Maintenance> {
   return { on: get(KEYS.on) === 'true', message: get(KEYS.message), since: get(KEYS.since) || null };
 }
 
-const readCached = unstable_cache(read, ['maintenance'], { tags: [SITE_STATUS_TAG], revalidate: 60 });
+const readCached = unstable_cache(read, ['maintenance'], { tags: [SITE_STATUS_TAG], revalidate: 6 * 60 * 60 });
 
 /** Cheap enough for every page view. Fails open: a database hiccup never hides the site. */
 export async function getMaintenance(fresh = false): Promise<Maintenance> {

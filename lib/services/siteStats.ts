@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { addDays, manilaDayKey } from '@/lib/format/manila';
+import { createStatBuffer } from './statBuffer';
 
 /**
  * First-party reader counts for the admin dashboard, kept in SystemMeta as one
@@ -15,12 +16,26 @@ export const isStatKind = (v: unknown): v is StatKind => typeof v === 'string' &
 
 const key = (kind: StatKind, day: string) => `STAT:${kind}:${day}`;
 
-/** Adds one to today's count. A single statement, so concurrent visits don't lose counts. */
+const FLUSH_INTERVAL_MS = 30 * 60 * 1000;
+
+async function writeCounts(counts: Map<string, number>): Promise<void> {
+  // Sequential on purpose: a single awake connection, no burst of parallel queries.
+  for (const [k, n] of counts) {
+    await prisma.$executeRaw`
+      INSERT INTO "SystemMeta" ("key", "value") VALUES (${k}, ${String(n)})
+      ON CONFLICT ("key") DO UPDATE SET "value" = ((COALESCE(NULLIF("SystemMeta"."value", ''), '0'))::int + ${n})::text`;
+  }
+}
+
+const buffered = createStatBuffer(writeCounts, FLUSH_INTERVAL_MS);
+
+/**
+ * Adds one to today's count. Bumps are batched in memory and written at most
+ * every 30 minutes so a visit doesn't wake the database. Each write is a single
+ * statement, so concurrent instances don't lose counts.
+ */
 export async function bumpStat(kind: StatKind, now = new Date()): Promise<void> {
-  const k = key(kind, manilaDayKey(now));
-  await prisma.$executeRaw`
-    INSERT INTO "SystemMeta" ("key", "value") VALUES (${k}, '1')
-    ON CONFLICT ("key") DO UPDATE SET "value" = ((COALESCE(NULLIF("SystemMeta"."value", ''), '0'))::int + 1)::text`;
+  await buffered(key(kind, manilaDayKey(now)));
 }
 
 export interface DayCount {

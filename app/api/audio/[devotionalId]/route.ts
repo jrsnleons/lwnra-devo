@@ -71,6 +71,9 @@ export async function GET(
         duration: s.audioDuration,
         sentences: s.sentences,
       })),
+    }, {
+      // Served from the CDN so replays don't wake the database.
+      headers: { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=86400' },
     });
   } catch (err) {
     console.error('Audio metadata error:', err);

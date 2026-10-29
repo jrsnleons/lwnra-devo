@@ -10,8 +10,9 @@ export const DEVOTIONALS_TAG = 'devotionals';
 
 // Time ceiling (seconds) so future-scheduled devotionals (publishAt) go live without
 // an explicit write event. Tag invalidation handles the immediate cases; this bounds
-// the scheduled-publish case.
-const REVALIDATE_SECONDS = 300;
+// the scheduled-publish case. Kept long on purpose: each refresh wakes the scale-to-zero
+// database, and a short ceiling kept it awake around the clock.
+const REVALIDATE_SECONDS = 6 * 60 * 60;
 
 export interface SerializedDevotional {
   id: string;
