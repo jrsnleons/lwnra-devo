@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyAdminToken } from "@/lib/auth";
+import { isHardMaintenance, showsMaintenancePage } from "@/lib/maintenanceMode";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Hard switch: serve a static page without touching the database.
+  if (isHardMaintenance() && showsMaintenancePage(pathname)) {
+    return NextResponse.rewrite(new URL("/maintenance.html", request.url), {
+      status: 503,
+      headers: { "Retry-After": "3600", "Cache-Control": "no-store" },
+    });
+  }
 
   const isAdminPage = pathname.startsWith("/admin") && pathname !== "/admin-login";
   // The login/logout endpoints must stay reachable WITHOUT a session — guarding
@@ -36,5 +45,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };
