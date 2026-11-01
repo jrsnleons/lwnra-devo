@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     console.error('neon-usage', err);
     await sendDiscordAlert({
       title: 'Could not read Neon usage',
-      description: 'The daily compute check failed, so the database could run out of hours unnoticed. Check the NEON_API_KEY setting in Vercel.',
+      description: `The daily compute check failed (${err instanceof Error ? err.message : 'unknown error'}), so the database could run out of hours unnoticed. Check the NEON_API_KEY setting in Vercel.`,
       color: DISCORD_AMBER,
     });
     return NextResponse.json({ success: false, error: 'Could not read Neon usage' }, { status: 502 });

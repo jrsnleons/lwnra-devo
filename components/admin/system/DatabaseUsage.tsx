@@ -11,7 +11,7 @@ const tone: Record<UsageLevel, { tag: 'ok' | 'attn' | 'bad'; meter: 'ink' | 'att
 };
 
 /** Neon compute hours for the month: the allowance that took the site down once. */
-export default function DatabaseUsage({ usage, configured }: { usage: NeonUsage | null; configured: boolean }) {
+export default function DatabaseUsage({ usage, configured, error }: { usage: NeonUsage | null; configured: boolean; error?: string | null }) {
   if (!configured) {
     return (
       <Panel className="p-5">
@@ -24,7 +24,9 @@ export default function DatabaseUsage({ usage, configured }: { usage: NeonUsage 
   if (!usage) {
     return (
       <Panel className="p-5">
-        <p className="text-[14px] text-ink-2">Couldn’t read the usage from Neon just now. Check that the <code>NEON_API_KEY</code> in Vercel is still valid.</p>
+        <p className="text-[14px] text-ink-2">
+          Couldn’t read the usage from Neon just now{error ? <>: <code>{error}</code></> : ''}. Check the <code>NEON_API_KEY</code> and <code>NEON_PROJECT_ID</code> in Vercel.
+        </p>
       </Panel>
     );
   }

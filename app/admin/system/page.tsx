@@ -20,7 +20,12 @@ export default async function SystemPage() {
   const [data, pause, usage] = await Promise.all([
     getSystemData().catch(() => null),
     getMaintenance(true),
-    usageConfigured ? getNeonUsage().catch(() => null) : null,
+    usageConfigured
+      ? getNeonUsage().catch((err: unknown) => {
+          console.error('neon-usage', err);
+          return err instanceof Error ? err.message : 'Unknown error';
+        })
+      : null,
   ]);
   const expiry = data ? tokenExpiry(data.tokenCreatedAt) : null;
   const lastFailure = data?.logs.find(l => l.status !== 'SUCCESS');
@@ -39,7 +44,7 @@ export default async function SystemPage() {
 
       <section aria-labelledby="usage-h" className="flex flex-col gap-3.5">
         <SectionTitle id="usage-h">Database usage</SectionTitle>
-        <DatabaseUsage usage={usage} configured={usageConfigured} />
+        <DatabaseUsage usage={typeof usage === 'string' ? null : usage} error={typeof usage === 'string' ? usage : null} configured={usageConfigured} />
       </section>
 
       {!data ? (

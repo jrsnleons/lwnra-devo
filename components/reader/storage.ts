@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from 'react';
+import { nextStreak } from '@/lib/format/streak';
 
 // Everything a reader keeps lives in their own browser. The keys are the ones
 // the previous reader used, so saved devotionals, highlights and history carry
@@ -166,14 +167,14 @@ export function useMarkRead(id: string | null) {
     // Consecutive days on which the reader opened a devotional, in their own time zone.
     const dayKey = (d: Date) => d.toLocaleDateString('sv');
     const today = dayKey(new Date());
-    const yesterday = dayKey(new Date(Date.now() - 86_400_000));
     const last = readString(KEYS.lastRead);
-    let count = Number(readString(KEYS.streak)) || 0;
+    const prev = { last, count: Number(readString(KEYS.streak)) || 0 };
+    const next = nextStreak(prev, today);
     if (last !== today) {
-      count = last === yesterday ? count + 1 : 1;
-      write(KEYS.lastRead, today);
-      write(KEYS.streak, String(count));
+      write(KEYS.lastRead, next.last);
+      write(KEYS.streak, String(next.count));
     }
+    const count = next.count;
     setStreak(Math.max(count, 1));
   }, [id]);
 
