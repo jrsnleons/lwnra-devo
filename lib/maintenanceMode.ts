@@ -19,10 +19,10 @@ export function maintenanceMessage(env: Env = process.env): string {
   return env.MAINTENANCE_MESSAGE?.trim().slice(0, 280) || DEFAULT_MESSAGE;
 }
 
-/** Admin pages, the nightly sync, static files (anything with a dot) and framework internals stay reachable. */
+/** Admin pages, the nightly jobs, static files (anything with a dot) and framework internals stay reachable. */
 export function showsMaintenancePage(pathname: string): boolean {
   if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) return false;
-  if (pathname.startsWith('/_next') || pathname === '/api/scrape') return false;
+  if (pathname.startsWith('/_next') || pathname === '/api/scrape' || pathname.startsWith('/api/cron/')) return false;
   return !/\.[a-z0-9]+$/i.test(pathname);
 }
 

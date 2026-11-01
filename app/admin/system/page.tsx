@@ -7,6 +7,8 @@ import Connections from '@/components/admin/system/Connections';
 import ParserTester from '@/components/admin/system/ParserTester';
 import Translations from '@/components/admin/system/Translations';
 import PauseSite from '@/components/admin/system/PauseSite';
+import DatabaseUsage from '@/components/admin/system/DatabaseUsage';
+import { getNeonUsage, neonUsageConfigured } from '@/lib/services/neonUsage';
 import { getMaintenance } from '@/lib/services/siteStatus';
 import type { ProviderId } from '@/lib/translations';
 
@@ -14,7 +16,12 @@ export const metadata = { title: 'System' };
 
 export default async function SystemPage() {
   // The pause never touches the database, so it still works when the rest of this page can't load.
-  const [data, pause] = await Promise.all([getSystemData().catch(() => null), getMaintenance(true)]);
+  const usageConfigured = neonUsageConfigured();
+  const [data, pause, usage] = await Promise.all([
+    getSystemData().catch(() => null),
+    getMaintenance(true),
+    usageConfigured ? getNeonUsage().catch(() => null) : null,
+  ]);
   const expiry = data ? tokenExpiry(data.tokenCreatedAt) : null;
   const lastFailure = data?.logs.find(l => l.status !== 'SUCCESS');
 
@@ -28,6 +35,11 @@ export default async function SystemPage() {
       <section id="pause" aria-labelledby="pause-h" className="flex scroll-mt-6 flex-col gap-3.5">
         <SectionTitle id="pause-h">Emergency pause</SectionTitle>
         <PauseSite on={pause.on} message={pause.message} since={pause.since} />
+      </section>
+
+      <section aria-labelledby="usage-h" className="flex flex-col gap-3.5">
+        <SectionTitle id="usage-h">Database usage</SectionTitle>
+        <DatabaseUsage usage={usage} configured={usageConfigured} />
       </section>
 
       {!data ? (

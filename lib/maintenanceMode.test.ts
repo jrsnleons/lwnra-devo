@@ -14,7 +14,7 @@ describe('showsMaintenancePage', () => {
     for (const p of ['/', '/archive', '/api/audio/abc', '/api/stats']) expect(showsMaintenancePage(p)).toBe(true);
   });
   it('leaves admin, framework internals and static files alone', () => {
-    for (const p of ['/admin', '/admin/system', '/api/admin/login', '/api/scrape', '/_next/static/x.js', '/sw.js', '/maintenance.html', '/icons/icon-192.png'])
+    for (const p of ['/admin', '/admin/system', '/api/admin/login', '/api/scrape', '/api/cron/neon-usage', '/_next/static/x.js', '/sw.js', '/maintenance.html', '/icons/icon-192.png'])
       expect(showsMaintenancePage(p)).toBe(false);
   });
 });
