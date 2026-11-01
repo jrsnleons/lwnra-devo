@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Bookmark, Check, Trash2 } from 'lucide-react';
 import { formatLongDate } from '@/lib/format/date';
 import ReaderShell from './ReaderShell';
-import { KEYS, readJSON, readString, useFavorites, useSavedVerses } from './storage';
+import { KEYS, readJSON, useFavorites, useReadingStreak, useSavedVerses } from './storage';
 import { useVerseLookup } from './VerseDialog';
 
 const HistoryContext = createContext<Set<string>>(new Set());
@@ -31,14 +31,7 @@ export function ReadMark({ id }: { id: string }) {
 }
 
 export function StreakNote({ count }: { count: number }) {
-  const [streak, setStreak] = useState(0);
-  useEffect(() => {
-    const last = readString(KEYS.lastRead);
-    const today = new Date().toLocaleDateString('sv');
-    const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString('sv');
-    // A streak only counts if it is still running.
-    setStreak(last === today || last === yesterday ? Number(readString(KEYS.streak)) || 0 : 0);
-  }, []);
+  const streak = useReadingStreak();
   return (
     <p className="text-r-ink-2">
       {count.toLocaleString('en-PH')} devotional{count === 1 ? '' : 's'}.

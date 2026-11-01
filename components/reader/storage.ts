@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from 'react';
+import { currentStreak, dayKey, daysFromLegacy, mergeDays } from '@/lib/reader/streak';
 
 // Everything a reader keeps lives in their own browser. The keys are the ones
 // the previous reader used, so saved devotionals, highlights and history carry
@@ -12,6 +13,9 @@ export const KEYS = {
   translation: 'lwnra_preferred_translation',
   face: 'lwnra_font_theme',
   size: 'lwnra_text_size',
+  /** Days the reader opened a devotional; the streak is worked out from these. */
+  readDays: 'lwnra_read_days',
+  /** The old streak counter. Still written so an older build reads the same streak. */
   lastRead: 'lwnra_last_read_date',
   streak: 'lwnra_streak_count',
   announcement: 'announcementDismissed',
@@ -153,29 +157,125 @@ export function reportVisit(kind: 'read' | 'listen') {
   }
 }
 
+// ─── Reading streak ─────────────────────────────────────────────────────────
+
+// The reading days are also copied to IndexedDB. Browsers clear the two
+// separately often enough that the copy brings a streak back when
+// localStorage alone is wiped.
+const BACKUP_DB = 'lwnra';
+const BACKUP_STORE = 'kv';
+
+function openBackup(): Promise<IDBDatabase | null> {
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open(BACKUP_DB, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(BACKUP_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function backupGet(key: string): Promise<unknown> {
+  const db = await openBackup();
+  if (!db) return undefined;
+  return new Promise(resolve => {
+    try {
+      const req = db.transaction(BACKUP_STORE).objectStore(BACKUP_STORE).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(undefined);
+    } catch {
+      resolve(undefined);
+    } finally {
+      db.close();
+    }
+  });
+}
+
+async function backupSet(key: string, value: unknown) {
+  const db = await openBackup();
+  if (!db) return;
+  try {
+    db.transaction(BACKUP_STORE, 'readwrite').objectStore(BACKUP_STORE).put(value, key);
+  } catch {
+    // The backup is best effort; localStorage still has the days.
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Asks the browser not to clear this site's storage on its own. Installed PWAs
+ * are usually granted it silently; elsewhere the browser may decline, which is fine.
+ */
+function requestPersistentStorage() {
+  try {
+    void navigator.storage?.persist?.().catch(() => {});
+  } catch {
+    // Not supported.
+  }
+}
+
+/** Every reading day this browser knows of: localStorage, its backup, and the old counter. */
+async function loadReadDays(): Promise<string[]> {
+  const local = readJSON<unknown>(KEYS.readDays, []);
+  const legacy = daysFromLegacy(readString(KEYS.lastRead), Number(readString(KEYS.streak)) || 0);
+  return mergeDays(local, legacy, await backupGet(KEYS.readDays));
+}
+
+function saveReadDays(days: string[]) {
+  write(KEYS.readDays, days);
+  void backupSet(KEYS.readDays, days);
+  const last = days.at(-1);
+  if (last) {
+    write(KEYS.lastRead, last);
+    write(KEYS.streak, String(currentStreak(days, last)));
+  }
+}
+
 /** Marks a devotional as read (keeps the last 400) and returns the reading streak. */
 export function useMarkRead(id: string | null) {
   const [streak, setStreak] = useState(0);
 
   useEffect(() => {
     if (!id) return;
+    let cancelled = false;
     const history = readJSON<string[]>(KEYS.history, []);
     if (!history.includes(id)) write(KEYS.history, [...history, id].slice(-400));
     reportVisit('read');
+    requestPersistentStorage();
 
     // Consecutive days on which the reader opened a devotional, in their own time zone.
-    const dayKey = (d: Date) => d.toLocaleDateString('sv');
     const today = dayKey(new Date());
-    const yesterday = dayKey(new Date(Date.now() - 86_400_000));
-    const last = readString(KEYS.lastRead);
-    let count = Number(readString(KEYS.streak)) || 0;
-    if (last !== today) {
-      count = last === yesterday ? count + 1 : 1;
-      write(KEYS.lastRead, today);
-      write(KEYS.streak, String(count));
-    }
-    setStreak(Math.max(count, 1));
+    loadReadDays().then(known => {
+      const days = mergeDays(known, [today]);
+      saveReadDays(days);
+      if (!cancelled) setStreak(Math.max(currentStreak(days, today), 1));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
+
+  return streak;
+}
+
+/** The running streak without marking anything read; 0 once a day has been missed. */
+export function useReadingStreak() {
+  const [streak, setStreak] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadReadDays().then(days => {
+      if (!cancelled) setStreak(currentStreak(days, dayKey(new Date())));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return streak;
 }
