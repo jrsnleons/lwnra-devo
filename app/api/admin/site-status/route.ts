@@ -20,6 +20,12 @@ export async function POST(request: NextRequest) {
   if (body.message !== undefined && (typeof body.message !== 'string' || body.message.length > MAX_MESSAGE)) {
     return NextResponse.json({ error: `The message can be up to ${MAX_MESSAGE} characters.` }, { status: 400 });
   }
+  if (!body.on && (await getMaintenance(true)).forced) {
+    return NextResponse.json(
+      { error: 'The site is held down by the MAINTENANCE_MODE setting in Vercel. Remove it there and redeploy.' },
+      { status: 409 },
+    );
+  }
   try {
     return NextResponse.json(await setMaintenance(body.on, body.message));
   } catch (err) {

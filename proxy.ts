@@ -1,17 +1,22 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyAdminToken } from "@/lib/auth";
-import { isHardMaintenance, maintenanceMessage, renderMaintenanceHtml, showsMaintenancePage } from "@/lib/maintenanceMode";
+import { DEFAULT_MESSAGE, renderMaintenanceHtml, showsMaintenancePage } from "@/lib/maintenanceMode";
+import { getMaintenance } from "@/lib/services/siteStatus";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Hard switch: serve a static page without touching the database.
-  if (isHardMaintenance() && showsMaintenancePage(pathname)) {
-    return new NextResponse(renderMaintenanceHtml(maintenanceMessage()), {
-      status: 503,
-      headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "3600", "Cache-Control": "no-store" },
-    });
+  // The emergency pause. Reads R2 / the environment, never the database. A signed-in
+  // admin gets through so they can check the site and turn the pause off.
+  if (showsMaintenancePage(pathname)) {
+    const pause = await getMaintenance();
+    if (pause.on && !(await verifyAdminToken(request.cookies.get("admin_session")?.value))) {
+      return new NextResponse(renderMaintenanceHtml(pause.message || DEFAULT_MESSAGE), {
+        status: 503,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "3600", "Cache-Control": "no-store" },
+      });
+    }
   }
 
   const isAdminPage = pathname.startsWith("/admin") && pathname !== "/admin-login";

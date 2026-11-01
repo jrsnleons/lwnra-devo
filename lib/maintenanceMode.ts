@@ -1,7 +1,7 @@
 /**
- * Hard maintenance switch driven by environment variables. Unlike the admin pause
- * (stored in the database), this needs no database, so it works when the database
- * is unreachable. Change the variables in Vercel and redeploy.
+ * Hard maintenance switch driven by environment variables, plus the static page shown
+ * to readers while the site is paused. Needs no database. Change the variables in
+ * Vercel and redeploy.
  *
  *   MAINTENANCE_MODE     "true" turns the switch on
  *   MAINTENANCE_MESSAGE  optional text shown to readers (plain text)
@@ -9,7 +9,7 @@
 type Env = Record<string, string | undefined>;
 
 export const DEFAULT_MESSAGE =
-  'We’re making a few improvements to the devotionals. They will be back on November 1.';
+  'We’re making a few improvements to the devotionals. Please check back again soon.';
 
 export function isHardMaintenance(env: Env = process.env): boolean {
   return env.MAINTENANCE_MODE === 'true';
@@ -19,10 +19,10 @@ export function maintenanceMessage(env: Env = process.env): string {
   return env.MAINTENANCE_MESSAGE?.trim().slice(0, 280) || DEFAULT_MESSAGE;
 }
 
-/** Admin pages, static files (anything with a dot) and framework internals stay reachable. */
+/** Admin pages, the nightly sync, static files (anything with a dot) and framework internals stay reachable. */
 export function showsMaintenancePage(pathname: string): boolean {
   if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) return false;
-  if (pathname.startsWith('/_next')) return false;
+  if (pathname.startsWith('/_next') || pathname === '/api/scrape') return false;
   return !/\.[a-z0-9]+$/i.test(pathname);
 }
 

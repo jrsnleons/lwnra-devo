@@ -13,9 +13,10 @@ import type { ProviderId } from '@/lib/translations';
 export const metadata = { title: 'System' };
 
 export default async function SystemPage() {
-  const [data, pause] = await Promise.all([getSystemData(), getMaintenance(true)]);
-  const expiry = tokenExpiry(data.tokenCreatedAt);
-  const lastFailure = data.logs.find(l => l.status !== 'SUCCESS');
+  // The pause never touches the database, so it still works when the rest of this page can't load.
+  const [data, pause] = await Promise.all([getSystemData().catch(() => null), getMaintenance(true)]);
+  const expiry = data ? tokenExpiry(data.tokenCreatedAt) : null;
+  const lastFailure = data?.logs.find(l => l.status !== 'SUCCESS');
 
   return (
     <div className="flex flex-col gap-10">
@@ -29,6 +30,12 @@ export default async function SystemPage() {
         <PauseSite on={pause.on} message={pause.message} since={pause.since} />
       </section>
 
+      {!data ? (
+        <EmptyState title="The database isn’t answering">
+          Everything below needs it, so it is hidden for now. The emergency pause above still works. Reload in a minute, or check the Neon dashboard.
+        </EmptyState>
+      ) : (
+        <>
       <section aria-labelledby="conn-h" className="flex flex-col gap-3.5">
         <SectionTitle id="conn-h">Connections</SectionTitle>
         <Connections
@@ -108,6 +115,8 @@ export default async function SystemPage() {
         <p className="text-[14px] text-ink-2">If a post was skipped or came in wrong, paste it here to see which part the sync could not find.</p>
         <ParserTester />
       </section>
+        </>
+      )}
     </div>
   );
 }

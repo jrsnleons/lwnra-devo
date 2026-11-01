@@ -1,16 +1,20 @@
-import { unstable_cache, revalidateTag } from 'next/cache';
-import { prisma } from '@/lib/db';
+import { getObject, putObject } from '@/lib/services/r2Storage';
+import { isHardMaintenance, maintenanceMessage } from '@/lib/maintenanceMode';
 
 /**
  * The emergency pause. While it is on, readers see a "back soon" page instead
  * of the devotionals; signed-in admins still see the site, with a banner.
- * Stored in SystemMeta so turning it on needs no deploy.
+ *
+ * Deliberately NOT stored in the database: the pause has to work when the
+ * database is down. It lives in one small object in R2 (the audio bucket), and
+ * the MAINTENANCE_MODE environment variable can force it on from Vercel.
  */
 
-export const SITE_STATUS_TAG = 'site-status';
-
-const KEYS = { on: 'MAINTENANCE_MODE', message: 'MAINTENANCE_MESSAGE', since: 'MAINTENANCE_SINCE' } as const;
 export const MAX_MESSAGE = 280;
+
+const KEY = 'system/pause.json';
+/** Each server instance re-reads the object at most this often. */
+const CACHE_MS = 15_000;
 
 export interface Maintenance {
   on: boolean;
@@ -18,36 +22,62 @@ export interface Maintenance {
   message: string;
   /** When it was turned on, ISO. */
   since: string | null;
+  /** True when the MAINTENANCE_MODE environment variable is holding the site down. */
+  forced: boolean;
 }
 
-async function read(): Promise<Maintenance> {
-  const rows = await prisma.systemMeta.findMany({ where: { key: { in: Object.values(KEYS) } } });
-  const get = (k: string) => rows.find(r => r.key === k)?.value ?? '';
-  return { on: get(KEYS.on) === 'true', message: get(KEYS.message), since: get(KEYS.since) || null };
-}
+const OFF: Maintenance = { on: false, message: '', since: null, forced: false };
 
-const readCached = unstable_cache(read, ['maintenance'], { tags: [SITE_STATUS_TAG], revalidate: 6 * 60 * 60 });
+let cache: { value: Maintenance; at: number } | null = null;
 
-/** Cheap enough for every page view. Fails open: a database hiccup never hides the site. */
-export async function getMaintenance(fresh = false): Promise<Maintenance> {
+async function readStore(): Promise<Maintenance> {
   try {
-    return await (fresh ? read() : readCached());
-  } catch {
-    return { on: false, message: '', since: null };
+    const res = await getObject(KEY);
+    const body = JSON.parse((await res.Body?.transformToString()) ?? '{}');
+    return {
+      on: body.on === true,
+      message: typeof body.message === 'string' ? body.message : '',
+      since: typeof body.since === 'string' ? body.since : null,
+      forced: false,
+    };
+  } catch (err) {
+    const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
+    if (e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404) return OFF;
+    throw err;
+  }
+}
+
+function withEnv(stored: Maintenance): Maintenance {
+  if (!isHardMaintenance()) return stored;
+  return { on: true, message: maintenanceMessage(), since: stored.since, forced: true };
+}
+
+/**
+ * Cheap enough for every request. Fails open: if the store can't be reached the
+ * last known value is used, and a site that was never paused stays visible.
+ */
+export async function getMaintenance(fresh = false): Promise<Maintenance> {
+  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return withEnv(cache.value);
+  try {
+    const value = await readStore();
+    cache = { value, at: Date.now() };
+    return withEnv(value);
+  } catch (err) {
+    console.error('site-status read', err);
+    return withEnv(cache?.value ?? OFF);
   }
 }
 
 export async function setMaintenance(on: boolean, message?: string): Promise<Maintenance> {
-  const writes: { key: string; value: string }[] = [{ key: KEYS.on, value: String(on) }];
-  if (message !== undefined) writes.push({ key: KEYS.message, value: message.trim().slice(0, MAX_MESSAGE) });
-  if (on) {
-    const current = await read();
-    if (!current.on) writes.push({ key: KEYS.since, value: new Date().toISOString() });
-  }
-  await prisma.$transaction(
-    writes.map(w => prisma.systemMeta.upsert({ where: { key: w.key }, update: { value: w.value }, create: w }))
-  );
-  // Expire at once: an emergency switch can't wait for a background refresh.
-  revalidateTag(SITE_STATUS_TAG, { expire: 0 });
-  return read();
+  const current = await readStore(); // throws if R2 is unreachable, so the admin sees the failure
+  const next: Maintenance = {
+    on,
+    message: message === undefined ? current.message : message.trim().slice(0, MAX_MESSAGE),
+    since: on ? (current.on && current.since ? current.since : new Date().toISOString()) : null,
+    forced: false,
+  };
+  const stored = JSON.stringify({ on: next.on, message: next.message, since: next.since });
+  await putObject(KEY, Buffer.from(stored), 'application/json');
+  cache = { value: next, at: Date.now() };
+  return withEnv(next);
 }

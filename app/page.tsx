@@ -13,7 +13,8 @@ interface PageProps {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { id } = await searchParams;
-  const { currentDevotional } = await getHomePageData(id);
+  // A database outage must not break the page's head (and so the whole page).
+  const currentDevotional = (await getHomePageData(id).catch(() => null))?.currentDevotional ?? null;
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
 

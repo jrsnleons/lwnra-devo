@@ -14,16 +14,15 @@ describe('showsMaintenancePage', () => {
     for (const p of ['/', '/archive', '/api/audio/abc', '/api/stats']) expect(showsMaintenancePage(p)).toBe(true);
   });
   it('leaves admin, framework internals and static files alone', () => {
-    for (const p of ['/admin', '/admin/system', '/api/admin/login', '/_next/static/x.js', '/sw.js', '/maintenance.html', '/icons/icon-192.png'])
+    for (const p of ['/admin', '/admin/system', '/api/admin/login', '/api/scrape', '/_next/static/x.js', '/sw.js', '/maintenance.html', '/icons/icon-192.png'])
       expect(showsMaintenancePage(p)).toBe(false);
   });
 });
 
 describe('maintenance message', () => {
-  it('defaults to the Nov 1 text and can be overridden', () => {
+  it('defaults to the generic text and can be overridden', () => {
     expect(maintenanceMessage({})).toBe(DEFAULT_MESSAGE);
-    expect(DEFAULT_MESSAGE).toContain('November 1');
-    expect(maintenanceMessage({ MAINTENANCE_MESSAGE: '  Back Friday.  ' })).toBe('Back Friday.');
+        expect(maintenanceMessage({ MAINTENANCE_MESSAGE: '  Back Friday.  ' })).toBe('Back Friday.');
     expect(maintenanceMessage({ MAINTENANCE_MESSAGE: '   ' })).toBe(DEFAULT_MESSAGE);
   });
   it('escapes the message so it cannot inject markup', () => {
