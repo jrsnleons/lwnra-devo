@@ -81,30 +81,47 @@ const BOOK_MAP: Record<string, number> = {
   'revelation': 66, 'rev': 66, 'revelations': 66,
 };
 
-export function parseScriptureReference(reference: string): {
+export interface ParsedScripture {
   bookId: number;
   chapter: number;
   startVerse: number;
+  /** Chapter the passage ends in; equals `chapter` unless it spans chapters ("Acts 7:54 to 8:3"). */
+  endChapter: number;
   endVerse: number;
-} | null {
+}
+
+export function parseScriptureReference(reference: string): ParsedScripture | null {
   if (!reference || reference === 'Scripture Reading') return null;
 
-  // Match patterns like "1 John 4:9-16", "Psalm 23:1-6", "Romans 8:28", or just "John 3"
-  const match = reference.match(
-    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?$/
+  // Match "1 John 4:9-16", "Psalm 23:1-6", "Romans 8:28", "John 3", and cross-chapter
+  // ranges such as "Acts 7:54 to 8:3" / "Acts 7:54-8:3" (separator: - – — to through thru).
+  const match = reference.trim().match(
+    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*(?:[-–—]|to|through|thru)\s*(\d+)(?:\s*:\s*(\d+))?)?)?$/i
   );
 
   if (!match) return null;
 
-  const bookName = match[1].trim().toLowerCase();
+  const bookName = match[1].trim().toLowerCase().replace(/\s+/g, ' ');
   const chapter = parseInt(match[2], 10);
   const startVerse = match[3] ? parseInt(match[3], 10) : 1;
-  const endVerse = match[4] ? parseInt(match[4], 10) : (match[3] ? parseInt(match[3], 10) : 999);
+
+  let endChapter = chapter;
+  let endVerse: number;
+  if (match[5]) {
+    endChapter = parseInt(match[4], 10);
+    endVerse = parseInt(match[5], 10);
+  } else if (match[4]) {
+    endVerse = parseInt(match[4], 10);
+  } else {
+    endVerse = match[3] ? startVerse : 999;
+  }
+
+  if (endChapter < chapter) return null;
 
   const bookId = BOOK_MAP[bookName];
   if (!bookId) return null;
 
-  return { bookId, chapter, startVerse, endVerse };
+  return { bookId, chapter, startVerse, endChapter, endVerse };
 }
 
 interface ChapterVerse {
@@ -215,9 +232,30 @@ export async function fetchVerses(
   chapter: number,
   startVerse: number,
   endVerse: number,
-  provider?: ProviderId
+  provider?: ProviderId,
+  endChapter: number = chapter
 ): Promise<string> {
   const chosen = provider ?? (await getBibleSettings()).provider;
+
+  // Cross-chapter passage ("Acts 7:54 to 8:3"): first chapter from startVerse to
+  // its end, whole middle chapters, last chapter up to endVerse.
+  if (endChapter > chapter) {
+    const parts: string[] = [];
+    for (let c = chapter; c <= endChapter; c++) {
+      parts.push(
+        await fetchVerses(
+          translation,
+          bookId,
+          c,
+          c === chapter ? startVerse : 1,
+          c === endChapter ? endVerse : 999,
+          chosen
+        )
+      );
+    }
+    return parts.join('\n');
+  }
+
   const chapterData = await fetchChapterFromBolls(chosen, translation, bookId, chapter);
 
   const filteredVerses = chapterData.filter(
@@ -272,7 +310,7 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
   }
   result.parsed = true;
 
-  const { bookId, chapter, startVerse, endVerse } = parsed;
+  const { bookId, chapter, startVerse, endChapter, endVerse } = parsed;
   const { translations, provider } = await getBibleSettings();
 
   for (const translation of translations) {
@@ -292,7 +330,7 @@ export async function fetchAndCacheScripture(devotionalId: string, reference: st
         continue;
       }
 
-      const verseText = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, provider);
+      const verseText = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, provider, endChapter);
 
       await prisma.scriptureVerse.upsert({
         where: {
@@ -339,14 +377,14 @@ export async function fetchScriptureTranslations(reference: string): Promise<{
     throw new Error(`Could not parse scripture reference: "${reference}"`);
   }
 
-  const { bookId, chapter, startVerse, endVerse } = parsed;
+  const { bookId, chapter, startVerse, endChapter, endVerse } = parsed;
   const { translations, provider } = await getBibleSettings();
   const verses: Partial<Record<Translation, string>> = {};
   const errors: Partial<Record<Translation, string>> = {};
 
   for (const translation of translations) {
     try {
-      verses[translation] = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, provider);
+      verses[translation] = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, provider, endChapter);
     } catch (error: any) {
       errors[translation] = error.message;
     }

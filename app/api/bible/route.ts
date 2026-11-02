@@ -22,10 +22,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: `Could not parse reference: "${reference}"` }, { status: 400 });
   }
 
-  const { bookId, chapter, startVerse, endVerse } = parsed;
+  const { bookId, chapter, startVerse, endChapter, endVerse } = parsed;
 
   try {
-    const text = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, settings.provider);
+    const text = await fetchVerses(translation, bookId, chapter, startVerse, endVerse, settings.provider, endChapter);
     
     // Parse the output back into verse lines for the client-side UI
     const verses = text.split('\n').map(line => {
