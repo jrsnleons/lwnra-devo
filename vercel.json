@@ -4,10 +4,6 @@
     {
       "path": "/api/scrape",
       "schedule": "15 20 * * *"
-    },
-    {
-      "path": "/api/cron/neon-usage",
-      "schedule": "0 1 * * *"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessNeonUsage, neonAlertMessage } from './neonUsage';
+import { assessNeonUsage } from './neonUsage';
 
 const start = '2026-11-01T00:00:00Z';
 const end = '2026-12-01T00:00:00Z';
@@ -32,18 +32,5 @@ describe('assessNeonUsage', () => {
 
   it('respects a different allowance', () => {
     expect(assessNeonUsage({ computeSeconds: hours(150), periodStart: start, periodEnd: end, limitHours: 300, now: at(29) }).percent).toBe(50);
-  });
-});
-
-describe('neonAlertMessage', () => {
-  const base = { computeSeconds: hours(95), periodStart: start, periodEnd: end, now: at(20) };
-  it('stays quiet when usage is fine', () => {
-    expect(neonAlertMessage(assessNeonUsage({ ...base, computeSeconds: hours(5) }))).toBeNull();
-  });
-  it('explains what is at stake when critical', () => {
-    const m = neonAlertMessage(assessNeonUsage(base));
-    expect(m?.critical).toBe(true);
-    expect(m?.description).toContain('95 of 100 CU-hours');
-    expect(m?.description).toContain('blocks every query');
   });
 });

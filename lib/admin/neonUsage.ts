@@ -62,17 +62,3 @@ export function assessNeonUsage(input: {
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
-
-/** The Discord message for a level that needs attention; null when all is well. */
-export function neonAlertMessage(u: NeonUsage): { title: string; description: string; critical: boolean } | null {
-  if (u.level === 'ok' || u.level === 'watch') return null;
-  const critical = u.level === 'critical';
-  const pace = u.projectedPercent !== null ? ` At this pace the month ends at ${u.projectedPercent}%.` : '';
-  return {
-    critical,
-    title: critical ? 'Database is almost out of compute hours' : 'Database compute usage is running high',
-    description:
-      `Neon has used ${u.usedHours} of ${u.limitHours} CU-hours (${u.percent}%) this month, with ${u.daysLeft} day${u.daysLeft === 1 ? '' : 's'} to go.${pace} ` +
-      'At 100% Neon blocks every query and the site goes down until the allowance resets or the plan is upgraded.',
-  };
-}

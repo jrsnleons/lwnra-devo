@@ -196,6 +196,21 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
     }
   };
 
+  // Pull the verses fresh from the Bible, drop any hand-edited scripture script, then re-voice it.
+  const refreshScripture = async () => {
+    setGenerating(true);
+    try {
+      const res = await fetch(`/api/admin/audio/script/${encodeURIComponent(devotionalId)}/refresh-scripture`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setEditing(null);
+      await regenerate('SCRIPTURE');
+    } catch (err) {
+      onToast(err instanceof Error && err.message ? err.message : 'Could not refresh the scripture.', 'error');
+      setGenerating(false);
+    }
+  };
+
   const deleteAll = async () => {
     setDeleting(true);
     try {
@@ -314,6 +329,11 @@ export default function AudioManagementPanel({ devotionalId, onToast, onStatusCh
                 <button type="button" onClick={() => { setEditing(isEditing ? null : s.section); setEditText(s.scriptText); }} className={btn('ghost', 'sm', 'px-2')}>
                   Script
                 </button>
+                {s.section === 'SCRIPTURE' && (
+                  <button type="button" onClick={refreshScripture} disabled={generating} title="Fetch the verses again, reset the script and re-voice it" className={btn('ghost', 'sm', 'px-2')}>
+                    Refresh
+                  </button>
+                )}
                 <button type="button" onClick={() => regenerate(s.section)} disabled={generating} className={btn('ghost', 'sm', 'px-2')}>
                   Redo
                 </button>
