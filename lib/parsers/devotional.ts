@@ -29,7 +29,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
       }
 
       // 1. Scripture
-      const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:\s*[-–—]\s*\d+(?::\d+)?)?)/);
+      const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:\s*(?:[-–—]|to|through|thru)\s*\d+(?::\d+)?)?)/);
       const scripture = scriptureMatch ? scriptureMatch[1].trim() : "Scripture Reading";
 
       // 2. Verses (Disabled, fully relying on Bolls.life API instead)
