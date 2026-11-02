@@ -38,7 +38,7 @@ export async function POST(
 
     const { translations, provider } = await getBibleSettings();
     const translation = translations[0];
-    const verseText = await fetchVerses(translation, parsed.bookId, parsed.chapter, parsed.startVerse, parsed.endVerse, provider);
+    const verseText = await fetchVerses(translation, parsed.bookId, parsed.chapter, parsed.startVerse, parsed.endVerse, provider, parsed.endChapter);
     const verses = verseText.split('\n').map((v) => v.trim()).filter(Boolean);
 
     const overrides = { ...((devotional.scriptOverrides as Record<string, string> | null) ?? {}) };
