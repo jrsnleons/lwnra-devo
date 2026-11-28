@@ -91,7 +91,7 @@ export default async function TodayPage() {
             )}
           </section>
 
-          <SystemSummary lastSync={data.lastSync} tokenDays={data.tokenDays} />
+          <SystemSummary lastSync={data.lastSync} tokenDays={data.tokenDays} tokenNeverExpires={data.tokenNeverExpires} />
 
           <p className="text-[13px] text-ink-2">{plural(data.totalDevotionals, 'devotional')} in the archive.</p>
         </div>

@@ -7,6 +7,7 @@ import {
   publishState,
   tokenDaysLeft,
   tokenExpiry,
+  tokenNeverExpires,
   FB_TOKEN_WARN_DAYS,
   type AudioState,
   type PublishState,
@@ -103,6 +104,7 @@ export interface TodayData {
   latestPush: { title: string; recipients: number; delivered: number; clicked: number; createdAt: string; avgOpenRate: number | null } | null;
   lastSync: { status: string; triggeredAt: string; postsSynced: number } | null;
   tokenDays: number | null;
+  tokenNeverExpires: boolean;
   totalDevotionals: number;
 }
 
@@ -131,7 +133,7 @@ export async function getTodayData(now = Date.now()): Promise<TodayData> {
       orderBy: { createdTime: 'desc' },
       take: 5,
     }),
-    getMeta(['FB_TOKEN_CREATED_AT']),
+    getMeta(['FB_TOKEN_CREATED_AT', 'FB_TOKEN_EXPIRES_AT']),
     prisma.cronLog.findFirst({ orderBy: { triggeredAt: 'desc' } }),
     prisma.pushCampaign.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
     prisma.devotional.count(),
@@ -145,9 +147,9 @@ export async function getTodayData(now = Date.now()): Promise<TodayData> {
   const week = weekKeys.map(dayKey => ({ dayKey, devotional: byDay.get(dayKey) ?? null }));
   const attention: AttentionItem[] = [];
 
-  const tokenDays = tokenDaysLeft(meta.FB_TOKEN_CREATED_AT, now);
+  const tokenDays = tokenDaysLeft(meta.FB_TOKEN_CREATED_AT, now, meta.FB_TOKEN_EXPIRES_AT);
   if (tokenDays !== null && tokenDays <= FB_TOKEN_WARN_DAYS) {
-    const expiry = tokenExpiry(meta.FB_TOKEN_CREATED_AT)!;
+    const expiry = tokenExpiry(meta.FB_TOKEN_CREATED_AT, meta.FB_TOKEN_EXPIRES_AT)!;
     const when = expiry.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
     attention.push(tokenDays <= 0
       ? { kind: 'token', title: 'Facebook access has expired', detail: 'The nightly sync cannot read new posts until access is renewed.' }
@@ -228,6 +230,7 @@ export async function getTodayData(now = Date.now()): Promise<TodayData> {
       ? { status: lastSync.status, triggeredAt: lastSync.triggeredAt.toISOString(), postsSynced: lastSync.postsSynced }
       : null,
     tokenDays,
+    tokenNeverExpires: tokenNeverExpires(meta.FB_TOKEN_EXPIRES_AT),
     totalDevotionals,
   };
 }
@@ -236,10 +239,10 @@ export async function getTodayData(now = Date.now()): Promise<TodayData> {
 export async function getSystemNeedsAttention(now = Date.now()): Promise<boolean> {
   try {
     const [meta, lastSync] = await Promise.all([
-      getMeta(['FB_TOKEN_CREATED_AT']),
+      getMeta(['FB_TOKEN_CREATED_AT', 'FB_TOKEN_EXPIRES_AT']),
       prisma.cronLog.findFirst({ orderBy: { triggeredAt: 'desc' }, select: { status: true } }),
     ]);
-    const days = tokenDaysLeft(meta.FB_TOKEN_CREATED_AT, now);
+    const days = tokenDaysLeft(meta.FB_TOKEN_CREATED_AT, now, meta.FB_TOKEN_EXPIRES_AT);
     return (days !== null && days <= FB_TOKEN_WARN_DAYS) || (!!lastSync && lastSync.status !== 'SUCCESS');
   } catch {
     return false;
@@ -361,6 +364,8 @@ export async function getNextOpenDay(now = Date.now()): Promise<string> {
 export interface SystemData {
   tokenCreatedAt: string | null;
   tokenDays: number | null;
+  tokenExpiresAt: string | null;
+  tokenNeverExpires: boolean;
   webhookHint: string | null;
   missingVersesCount: number;
   /** What the Bible text section needs to show. */
@@ -371,7 +376,7 @@ export interface SystemData {
 
 export async function getSystemData(now = Date.now()): Promise<SystemData> {
   const [meta, logs, verseCounts, bible] = await Promise.all([
-    getMeta(['FB_TOKEN_CREATED_AT', 'DISCORD_WEBHOOK_URL']),
+    getMeta(['FB_TOKEN_CREATED_AT', 'FB_TOKEN_EXPIRES_AT', 'DISCORD_WEBHOOK_URL']),
     prisma.cronLog.findMany({ orderBy: { triggeredAt: 'desc' }, take: 60 }),
     prisma.devotional.findMany({ select: { scriptureVerses: { select: { translation: true } } } }),
     getBibleSettings(),
@@ -379,7 +384,9 @@ export async function getSystemData(now = Date.now()): Promise<SystemData> {
   const webhook = meta.DISCORD_WEBHOOK_URL || '';
   return {
     tokenCreatedAt: meta.FB_TOKEN_CREATED_AT ?? null,
-    tokenDays: tokenDaysLeft(meta.FB_TOKEN_CREATED_AT, now),
+    tokenDays: tokenDaysLeft(meta.FB_TOKEN_CREATED_AT, now, meta.FB_TOKEN_EXPIRES_AT),
+    tokenExpiresAt: tokenExpiry(meta.FB_TOKEN_CREATED_AT, meta.FB_TOKEN_EXPIRES_AT)?.toISOString() ?? null,
+    tokenNeverExpires: tokenNeverExpires(meta.FB_TOKEN_EXPIRES_AT),
     // Never send the webhook URL itself to the browser: it is a write credential.
     webhookHint: webhook ? webhook.slice(-4) : null,
     missingVersesCount: verseCounts.filter(v => missingTranslations(v.scriptureVerses.map(s => s.translation), bible.translations).length > 0).length,

@@ -8,6 +8,7 @@ import { btn, field, hint, Meter, Tag } from '../ui';
 import { formatBytes, useServiceStatus, useWorkerUsage } from '../useServiceStatus';
 import { FB_TOKEN_LIFETIME_DAYS, FB_TOKEN_WARN_DAYS } from '@/lib/admin/status';
 import { shortDate } from '@/lib/admin/format';
+import { FB_PAGE_ID } from '@/lib/services/fbToken';
 
 async function saveSettings(body: Record<string, string>) {
   const res = await fetch('/api/admin/update-settings', {
@@ -17,6 +18,7 @@ async function saveSettings(body: Record<string, string>) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.success) throw new Error(data.error || 'Could not save the setting.');
+  return data as { success: true; swappedFromUser?: boolean };
 }
 
 function Row({ id, name, status, children, action }: { id?: string; name: string; status: React.ReactNode; children?: React.ReactNode; action?: React.ReactNode }) {
@@ -42,12 +44,14 @@ export default function Connections({
   tokenDays,
   tokenCreatedAt,
   tokenExpiresAt,
+  tokenNeverExpires = false,
   webhookHint,
   missingVersesCount,
 }: {
   tokenDays: number | null;
   tokenCreatedAt: string | null;
   tokenExpiresAt: string | null;
+  tokenNeverExpires?: boolean;
   webhookHint: string | null;
   missingVersesCount: number;
 }) {
@@ -56,7 +60,7 @@ export default function Connections({
 
   return (
     <ul className="rounded-lg border border-rule bg-surface">
-      <FacebookRow tokenDays={tokenDays} tokenCreatedAt={tokenCreatedAt} tokenExpiresAt={tokenExpiresAt} />
+      <FacebookRow tokenDays={tokenDays} tokenCreatedAt={tokenCreatedAt} tokenExpiresAt={tokenExpiresAt} neverExpires={tokenNeverExpires} />
       <BibleRow missing={missingVersesCount} />
 
       <Row
@@ -120,7 +124,7 @@ export default function Connections({
   );
 }
 
-function FacebookRow({ tokenDays, tokenCreatedAt, tokenExpiresAt }: { tokenDays: number | null; tokenCreatedAt: string | null; tokenExpiresAt: string | null }) {
+function FacebookRow({ tokenDays, tokenCreatedAt, tokenExpiresAt, neverExpires }: { tokenDays: number | null; tokenCreatedAt: string | null; tokenExpiresAt: string | null; neverExpires: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(tokenDays !== null && tokenDays <= FB_TOKEN_WARN_DAYS);
@@ -134,10 +138,15 @@ function FacebookRow({ tokenDays, tokenCreatedAt, tokenExpiresAt }: { tokenDays:
     if (!token.trim()) return;
     setSaving(true);
     try {
-      await saveSettings({ fbAccessToken: token.trim() });
+      const result = await saveSettings({ fbAccessToken: token.trim() });
       setToken('');
       setOpen(false);
-      toast(`Facebook access renewed. It lasts ${FB_TOKEN_LIFETIME_DAYS} days.`, 'success');
+      toast(
+        result.swappedFromUser
+          ? 'Facebook access renewed. Your user token was swapped for the page’s own token.'
+          : 'Facebook access renewed. Facebook accepted the Page token.',
+        'success',
+      );
       router.refresh();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not save the token.', 'error');
@@ -151,7 +160,9 @@ function FacebookRow({ tokenDays, tokenCreatedAt, tokenExpiresAt }: { tokenDays:
       id="facebook"
       name="Facebook access"
       status={
-        tokenDays === null ? (
+        neverExpires ? (
+          <>Page token that never expires. Saved {tokenCreatedAt ? shortDate(tokenCreatedAt) : 'earlier'}.</>
+        ) : tokenDays === null ? (
           'Using the token from the server settings. Its age is not tracked until one is saved here.'
         ) : tokenDays <= 0 ? (
           <span className="font-medium text-bad">Expired on {shortDate(tokenExpiresAt!)}. The nightly sync cannot read new posts.</span>
@@ -179,26 +190,46 @@ function FacebookRow({ tokenDays, tokenCreatedAt, tokenExpiresAt }: { tokenDays:
       )}
       {open && (
         <form id="fb-renew" onSubmit={save} className="mt-4 flex max-w-[620px] flex-col gap-4 border-l-2 border-gold pl-4">
+          <p className="text-[14px] text-ink">
+            The site checks every token with Facebook before saving it, so a wrong paste never replaces a working one.
+          </p>
           <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-[14px] text-ink">
             <li>
               Open the{' '}
               <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-gold-ink">
                 Graph API Explorer <ExternalLink size={13} aria-hidden="true" />
-              </a>{' '}
-              and choose the church page.
+              </a>
+              . Choose the app <strong>lwnra-devo</strong>, keep <strong>User Token</strong>, and add the permissions{' '}
+              <code>pages_show_list</code> and <code>pages_read_engagement</code>.
             </li>
-            <li>Generate a page access token that can read the page’s posts.</li>
+            <li>Choose Generate Access Token. In the Facebook pop-up, choose Edit access and tick Living Word NRA.</li>
             <li>
-              Paste it into the{' '}
+              Copy the token into the{' '}
               <a href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-gold-ink">
                 Access Token Debugger <ExternalLink size={13} aria-hidden="true" />
-              </a>{' '}
-              and choose Extend Access Token.
+              </a>
+              {' '}and choose Extend Access Token at the bottom. Copy the extended token.
             </li>
-            <li>Paste the extended token below and save. The {FB_TOKEN_LIFETIME_DAYS}-day count starts again.</li>
+            <li>Paste it below and save. The site swaps it for the page’s own token, which does not expire.</li>
           </ol>
+          <details className="text-[14px] text-ink">
+            <summary className="cursor-pointer font-medium">Other way: paste a Page token yourself</summary>
+            <div className="mt-2 flex flex-col gap-1.5">
+              <p>
+                In the Graph API Explorer, put the extended user token in the Access Token box and run{' '}
+                <code>{FB_PAGE_ID}?fields=access_token</code>. Copy the <code>access_token</code> value, without quotes, and paste it below.
+              </p>
+              <p className={hint}>
+                Use this when the Page option in the Explorer keeps switching back to User Token, or <code>me/accounts</code> shows an empty list.
+                That happens when the page belongs to a Business portfolio.
+              </p>
+            </div>
+          </details>
+          <p className={hint}>
+            Removing the app in Facebook Settings, Business Integrations, cancels the saved token. Make a new one afterwards.
+          </p>
           <div className="flex flex-col gap-2">
-            <label htmlFor="fb-token" className="text-[14px] font-semibold">New access token</label>
+            <label htmlFor="fb-token" className="text-[14px] font-semibold">Extended user token or Page token</label>
             <input id="fb-token" type="password" autoComplete="off" spellCheck={false} value={token} onChange={e => setToken(e.target.value)} className={`${field} font-mono`} />
           </div>
           <div>

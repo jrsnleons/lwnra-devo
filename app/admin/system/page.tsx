@@ -1,5 +1,5 @@
 import { getSystemData } from '@/lib/admin/data';
-import { explainSyncError, tokenExpiry } from '@/lib/admin/status';
+import { explainSyncError } from '@/lib/admin/status';
 import { plural, stamp } from '@/lib/admin/format';
 import { FetchFromFacebookButton } from '@/components/admin/actions';
 import { EmptyState, PageHeader, SectionTitle, Tag } from '@/components/admin/ui';
@@ -27,7 +27,6 @@ export default async function SystemPage() {
         })
       : null,
   ]);
-  const expiry = data ? tokenExpiry(data.tokenCreatedAt) : null;
   const lastFailure = data?.logs.find(l => l.status !== 'SUCCESS');
 
   return (
@@ -58,7 +57,8 @@ export default async function SystemPage() {
         <Connections
           tokenDays={data.tokenDays}
           tokenCreatedAt={data.tokenCreatedAt}
-          tokenExpiresAt={expiry ? expiry.toISOString() : null}
+          tokenExpiresAt={data.tokenExpiresAt}
+          tokenNeverExpires={data.tokenNeverExpires}
           webhookHint={data.webhookHint}
           missingVersesCount={data.missingVersesCount}
         />

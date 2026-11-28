@@ -20,9 +20,11 @@ function Row({ tone, label, value, valueTone }: { tone: Tone; label: string; val
 export default function SystemSummary({
   lastSync,
   tokenDays,
+  tokenNeverExpires = false,
 }: {
   lastSync: { status: string; triggeredAt: string; postsSynced: number } | null;
   tokenDays: number | null;
+  tokenNeverExpires?: boolean;
 }) {
   const { status, loading } = useServiceStatus();
 
@@ -45,7 +47,7 @@ export default function SystemSummary({
         <Row
           tone={tokenTone}
           label="Facebook access"
-          value={tokenDays === null ? 'Set in environment' : tokenDays <= 0 ? 'Expired' : `${tokenDays} days left`}
+          value={tokenNeverExpires ? 'Never expires' : tokenDays === null ? 'Set in environment' : tokenDays <= 0 ? 'Expired' : `${tokenDays} days left`}
           valueTone={tokenTone === 'attn' ? 'attn' : tokenTone === 'bad' ? 'bad' : undefined}
         />
         <Row

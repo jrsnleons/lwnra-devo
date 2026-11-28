@@ -3,8 +3,13 @@
 
 import { DEFAULT_TRANSLATIONS } from '../translations';
 
-/** Facebook long-lived page tokens last 60 days from when they were saved. */
+/**
+ * Fallback lifetime for tokens saved before the real expiry was recorded
+ * (FB_TOKEN_EXPIRES_AT). Facebook long-lived user tokens last 60 days.
+ */
 export const FB_TOKEN_LIFETIME_DAYS = 60;
+/** FB_TOKEN_EXPIRES_AT value for a Page token that never expires. */
+export const FB_TOKEN_NEVER = 'never';
 /** Start warning this many days before the token expires. */
 export const FB_TOKEN_WARN_DAYS = 14;
 
@@ -36,23 +41,43 @@ export function missingTranslations(present: string[], expected: readonly string
   return expected.filter(t => !have.has(t));
 }
 
-/**
- * Days left on the Facebook token, or null when the token comes from the
- * environment (no save date recorded). Zero or negative means expired.
- */
-export function tokenDaysLeft(tokenCreatedAt: string | null | undefined, now: number): number | null {
-  if (!tokenCreatedAt) return null;
-  const created = new Date(tokenCreatedAt).getTime();
-  if (Number.isNaN(created)) return null;
-  const expires = created + FB_TOKEN_LIFETIME_DAYS * DAY_MS;
-  return Math.ceil((expires - now) / DAY_MS);
+/** True when Facebook said the saved token never expires. */
+export function tokenNeverExpires(tokenExpiresAt: string | null | undefined): boolean {
+  return tokenExpiresAt === FB_TOKEN_NEVER;
 }
 
-export function tokenExpiry(tokenCreatedAt: string | null | undefined): Date | null {
+/**
+ * When the saved Facebook token expires: the date Facebook reported when it
+ * was saved, else 60 days after the save date for older tokens. Null when it
+ * never expires or comes from the environment.
+ */
+export function tokenExpiry(
+  tokenCreatedAt: string | null | undefined,
+  tokenExpiresAt?: string | null,
+): Date | null {
+  if (tokenNeverExpires(tokenExpiresAt)) return null;
+  if (tokenExpiresAt) {
+    const reported = new Date(tokenExpiresAt);
+    if (!Number.isNaN(reported.getTime())) return reported;
+  }
   if (!tokenCreatedAt) return null;
   const created = new Date(tokenCreatedAt).getTime();
   if (Number.isNaN(created)) return null;
   return new Date(created + FB_TOKEN_LIFETIME_DAYS * DAY_MS);
+}
+
+/**
+ * Days left on the Facebook token. Null when it never expires or comes from
+ * the environment (check tokenNeverExpires to tell them apart). Zero or
+ * negative means expired.
+ */
+export function tokenDaysLeft(
+  tokenCreatedAt: string | null | undefined,
+  now: number,
+  tokenExpiresAt?: string | null,
+): number | null {
+  const expiry = tokenExpiry(tokenCreatedAt, tokenExpiresAt);
+  return expiry ? Math.ceil((expiry.getTime() - now) / DAY_MS) : null;
 }
 
 /** "6:12" for 372 seconds; "1:02:05" past an hour. */
