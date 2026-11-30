@@ -6,9 +6,10 @@ import { getHomePageData } from '@/lib/queries';
 import { getReaderPause } from '@/lib/readerPause';
 import { devotionalMetadata, homeMetadata } from '@/lib/devotionalMetadata';
 
-// Each devotional's page is built on its first visit, then served from the CDN
-// until a devotional changes (DEVOTIONALS_TAG), the pause flips, or 6 hours pass.
-export const revalidate = 21600;
+// Each devotional's page is built on its first visit, then served from the CDN.
+// Short `revalidate` = short CDN cache time, so edits and the pause show within a
+// minute or two; rebuilding reads cached data, not the database (see app/page.tsx).
+export const revalidate = 60;
 export const dynamicParams = true;
 
 export function generateStaticParams(): { id: string }[] {
