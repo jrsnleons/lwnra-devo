@@ -4,6 +4,17 @@ import { useEffect, useState } from 'react';
 
 type State = 'unsupported' | 'off' | 'on' | 'blocked' | 'busy';
 
+/** True when the subscription was made with a different VAPID key than the current one. */
+function madeWithOldKey(sub: PushSubscription): boolean {
+  const current = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const used = sub.options?.applicationServerKey;
+  if (!current || !used) return false;
+  const b64 = current.replace(/-/g, '+').replace(/_/g, '/');
+  const want = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), c => c.charCodeAt(0));
+  const have = new Uint8Array(used);
+  return have.length !== want.length || have.some((b, i) => b !== want[i]);
+}
+
 /** The morning push notification: whether it's on for this device, and a toggle. */
 export function useReminder() {
   const [state, setState] = useState<State>('unsupported');
@@ -21,6 +32,18 @@ export function useReminder() {
         if (cancelled || !sub) return;
         // A subscription about to expire is as good as none.
         if (sub.expirationTime && Date.now() > sub.expirationTime - 5 * 60 * 1000) return;
+        // After a VAPID key change, pushes to this subscription can no longer be
+        // delivered. Drop it and show the reminder as off so it can be turned on again.
+        if (madeWithOldKey(sub)) {
+          const { endpoint } = sub;
+          sub.unsubscribe().catch(() => {});
+          fetch('/api/subscribe', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint }),
+          }).catch(() => {});
+          return;
+        }
         setSubscription(sub);
         setState('on');
       });
