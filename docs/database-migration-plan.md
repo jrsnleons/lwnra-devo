@@ -106,6 +106,9 @@ Keep Neon untouched for 30 days, then delete the project.
   in `/api/collect`) and add it.
 - **Backups.** Hostinger backs up MySQL daily. For a copy you control, export weekly from
   phpMyAdmin (or `mysqldump`) to R2 or Google Drive.
+- **Uptime monitor database check.** In `cloudflare/uptime-monitor/wrangler.toml`, set
+  `DB_CHECK_EVERY_MINUTES = "5"` and redeploy the worker, so database outages are caught
+  too (kept off on Neon so the checks don't keep it awake).
 - **Shared-hosting limits.** If logs ever show "Too many connections", lower `POOL_SIZE`
   in `lib/db.ts`.
 - **Service worker in the built-in test browser.** Locally, the in-app browser refuses to

@@ -36,9 +36,9 @@ Measured during the move: on Neon, the first audio request after idle took **5.2
 2. **Shorter page refresh once on MySQL.** `app/page.tsx` refreshes every 6 hours only to
    avoid waking Neon. With a local database, 15–60 minutes is cheap and makes
    scheduled devotionals appear on time.
-3. **Lock-screen and headphone controls for audio** (MediaSession API, not used today).
-   Play/pause/skip from the lock screen and car, with the devotional title and artwork.
-   High value for listeners, small change in `AudioPlayerProvider`.
+3. ✅ **Lock-screen and headphone controls for audio** (built 2026-11-30): title,
+   scripture, reader and artwork on the lock screen; play/pause, skip 15 s, previous/next
+   part and scrubbing from the lock screen, headphones and car.
 4. **Watch LCP on phones.** A local test showed ~2.4 s on desktop for the home page. If
    Analytics shows phone LCP over 2.5 s: check the "new look" welcome dialog and fonts
    (preload only the weights used above the fold).
@@ -54,11 +54,12 @@ Measured during the move: on Neon, the first audio request after idle took **5.2
 
 Pick by what the numbers say, one at a time, and compare the month before and after.
 
-- **Install hint for iPhone** (if "Installed app" is low): iOS has no install prompt; a
-  one-time, dismissible "Add to Home Screen" sheet after the second visit, with the
-  share-button picture. Installed readers come back far more often.
-- **Facebook in-app browser** (if "Facebook app" is a big share): it can't install the app
-  or keep reminders. Show a small "Open in Safari / Chrome" note there only.
+- **Install hint** already exists (`components/A2HSOnboarding.tsx`: the browser's install
+  prompt, or iPhone steps, from the second visit). If "Installed app" stays low, try
+  showing it after a devotional is read to the end instead of on load.
+- ✅ **Facebook / Instagram / Messenger in-app browsers** (built 2026-11-30): the install
+  hint is hidden there and a note suggests Safari or Chrome instead. Watch "Came from"
+  and "Installed app" to see if it helps.
 - **Continue where you left off** (if "Read to the end" is low on long devotionals):
   remember scroll position per devotional, like audio already resumes.
 - **Reminder time choice** (if notification opens are low): let readers pick the hour;
@@ -71,10 +72,11 @@ Pick by what the numbers say, one at a time, and compare the month before and af
 
 ## 4. Reliability
 
-- **Uptime check**: a free monitor (e.g. UptimeRobot) on the home page and `/api/archive`,
-  alerting the Discord channel.
-- **Error spike alert**: a daily check (in the nightly sync) that posts to Discord when
-  analytics errors jump, or when no page views were recorded in 24 hours (tracking broken).
+- ✅ **Uptime monitor** (built, not deployed): `cloudflare/uptime-monitor`, a Cloudflare
+  Worker checking every 5 minutes and posting to the Discord webhook. Deploy steps in its
+  README. After the MySQL move, set `DB_CHECK_EVERY_MINUTES` to 5.
+- ✅ **Error spike / no-visits alert** (built, on the MySQL branch):
+  `lib/analytics/healthAlerts.ts`, run by the 4:15 AM sync, posts to the same webhook.
 - **Backups you control**: a weekly MySQL export to R2 or Google Drive, and try a restore
   once.
 - **Keep `.env` safe**: it's the only readable copy of the secrets.

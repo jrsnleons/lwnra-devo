@@ -6,6 +6,7 @@ import { fetchAndCacheScripture, isScriptureFetchEmpty } from '@/lib/services/bi
 import { sendDiscordAlert, DISCORD_RED, DISCORD_AMBER } from '@/lib/services/discord';
 import { verifyAdminToken } from '@/lib/auth';
 import { runRetention } from '@/lib/services/retention';
+import { runHealthAlerts } from '@/lib/analytics/healthAlerts';
 import { prisma } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { DEVOTIONALS_TAG } from '@/lib/queries';
@@ -234,6 +235,9 @@ export async function GET(request: NextRequest) {
   if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
+
+  // Once a day: tell Discord about an error spike or a day with no visits.
+  after(() => runHealthAlerts());
 
   return runScraperPipeline();
 }
