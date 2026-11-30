@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { prisma } from '@/lib/db';
+import { devotionalPath } from '@/lib/links';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
@@ -22,7 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const devotionalUrls = devotionals.map((dev) => ({
-    url: `${baseUrl}/?id=${dev.id}`,
+    url: `${baseUrl}${devotionalPath(dev.id)}`,
     lastModified: new Date(dev.updatedAt ?? dev.createdTime),
     changeFrequency: 'monthly' as const,
     priority: 0.8,

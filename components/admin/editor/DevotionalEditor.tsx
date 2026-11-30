@@ -11,6 +11,7 @@ import { longDayLabel, timeLabel } from '@/lib/admin/format';
 import AudioManagementPanel from '../AudioManagementPanel';
 import { useToast } from '../Toast';
 import { btn, field, hint, label, Tag } from '../ui';
+import { previewPath } from '@/lib/links';
 
 interface FormState {
   title: string;
@@ -245,7 +246,7 @@ export default function DevotionalEditor({
         <div className="flex items-center gap-3">
           <span aria-live="polite" className="text-[14px] text-ink-2">{dirty ? 'Unsaved changes' : isNew ? '' : 'All changes saved'}</span>
           {!isNew && savedState === 'published' && (
-            <a href={`/?id=${encodeURIComponent(devotional!.id)}`} target="_blank" rel="noopener noreferrer" className={btn('default')}>
+            <a href={previewPath(devotional!.id)} target="_blank" rel="noopener noreferrer" className={btn('default')}>
               View on site <ArrowUpRight size={15} aria-hidden="true" />
             </a>
           )}

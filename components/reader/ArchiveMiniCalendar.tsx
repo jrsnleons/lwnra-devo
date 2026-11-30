@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { devotionalPath } from '@/lib/links';
 
 export interface MiniDay {
   day: number;
@@ -69,7 +70,7 @@ export default function ArchiveMiniCalendar({
               <li key={day}>
                 {d ? (
                   <Link
-                    href={`/?id=${encodeURIComponent(d.id)}`}
+                    href={devotionalPath(d.id)}
                     title={d.title}
                     aria-current={today ? 'date' : undefined}
                     className={`${base} no-underline ${d.hit ? 'bg-r-gold font-semibold text-r-on-gold' : 'bg-r-wash text-r-ink hover:bg-r-seg'} ${today ? 'ring-2 ring-r-ink ring-offset-2 ring-offset-r-bg' : ''}`}

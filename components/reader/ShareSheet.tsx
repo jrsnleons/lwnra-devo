@@ -3,12 +3,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Download, ImageDown, Link2, Mail, Share2, X } from 'lucide-react';
 import { shareImagePath } from '@/lib/og';
+import { devotionalPath } from '@/lib/links';
 import SheetHandle from './SheetHandle';
+import { drawQuoteCard } from '@/lib/reader/quoteCard';
+import { formatLongDate } from '@/lib/format/date';
 
 export interface ShareTarget {
   id: string;
   title: string;
   scripture: string;
+  /** The devotional's date, printed on a passage picture. */
+  createdTime?: string;
   /** Set when sharing a passage someone selected rather than the whole devotional. */
   quote?: { text: string; reference?: string; section?: string };
 }
@@ -22,7 +27,7 @@ function textFragment(text: string): string {
 }
 
 function shareCopy(t: ShareTarget, origin: string) {
-  const base = `${origin}/?id=${encodeURIComponent(t.id)}`;
+  const base = `${origin}${devotionalPath(t.id)}`;
   if (t.quote) {
     const cite = t.quote.reference || t.title;
     return {
@@ -71,7 +76,11 @@ export default function ShareSheet({ target, onClose }: { target: ShareTarget | 
   const [touch, setTouch] = useState(false);
   const [origin, setOrigin] = useState('');
 
-  const image = target ? shareImagePath({ id: target.id, title: target.title, scripture: target.scripture, quote: target.quote?.text, reference: target.quote?.reference, section: target.quote?.section }) : '';
+  // The whole-devotional picture is the same for everyone, so the server draws it
+  // once and the CDN keeps it. A selected passage is different every time, so the
+  // browser draws that one (lib/reader/quoteCard.ts).
+  const serverImage = target && !target.quote ? shareImagePath({ id: target.id, title: target.title, scripture: target.scripture }) : '';
+  const [preview, setPreview] = useState('');
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -94,23 +103,37 @@ export default function ShareSheet({ target, onClose }: { target: ShareTarget | 
   // the share menu straight from a tap, so the file has to be ready by then.
   useEffect(() => {
     setFile(null);
+    setPreview('');
     setImageFailed(false);
     setCopied(false);
-    if (!image) return;
+    if (!target) return;
     let cancelled = false;
-    fetch(image)
-      .then(r => (r.ok ? r.blob() : Promise.reject()))
+    let objectUrl = '';
+    const quote = target.quote;
+    const picture: Promise<Blob> = quote
+      ? drawQuoteCard({
+          text: quote.text,
+          scripture: (quote.section || 'SCRIPTURE') === 'SCRIPTURE',
+          reference: quote.reference || ((quote.section || 'SCRIPTURE') === 'SCRIPTURE' ? target.scripture : ''),
+          title: target.title,
+          date: target.createdTime ? formatLongDate(target.createdTime) : '',
+        })
+      : fetch(serverImage).then(r => (r.ok ? r.blob() : Promise.reject()));
+    picture
       .then(blob => {
         if (cancelled) return;
-        const f = new File([blob], `lwnra-${slug(target?.title ?? '')}.png`, { type: 'image/png' });
+        const f = new File([blob], `lwnra-${slug(target.title)}.png`, { type: 'image/png' });
+        objectUrl = URL.createObjectURL(blob);
+        setPreview(objectUrl);
         setFile(f);
         setCanShareFiles(!!navigator.canShare?.({ files: [f] }));
       })
       .catch(() => !cancelled && setImageFailed(true));
     return () => {
       cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [image, target?.title]);
+  }, [target, serverImage]);
 
   if (!target) return <dialog ref={dialog} className="hidden" />;
 
@@ -202,11 +225,11 @@ export default function ShareSheet({ target, onClose }: { target: ShareTarget | 
           <div className={`relative overflow-hidden rounded-lg border border-r-line bg-[#1a1714] aspect-[4/5] w-[min(230px,58vw)]`}>
             {!file && !imageFailed && <div className="r-breathe absolute inset-0 bg-[#24201b]" aria-hidden="true" />}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={image}
+            {preview && <img
+              src={preview}
               alt={portrait ? `A card with the words “${target.quote!.text.slice(0, 80)}”` : `A card for ${target.title}`}
               className={`h-full w-full object-cover transition-opacity duration-300 ${file ? 'opacity-100' : 'opacity-0'}`}
-            />
+            />}
           </div>
         </figure>
 

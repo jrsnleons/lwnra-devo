@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { btn, field } from "@/components/admin/ui";
 
-// Only follow ?next= back into the admin, never to another site.
+// Only follow ?next= back into the admin or the preview, never to another site.
 function nextPath(): string {
   const next = new URLSearchParams(window.location.search).get("next") || "";
-  return /^\/admin(\/|\?|$)/.test(next) ? next : "/admin";
+  return /^\/(admin|preview)(\/|\?|$)/.test(next) ? next : "/admin";
 }
 
 export default function AdminLogin() {

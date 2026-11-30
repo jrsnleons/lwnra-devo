@@ -4,8 +4,8 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { getArchive, searchDevotionals, type ArchiveEntry } from '@/lib/queries';
 import { formatLongDate } from '@/lib/format/date';
 import Maintenance from '@/components/reader/Maintenance';
-import PausedBanner from '@/components/reader/PausedBanner';
-import { readerGate } from '@/lib/readerGate';
+import { getReaderPause } from '@/lib/readerPause';
+import { devotionalPath } from '@/lib/links';
 import ArchiveMiniCalendar from '@/components/reader/ArchiveMiniCalendar';
 import { ArchiveShell, ReadMark, SavedList, StreakNote } from '@/components/reader/ArchiveParts';
 
@@ -41,8 +41,8 @@ export default async function ArchivePage({
 }: {
   searchParams: Promise<{ month?: string; q?: string; tab?: string }>;
 }) {
-  const gate = await readerGate();
-  if (gate.blocked) return <Maintenance message={gate.message} />;
+  const pause = await getReaderPause();
+  if (pause.on) return <Maintenance message={pause.message} />;
   const sp = await searchParams;
   const q = (sp.q ?? '').trim().slice(0, 80);
   const tab = sp.tab === 'saved' ? 'saved' : 'date';
@@ -86,7 +86,6 @@ export default async function ArchivePage({
 
   return (
     <>
-    {gate.paused && <PausedBanner />}
     <ArchiveShell>
       <div className="px-5 pb-20 pt-10 md:px-8 md:pt-14">
         <div className="mx-auto flex max-w-[1080px] flex-col gap-7">
@@ -134,7 +133,7 @@ export default async function ArchivePage({
                 <ul className="divide-y divide-r-line border-y border-r-line">
                   {results.map(d => (
                     <li key={d.id}>
-                      <Link href={`/?id=${encodeURIComponent(d.id)}`} className="flex flex-col gap-0.5 py-3 text-r-ink no-underline hover:underline hover:underline-offset-4">
+                      <Link href={devotionalPath(d.id)} className="flex flex-col gap-0.5 py-3 text-r-ink no-underline hover:underline hover:underline-offset-4">
                         <span className="font-r-serif text-[18px]">{d.title}</span>
                         <span className="text-[14px] text-r-ink-2">{formatLongDate(d.createdTime)}{d.scripture ? ` · ${d.scripture}` : ''}</span>
                       </Link>
@@ -218,7 +217,7 @@ export default async function ArchivePage({
                           return (
                             <li key={day} className={`${cell} bg-r-raised`}>
                               <Link
-                                href={`/?id=${encodeURIComponent(d.id)}`}
+                                href={devotionalPath(d.id)}
                                 aria-current={isToday ? 'date' : undefined}
                                 className={`r-lift flex h-full flex-col items-center gap-1.5 p-2 text-r-ink no-underline hover:bg-r-wash md:items-stretch md:p-2.5 ${isToday ? 'bg-r-now' : ''}`}
                               >
@@ -238,7 +237,7 @@ export default async function ArchivePage({
                     <ul className="mt-2 divide-y divide-r-line border-y border-r-line md:hidden">
                       {inMonth.map(d => (
                         <li key={d.id}>
-                          <Link href={`/?id=${encodeURIComponent(d.id)}`} className="flex items-baseline gap-4 py-3 text-r-ink no-underline">
+                          <Link href={devotionalPath(d.id)} className="flex items-baseline gap-4 py-3 text-r-ink no-underline">
                             <span className="tnum w-8 flex-none text-[14px] text-r-ink-2">{Number(dayKey(d.createdTime).slice(8))}</span>
                             <span className="font-r-serif text-[17px]">{d.title}</span>
                           </Link>

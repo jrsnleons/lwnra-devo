@@ -21,6 +21,7 @@ import { ActionRail, SectionRail, type RailSection } from './DesktopRails';
 import { useMediaQuery } from './useMediaQuery';
 import { useSentenceHighlight } from './useSentenceHighlight';
 import { KEYS, readJSON, readString, useFavorites, useMarkRead, useTextSettings, write, type SavedDevotional } from './storage';
+import { devotionalPath } from '@/lib/links';
 
 export interface ReaderDevotional {
   id: string;
@@ -50,14 +51,14 @@ export interface ReaderProps {
   announcement?: string;
   /** Set when an admin is previewing a devotional that isn't live yet. */
   scheduledFor?: string;
-  /** Where day links point. Defaults to the shareable `/?id=` form. */
+  /** Where day links point. Defaults to the shareable `/d/[id]` page. */
   hrefFor?: (id: string) => string;
 }
 
 const MANILA = 'Asia/Manila';
 const weekday = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { weekday: 'long', timeZone: MANILA });
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: MANILA });
-const defaultHref = (id: string) => `/?id=${encodeURIComponent(id)}`;
+const defaultHref = devotionalPath;
 
 function readingMinutes(d: ReaderDevotional) {
   const words = [d.content, d.prayer, ...d.reflectionQuestions].join(' ').split(/\s+/).filter(Boolean).length;
@@ -241,6 +242,7 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
       id: devotional.id,
       title: devotional.title,
       scripture: passage?.reference || devotional.scripture,
+      createdTime: devotional.createdTime,
       quote: { text: cleanQuote(text, section), section, reference: section === 'SCRIPTURE' ? verseReference(passage?.reference || devotional.scripture, verseLines, from, to) : undefined },
     });
   };

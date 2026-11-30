@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { requireAdmin } from '@/lib/auth';
+import { SITE_STATUS_TAG } from '@/lib/readerPause';
 import { getMaintenance, MAX_MESSAGE, setMaintenance } from '@/lib/services/siteStatus';
 
 export async function GET(request: NextRequest) {
@@ -27,7 +29,12 @@ export async function POST(request: NextRequest) {
     );
   }
   try {
-    return NextResponse.json(await setMaintenance(body.on, body.message));
+    const result = await setMaintenance(body.on, body.message);
+    // The reader pages are pre-built: expire the cached pause and the pages so the
+    // next visit rebuilds them with the new state.
+    revalidateTag(SITE_STATUS_TAG, { expire: 0 });
+    revalidatePath('/', 'layout');
+    return NextResponse.json(result);
   } catch (err) {
     console.error('site-status', err);
     return NextResponse.json({ error: 'Could not save. Try again.' }, { status: 500 });

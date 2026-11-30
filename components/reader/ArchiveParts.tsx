@@ -8,6 +8,7 @@ import { streakIsAlive } from '@/lib/format/streak';
 import ReaderShell from './ReaderShell';
 import { KEYS, readJSON, readString, useFavorites, useSavedVerses } from './storage';
 import { useVerseLookup } from './VerseDialog';
+import { devotionalPath } from '@/lib/links';
 
 const HistoryContext = createContext<Set<string>>(new Set());
 
@@ -75,7 +76,7 @@ export function SavedList() {
           <ul className="divide-y divide-r-line border-y border-r-line">
             {sorted.map(f => (
               <li key={f.id} className="flex items-center gap-3 py-3">
-                <Link href={`/?id=${encodeURIComponent(f.id)}`} className="flex min-w-0 flex-1 flex-col gap-0.5 text-r-ink no-underline hover:underline hover:underline-offset-4">
+                <Link href={devotionalPath(f.id)} className="flex min-w-0 flex-1 flex-col gap-0.5 text-r-ink no-underline hover:underline hover:underline-offset-4">
                   <span className="font-r-serif text-[18px]">{f.title}</span>
                   <span className="text-[14px] text-r-ink-2">{formatLongDate(f.createdTime)}{f.scripture ? ` · ${f.scripture}` : ''}</span>
                 </Link>

@@ -48,6 +48,18 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/og': ['./public/fonts/**/*'],
   },
+  async redirects() {
+    return [
+      {
+        // Devotional links used to be `/?id=…`; those pages had to be rendered on
+        // every visit. Each devotional now has a pre-built page at /d/[id].
+        source: '/',
+        has: [{ type: 'query', key: 'id', value: '(?<id>.+)' }],
+        destination: '/d/:id',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default withPWA(nextConfig);

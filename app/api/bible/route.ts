@@ -47,6 +47,9 @@ export async function GET(request: NextRequest) {
       translation,
       text,
       verses
+    }, {
+      // Scripture doesn't change: let the CDN answer repeat lookups.
+      headers: { 'Cache-Control': 'public, s-maxage=604800, stale-while-revalidate=86400' },
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Failed to fetch verses" }, { status: 500 });
