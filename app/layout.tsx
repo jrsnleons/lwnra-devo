@@ -111,8 +111,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeProvider>
           {children}
-          <Analytics />
-          <SpeedInsights />
+          {/* Vercel's analytics only exist on Vercel; elsewhere their scripts 404. */}
+          {process.env.VERCEL && (
+            <>
+              <Analytics />
+              <SpeedInsights />
+            </>
+          )}
         </ThemeProvider>
       </body>
     </html>
