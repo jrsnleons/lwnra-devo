@@ -113,10 +113,19 @@ export function useAudioPlayer() {
 
 interface AudioPlayerProviderProps {
   devotionalId: string;
+  /** Shown on the lock screen and in Control Center while it plays. */
+  title?: string;
+  /** Second line on the lock screen, e.g. the scripture reference. */
+  subtitle?: string;
   children: React.ReactNode;
 }
 
-export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProviderProps) {
+const LOCK_SCREEN_ARTWORK = [
+  { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+  { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+];
+
+export function AudioPlayerProvider({ devotionalId, title, subtitle, children }: AudioPlayerProviderProps) {
   const [sections, setSections] = useState<AudioSectionData[]>([]);
   const [voiceName, setVoiceName] = useState('Unknown');
   const [hasAudio, setHasAudio] = useState(false);
@@ -568,6 +577,74 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
   }
 
   const totalDuration = sections.reduce((sum, s) => sum + s.duration, 0);
+
+  // Lock screen, Control Center, headphones and car controls (Media Session API).
+  // Handlers are re-registered every render so they always call the current
+  // functions; that's cheap and avoids stale closures.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !hasInteracted) return;
+    const ms = navigator.mediaSession;
+    const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+      ['play', () => play()],
+      ['pause', () => pause()],
+      ['seekbackward', () => skipBackward()],
+      ['seekforward', () => skipForward()],
+      ['previoustrack', () => prevSection()],
+      ['nexttrack', () => nextSection()],
+      ['seekto', (d) => d.seekTime != null && seek(d.seekTime)],
+    ];
+    for (const [action, handler] of handlers) {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // Older browsers reject actions they don't know.
+      }
+    }
+  });
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !hasInteracted) return;
+    const ms = navigator.mediaSession;
+    if (typeof MediaMetadata !== 'undefined') {
+      ms.metadata = new MediaMetadata({
+        title: title || 'Today’s devotional',
+        artist: [subtitle, voiceName !== 'Unknown' ? `Read by ${voiceName}` : null].filter(Boolean).join(' · '),
+        album: 'LWNRA Devotionals',
+        artwork: LOCK_SCREEN_ARTWORK,
+      });
+    }
+  }, [hasInteracted, title, subtitle, voiceName]);
+
+  // Play state and position, so the lock screen shows the right button and progress.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !hasInteracted) return;
+    const ms = navigator.mediaSession;
+    ms.playbackState = isPlaying ? 'playing' : 'paused';
+    const duration = sections[currentSectionIndex]?.duration ?? 0;
+    if (duration > 0 && 'setPositionState' in ms) {
+      try {
+        ms.setPositionState({ duration, playbackRate, position: Math.min(duration, Math.max(0, audioRef.current?.currentTime ?? 0)) });
+      } catch {
+        // Some browsers throw while the duration is still unknown.
+      }
+    }
+  }, [hasInteracted, isPlaying, currentSectionIndex, playbackRate, sections]);
+
+  // Clear the lock-screen controls when leaving the devotional.
+  useEffect(
+    () => () => {
+      if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+      navigator.mediaSession.metadata = null;
+      for (const action of ['play', 'pause', 'seekbackward', 'seekforward', 'previoustrack', 'nexttrack', 'seekto'] as MediaSessionAction[]) {
+        try {
+          navigator.mediaSession.setActionHandler(action, null);
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [],
+  );
 
   return (
     <AudioPlayerContext.Provider

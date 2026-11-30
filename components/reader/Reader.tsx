@@ -549,11 +549,23 @@ function ListenGlyph({ playing }: { playing: boolean }) {
   );
 }
 
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+
+/** "BACK TO THE ADDRESS" → "Back to the Address", for the lock screen. Mixed-case titles are left alone. */
+function titleCase(title: string): string {
+  if (title !== title.toUpperCase()) return title;
+  return title
+    .toLowerCase()
+    .split(' ')
+    .map((w, i) => (i > 0 && SMALL_WORDS.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
 /** The reading page for one devotional, with narration when it has audio. */
 export default function Reader(props: ReaderProps) {
   return (
     <ReaderProviders>
-      <AudioPlayerProvider devotionalId={props.devotional.id}>
+      <AudioPlayerProvider devotionalId={props.devotional.id} title={titleCase(props.devotional.title)} subtitle={props.devotional.scripture}>
         <ReaderBody {...props} />
       </AudioPlayerProvider>
     </ReaderProviders>

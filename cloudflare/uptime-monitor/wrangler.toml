@@ -1,0 +1,23 @@
+# Uptime monitor for the devotional site. Runs on Cloudflare, so it still
+# alerts when Hostinger itself is down. Deploy: see README.md in this folder.
+name = "uptime-monitor"
+main = "src/index.ts"
+compatibility_date = "2025-07-01"
+
+# Every 5 minutes.
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Remembers whether the site was up or down, so Discord only hears about changes.
+# Create it once with `npx wrangler kv namespace create STATE` and paste the id here.
+[[kv_namespaces]]
+binding = "STATE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+SITE = "https://devo.livingwordnra.com"
+# 0 = don't touch the database. While the site is on Neon, checking it every few
+# minutes would keep Neon awake and use up its free compute hours. After the move
+# to Hostinger MySQL, set this to 5 (or 15) to also catch database outages.
+DB_CHECK_EVERY_MINUTES = "0"
+# The Discord webhook is a secret: `npx wrangler secret put DISCORD_WEBHOOK_URL`
