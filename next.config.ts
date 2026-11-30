@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import withPWAInit from "@ducanh2912/next-pwa";
 
@@ -44,6 +45,9 @@ const nextConfig: NextConfig = {
   // Explicitly declare Turbopack as the bundler to suppress the
   // webpack-config conflict warning from @ducanh2912/next-pwa
   turbopack: {},
+  // Keeps page refreshes (revalidateTag/revalidatePath) in sync across the
+  // several Node processes Hostinger runs. See cache-handler.cjs.
+  cacheHandler: path.join(process.cwd(), 'cache-handler.cjs'),
   // The share-image route reads its fonts from disk.
   outputFileTracingIncludes: {
     '/api/og': ['./public/fonts/**/*'],
