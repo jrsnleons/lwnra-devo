@@ -2,8 +2,9 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import type { Insights as Data, SyncDay, SyncDayState } from '@/lib/admin/insights';
-import type { Visits } from '@/lib/services/vercelAnalytics';
+import type { Visits } from '@/lib/analytics/report';
 import { plural } from '@/lib/admin/format';
+import Link from 'next/link';
 import { Panel } from '../ui';
 
 const fullDay = (key: string) =>
@@ -109,7 +110,6 @@ function DayBars({ bars, label, lastLabel = 'Today' }: { bars: Bar[]; label: str
   );
 }
 
-const ANALYTICS_URL = 'https://vercel.com/jjleo/lwnra-devo/analytics';
 const regionName = (code: string) => {
   try {
     return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
@@ -123,14 +123,7 @@ function VisitorsPanel({ visits }: { visits: Visits | null }) {
     return (
       <Panel className="flex flex-col gap-3 p-5">
         <h3 className="text-[15px] font-semibold text-ink">Visitors</h3>
-        <p className="text-[14px] text-ink-2">
-          Vercel’s visitor numbers, countries and devices can show here too. Create a token at{' '}
-          <a href="https://vercel.com/account/settings/tokens" target="_blank" rel="noopener noreferrer" className="text-gold-ink underline underline-offset-2">Vercel › Account › Tokens</a>{' '}
-          with access to the jjleo team, add it to the project as <code className="rounded bg-paper px-1 font-mono text-[13px]">VERCEL_ANALYTICS_TOKEN</code>, and redeploy.
-        </p>
-        <p className="text-[13px] text-ink-2">
-          Until then they are in <a href={ANALYTICS_URL} target="_blank" rel="noopener noreferrer" className="text-gold-ink underline underline-offset-2">Vercel Analytics</a>.
-        </p>
+        <p className="text-[14px] text-ink-2">Couldn’t load visitor numbers just now. Reload in a minute.</p>
       </Panel>
     );
   }
@@ -138,13 +131,13 @@ function VisitorsPanel({ visits }: { visits: Visits | null }) {
   const visitors = last7.reduce((n, d) => n + d.visitors, 0);
   const views = last7.reduce((n, d) => n + d.pageviews, 0);
   const deviceTotal = visits.devices.reduce((n, d) => n + d.visitors, 0);
-  const phones = visits.devices.find(d => d.name === 'mobile')?.visitors ?? 0;
+  const phones = visits.devices.find(d => d.name === 'phone')?.visitors ?? 0;
   const countryTotal = visits.countries.reduce((n, c) => n + c.visitors, 0);
   return (
     <Panel className="flex flex-col gap-5 p-5">
       <div className="flex flex-col gap-1">
         <h3 className="text-[15px] font-semibold text-ink">Visitors</h3>
-        <p className="text-[13px] text-ink-2">Everyone who opened the site, from Vercel Analytics. Vercel counts days in UTC.</p>
+        <p className="text-[13px] text-ink-2">Everyone who opened the site, counted by the site itself (no cookies). Days are Manila days.</p>
       </div>
       <dl className="m-0 grid grid-cols-3 gap-4">
         <Stat label="Visitors" value={visitors.toLocaleString()} note="last 7 days" />
@@ -171,7 +164,7 @@ function VisitorsPanel({ visits }: { visits: Visits | null }) {
           </ul>
         </div>
       )}
-      <a href={ANALYTICS_URL} target="_blank" rel="noopener noreferrer" className="text-[13px] text-gold-ink underline underline-offset-2">More in Vercel Analytics</a>
+      <Link href="/admin/analytics" className="text-[13px] text-gold-ink underline underline-offset-2">Reading, listening, speed and errors</Link>
     </Panel>
   );
 }

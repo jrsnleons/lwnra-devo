@@ -2,8 +2,7 @@
 import { ThemeProvider } from "@/components/ThemeProvider";
 import ThemeScript from "@/components/ThemeScript";
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import Tracker from "@/components/analytics/Tracker";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { ogImagePath } from "@/lib/og";
@@ -111,13 +110,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeProvider>
           {children}
-          {/* Vercel's analytics only exist on Vercel; elsewhere their scripts 404. */}
-          {process.env.VERCEL && (
-            <>
-              <Analytics />
-              <SpeedInsights />
-            </>
-          )}
+          {/* First-party, cookie-free analytics (lib/analytics). Skips admin and preview pages. */}
+          <Tracker />
         </ThemeProvider>
       </body>
     </html>

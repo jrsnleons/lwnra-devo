@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { track } from '@/lib/analytics/client';
 
 type State = 'unsupported' | 'off' | 'on' | 'blocked' | 'busy';
 
@@ -80,6 +81,7 @@ export function useReminder() {
       });
       setSubscription(sub);
       setState('on');
+      track('reminder_on');
       return 'You’ll get a reminder when each morning’s devotional is ready.';
     } catch {
       const blocked = Notification.permission === 'denied';

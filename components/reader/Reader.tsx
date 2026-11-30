@@ -20,6 +20,7 @@ import ShareSheet, { type ShareTarget } from './ShareSheet';
 import { ActionRail, SectionRail, type RailSection } from './DesktopRails';
 import { useMediaQuery } from './useMediaQuery';
 import { useSentenceHighlight } from './useSentenceHighlight';
+import { track } from '@/lib/analytics/client';
 import { KEYS, readJSON, readString, useFavorites, useMarkRead, useTextSettings, write, type SavedDevotional } from './storage';
 import { devotionalPath } from '@/lib/links';
 
@@ -175,6 +176,7 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
     } else {
       const entry: SavedDevotional = { ...devotional };
       setFavorites(prev => [...prev, entry]);
+      track('save', { devotionalId: devotional.id });
       notify('Saved. You can read it later, even offline.');
     }
   };
@@ -235,7 +237,10 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
   );
 
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
-  const share = () => setShareTarget({ id: devotional.id, title: devotional.title, scripture: passage?.reference || devotional.scripture });
+  const share = () => {
+    track('share', { devotionalId: devotional.id, name: 'devotional' });
+    setShareTarget({ id: devotional.id, title: devotional.title, scripture: passage?.reference || devotional.scripture });
+  };
   const shareQuote = (text: string, from?: string, to?: string) => {
     const section = from?.split(':')[0];
     setShareTarget({
@@ -379,6 +384,7 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
         <article
           // Keyed by day so the opening lines settle in again on each new devotional.
           key={devotional.id}
+          data-devotional-id={devotional.id}
           className="mx-auto w-full lg:col-start-2 lg:row-start-1"
           // Large sizes get a wider column so lines don't get too short, and
           // numbers move into a gutter instead of hanging off the edge.

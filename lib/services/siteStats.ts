@@ -22,9 +22,9 @@ async function writeCounts(counts: Map<string, number>): Promise<void> {
   // Sequential on purpose: a single awake connection, no burst of parallel queries.
   for (const [k, n] of counts) {
     await prisma.$executeRaw`
-      INSERT INTO "SystemMeta" ("key", "value") VALUES (${k}, ${String(n)})
-      ON CONFLICT ("key") DO UPDATE SET "value" =
-        CAST(CAST(COALESCE(NULLIF("SystemMeta"."value", ''), '0') AS INTEGER) + CAST(${n} AS INTEGER) AS TEXT)`;
+      INSERT INTO \`SystemMeta\` (\`key\`, \`value\`) VALUES (${k}, ${String(n)})
+      ON DUPLICATE KEY UPDATE \`value\` =
+        CAST(CAST(COALESCE(NULLIF(\`value\`, ''), '0') AS SIGNED) + CAST(${n} AS SIGNED) AS CHAR)`;
   }
 }
 

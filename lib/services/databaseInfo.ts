@@ -1,35 +1,23 @@
-import { stat } from 'node:fs/promises';
-import path from 'node:path';
 import { prisma } from '@/lib/db';
 
 export interface DatabaseInfo {
-  /** Size of the SQLite file plus its write-ahead log, in bytes. */
+  /** Data + index size of every table, in bytes (MySQL's own estimate). */
   bytes: number;
   devotionals: number;
   oldest: Date | null;
-}
-
-/** Path of the SQLite file named by DATABASE_URL ("file:/abs/path.db" or "file:./rel.db"). */
-export function databaseFilePath(url = process.env.DATABASE_URL || 'file:./data/devo.db'): string {
-  return path.resolve(url.replace(/^file:/, ''));
-}
-
-async function sizeOf(file: string): Promise<number> {
-  try {
-    return (await stat(file)).size;
-  } catch {
-    return 0;
-  }
+  /** Analytics rows kept (they're pruned after 400 days). */
+  events: number;
 }
 
 /** How big the database is and how far back the archive goes, for the admin System page. */
 export async function getDatabaseInfo(): Promise<DatabaseInfo> {
-  const file = databaseFilePath();
-  const [main, wal, devotionals, oldest] = await Promise.all([
-    sizeOf(file),
-    sizeOf(`${file}-wal`),
+  const [size, devotionals, oldest, events] = await Promise.all([
+    prisma.$queryRaw<{ bytes: number | bigint | string | null }[]>`
+      SELECT SUM(data_length + index_length) AS bytes
+      FROM information_schema.tables WHERE table_schema = DATABASE()`,
     prisma.devotional.count(),
     prisma.devotional.findFirst({ orderBy: { createdTime: 'asc' }, select: { createdTime: true } }),
+    prisma.analyticsEvent.count(),
   ]);
-  return { bytes: main + wal, devotionals, oldest: oldest?.createdTime ?? null };
+  return { bytes: Number(size[0]?.bytes ?? 0), devotionals, oldest: oldest?.createdTime ?? null, events };
 }

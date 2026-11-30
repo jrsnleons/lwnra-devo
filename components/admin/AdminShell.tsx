@@ -8,6 +8,7 @@ import {
   AudioLines,
   BookOpen,
   CalendarDays,
+  ChartColumn,
   Ellipsis,
   LogOut,
   Megaphone,
@@ -30,6 +31,7 @@ const NAV: NavItem[] = [
   { href: '/admin', label: 'Today', icon: <CalendarDays size={18} aria-hidden="true" />, exact: true },
   { href: '/admin/devotionals', label: 'Devotionals', icon: <BookOpen size={18} aria-hidden="true" /> },
   { href: '/admin/audience', label: 'Audience', icon: <Megaphone size={18} aria-hidden="true" /> },
+  { href: '/admin/analytics', label: 'Analytics', icon: <ChartColumn size={18} aria-hidden="true" /> },
   { href: '/admin/audio', label: 'Audio', icon: <AudioLines size={18} aria-hidden="true" /> },
   { href: '/admin/system', label: 'System', icon: <Server size={18} aria-hidden="true" /> },
 ];

@@ -5,6 +5,7 @@ import { DevotionalService } from '@/lib/services/devotionalService';
 import { fetchAndCacheScripture, isScriptureFetchEmpty } from '@/lib/services/bibleService';
 import { sendDiscordAlert, DISCORD_RED, DISCORD_AMBER } from '@/lib/services/discord';
 import { verifyAdminToken } from '@/lib/auth';
+import { runRetention } from '@/lib/services/retention';
 import { prisma } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { DEVOTIONALS_TAG } from '@/lib/queries';
@@ -173,19 +174,14 @@ async function runScraperPipeline() {
       });
     }
 
-    // Prune old devotionals (keeps the last 180 days). Added for Neon's free tier; with
-    // the local SQLite file there is no storage limit, so this could be removed.
+    // Remove devotionals (and their audio) older than a year, old analytics and sync logs.
     try {
-      await DevotionalService.pruneOldDevotionals(180);
+      const removed = await runRetention();
+      if (removed.devotionals || removed.analyticsEvents || removed.audioFailures) {
+        console.warn('retention', removed);
+      }
     } catch (pruneErr) {
-      console.error("Failed to prune old devotionals:", pruneErr);
-    }
-
-    // Prune old cron logs (retaining last 90 days)
-    try {
-      await DevotionalService.pruneOldCronLogs(90);
-    } catch (pruneErr) {
-      console.error("Failed to prune old cron logs:", pruneErr);
+      console.error("Retention cleanup failed:", pruneErr);
     }
 
     await DevotionalService.updateTokenStatus('ACTIVE');

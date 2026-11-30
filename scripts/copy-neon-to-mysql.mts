@@ -1,29 +1,29 @@
 /**
- * Copy every table from the Neon Postgres database into the SQLite file.
+ * Copy every table from the Neon Postgres database into MySQL (Hostinger).
  *
  *   SOURCE_DATABASE_URL="postgresql://…neon.tech/neondb?sslmode=require" \
- *   DATABASE_URL="file:./data/devo.db" \
- *   npx prisma migrate deploy && node scripts/copy-neon-to-sqlite.mts [--replace]
+ *   DATABASE_URL="mysql://user:pass@127.0.0.1:3306/dbname" \
+ *   npx prisma migrate deploy && node scripts/copy-neon-to-mysql.mts [--replace]
  *
  * - Reads Neon with plain `pg` (read-only: SELECT only, Neon is never changed).
- * - Writes SQLite through the app's own Prisma client, so JSON and dates are
+ * - Writes MySQL through the app's own Prisma client, so JSON and dates are
  *   stored exactly the way the app reads them.
  * - Keeps every id and timestamp: /d/[id] links, audio file paths and push
  *   subscriptions depend on them.
- * - Refuses to write into a SQLite file that already has data unless you pass
+ * - Refuses to write into a database that already has devotionals unless you pass
  *   --replace, which empties it first.
  * - Fails (exit 1) if any table's row count or ids differ afterwards.
  */
 import pg from 'pg';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 
 const SOURCE = process.env.SOURCE_DATABASE_URL;
 const TARGET = process.env.DATABASE_URL;
 const REPLACE = process.argv.includes('--replace');
 
 if (!SOURCE?.startsWith('postgres')) throw new Error('Set SOURCE_DATABASE_URL to the Neon connection string.');
-if (!TARGET?.startsWith('file:')) throw new Error('Set DATABASE_URL to the SQLite file, e.g. file:./data/devo.db');
+if (!TARGET?.startsWith('mysql:')) throw new Error('Set DATABASE_URL to the MySQL database, e.g. mysql://user:pass@127.0.0.1:3306/dbname');
 
 // Parents before children, so foreign keys are satisfied while inserting.
 const TABLES = [
@@ -67,7 +67,7 @@ function toCreateInput(table: Table, row: Record<string, unknown>): Record<strin
 
 async function main() {
   const source = new pg.Client({ connectionString: SOURCE });
-  const target = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: TARGET!, timeout: 5000 }) });
+  const target = new PrismaClient({ adapter: new PrismaMariaDb(TARGET!.replace(/^mysql:/, 'mariadb:')) });
   await source.connect();
 
   try {
@@ -106,13 +106,13 @@ async function main() {
     for (const t of TABLES) {
       const id = idColumn(t);
       const want = new Set(rows.get(t)!.map(r => String(r[id])));
-      const got = (await target.$queryRawUnsafe<Record<string, unknown>[]>(`SELECT "${id}" AS id FROM "${t}"`)).map(r =>
+      const got = (await target.$queryRawUnsafe<Record<string, unknown>[]>(`SELECT \`${id}\` AS id FROM \`${t}\``)).map(r =>
         String(r.id)
       );
       const missing = [...want].filter(x => !got.includes(x));
       const same = got.length === want.size && missing.length === 0;
       ok &&= same;
-      console.log(`${same ? 'ok    ' : 'DIFF  '} ${t.padEnd(20)} neon ${want.size}  sqlite ${got.length}${missing.length ? `  missing ${missing.length}` : ''}`);
+      console.log(`${same ? 'ok    ' : 'DIFF  '} ${t.padEnd(20)} neon ${want.size}  mysql ${got.length}${missing.length ? `  missing ${missing.length}` : ''}`);
     }
 
     // Dates drive which devotional is "today", so compare every one exactly.
@@ -124,9 +124,6 @@ async function main() {
       .filter(r => copied.get(String(r.id)) !== (r.createdTime as Date).getTime());
     ok &&= shifted.length === 0;
     console.log(`${shifted.length === 0 ? 'ok    ' : 'DIFF  '} Devotional dates     ${shifted.length} differ`);
-
-    // Readers and the nightly sync can then use the file at the same time.
-    await target.$queryRawUnsafe('PRAGMA journal_mode = WAL');
 
     if (!ok) {
       console.error('\nCounts or ids differ. Do not switch over.');

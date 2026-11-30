@@ -8,7 +8,7 @@ function megabytes(bytes: number): string {
   return mb < 10 ? mb.toFixed(1) : String(Math.round(mb));
 }
 
-/** The SQLite file on the server: its size and how far back the archive goes. */
+/** The MySQL database on Hostinger: its size and how far back the archive goes. */
 export default function DatabaseUsage({ info, error }: { info: DatabaseInfo | null; error?: string | null }) {
   if (!info) {
     return (
@@ -28,7 +28,8 @@ export default function DatabaseUsage({ info, error }: { info: DatabaseInfo | nu
         {info.oldest ? <> going back to {shortDate(info.oldest)}</> : null}.
       </p>
       <p className="text-[13px] text-ink-2">
-        A single file next to the app on Hostinger, with no usage limit.
+        Hostinger’s MySQL on the same server as the site, with no usage limit. Devotionals and their audio are kept
+        for a year; {info.events.toLocaleString('en-US')} analytics events stored (kept 400 days).
       </p>
     </Panel>
   );

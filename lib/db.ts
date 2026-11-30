@@ -1,15 +1,26 @@
 import { PrismaClient } from '@prisma/client';
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 
-// The database is a single SQLite file on the same server as the app.
-// DATABASE_URL looks like "file:/home/<user>/devo-data/devo.db" in production
-// and "file:./data/devo.db" locally. Keep the file OUTSIDE the deploy folder so
-// a new build doesn't replace it.
+// The database is Hostinger's MySQL (MariaDB) on the same server as the app.
+// DATABASE_URL looks like "mysql://user:pass@127.0.0.1:3306/dbname". Use
+// 127.0.0.1, not "localhost": Node may resolve localhost to IPv6 (::1), which
+// the Hostinger database user isn't allowed to connect from.
+//
+// A small pool: shared hosting caps connections per user, and one Node
+// process never needs more than a handful at once.
+const POOL_SIZE = 5;
+
+export function poolUrl(url: string): string {
+  const u = new URL(url.replace(/^mysql:/, 'mariadb:'));
+  if (!u.searchParams.has('connectionLimit')) u.searchParams.set('connectionLimit', String(POOL_SIZE));
+  return u.toString();
+}
+
 const prismaClientSingleton = () => {
-  const url = process.env.DATABASE_URL || 'file:./data/devo.db';
-  // `timeout`: wait up to 5s for a write lock instead of failing at once.
-  const adapter = new PrismaBetterSqlite3({ url, timeout: 5000 });
-  return new PrismaClient({ adapter });
+  // Without DATABASE_URL (tests, a misconfigured server) importing this must not
+  // throw; queries fail instead, with a connection error naming this placeholder.
+  const url = process.env.DATABASE_URL || 'mysql://DATABASE_URL-not-set@127.0.0.1:3306/unset';
+  return new PrismaClient({ adapter: new PrismaMariaDb(poolUrl(url)) });
 };
 
 declare global {

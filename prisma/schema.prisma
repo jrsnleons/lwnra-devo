@@ -1,52 +1,55 @@
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
 }
 
 generator client {
   provider = "prisma-client-js"
 }
 
+// Sizes: plain `String` is VARCHAR(191) in MySQL. Long text uses @db.Text;
+// URLs and push endpoints get @db.VarChar(500) (push endpoints already reach ~200).
+
 model Devotional {
-  id                  String   @id // Stores the unique Facebook post ID
+  id                  String    @id @db.VarChar(64) // The Facebook post ID ("manual-…" for admin-made ones)
   createdTime         DateTime
-  permalinkUrl        String
+  permalinkUrl        String    @db.VarChar(500)
   scripture           String
-  verses              Json     // string[]: the passage, one verse per item (read with asStringList)
-  reflectionQuestions Json     // string[]: the parsed questions (read with asStringList)
-  content             String
-  title               String
-  prayer              String
-  publishAt           DateTime?  // Optional — if set, devotional is only shown on/after this date
-  fetchedAt           DateTime @default(now())
-  updatedAt           DateTime @default(now()) @updatedAt
+  verses              Json      // string[]: the passage, one verse per item (read with asStringList)
+  reflectionQuestions Json      // string[]: the parsed questions (read with asStringList)
+  content             String    @db.Text
+  title               String    @db.VarChar(500)
+  prayer              String    @db.Text
+  publishAt           DateTime? // Optional — if set, devotional is only shown on/after this date
+  fetchedAt           DateTime  @default(now())
+  updatedAt           DateTime  @default(now()) @updatedAt
   scriptureVerses     ScriptureVerse[]
   audioSections       DevotionalAudio[]
-  audioStatus         String?  // NULL | "GENERATING" | "READY" | "PARTIAL" | "FAILED"
-  audioVoiceId        String?  // ElevenLabs voice ID used for this devotional's audio
-  scriptOverrides     Json?    // Admin-edited scripts per section, e.g. { "INTRO": "custom...", "EXPOSITION": "custom..." }
+  audioStatus         String?   @db.VarChar(16) // NULL | "GENERATING" | "READY" | "PARTIAL" | "FAILED"
+  audioVoiceId        String?   @db.VarChar(64) // ElevenLabs voice ID used for this devotional's audio
+  scriptOverrides     Json?     // Admin-edited scripts per section, e.g. { "INTRO": "custom...", "EXPOSITION": "custom..." }
 
   @@index([createdTime])
   @@index([publishAt])
 }
 
 model DevotionalAudio {
-  id             String    @id @default(uuid())
-  devotionalId   String
-  section        String    // "INTRO" | "SCRIPTURE" | "REFLECTION" | "EXPOSITION" | "PRAYER" | "OUTRO"
-  sectionIndex   Int       // 0–5 for ordering
-  scriptText     String    // Exact text sent to ElevenLabs (for debugging/re-gen)
-  audioUrl       String    // R2 public URL to the MP3 file
-  audioDuration  Float     // Duration in seconds
-  voiceId        String    // ElevenLabs voice ID used
-  modelId        String    // ElevenLabs model used (e.g. "eleven_flash_v2_5")
-  sentences      Json      // Array of { text: string, startTime: number, endTime: number }
-  status         String    @default("PENDING") // "PENDING" | "GENERATING" | "READY" | "FAILED"
-  errorMessage   String?
-  generatedAt    DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @default(now()) @updatedAt
+  id            String    @id @default(uuid()) @db.VarChar(36)
+  devotionalId  String    @db.VarChar(64)
+  section       String    @db.VarChar(16) // "INTRO" | "SCRIPTURE" | "REFLECTION" | "EXPOSITION" | "PRAYER" | "OUTRO"
+  sectionIndex  Int       // 0–5 for ordering
+  scriptText    String    @db.Text // Exact text sent to ElevenLabs (for debugging/re-gen)
+  audioUrl      String    @db.VarChar(500) // R2 public URL to the MP3 file
+  audioDuration Float     // Duration in seconds
+  voiceId       String    @db.VarChar(64) // ElevenLabs voice ID used
+  modelId       String    @db.VarChar(64) // ElevenLabs model used (e.g. "eleven_flash_v2_5")
+  sentences     Json      // Array of { text: string, startTime: number, endTime: number }
+  status        String    @default("PENDING") @db.VarChar(16) // "PENDING" | "GENERATING" | "READY" | "FAILED"
+  errorMessage  String?   @db.Text
+  generatedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
 
-  devotional     Devotional @relation(fields: [devotionalId], references: [id], onDelete: Cascade)
+  devotional Devotional @relation(fields: [devotionalId], references: [id], onDelete: Cascade)
 
   @@unique([devotionalId, section])
   @@index([devotionalId])
@@ -54,32 +57,32 @@ model DevotionalAudio {
 }
 
 model VoicePool {
-  id              String   @id @default(uuid())
-  voiceId         String   @unique  // ElevenLabs voice ID
-  name            String             // Display name ("Rachel", "Adam", etc.)
-  gender          String?            // "male" | "female"
-  style           String?            // "warm" | "calm" | "authoritative" | "gentle"
-  isActive        Boolean  @default(true)
-  outroAudioUrl   String?            // Cached OUTRO audio URL for this voice
-  outroDuration   Float?             // Cached OUTRO audio duration in seconds
-  outroSentences  Json?              // Cached OUTRO sentence timestamps
-  createdAt       DateTime @default(now())
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  voiceId        String   @unique @db.VarChar(64) // ElevenLabs voice ID
+  name           String   // Display name ("Rachel", "Adam", etc.)
+  gender         String?  @db.VarChar(16) // "male" | "female"
+  style          String?  @db.VarChar(32) // "warm" | "calm" | "authoritative" | "gentle"
+  isActive       Boolean  @default(true)
+  outroAudioUrl  String?  @db.VarChar(500) // Cached OUTRO audio URL for this voice
+  outroDuration  Float?   // Cached OUTRO audio duration in seconds
+  outroSentences Json?    // Cached OUTRO sentence timestamps
+  createdAt      DateTime @default(now())
 
   @@index([isActive])
 }
 
 model AudioGenerationLog {
-  id              String   @id @default(uuid())
-  devotionalId    String
-  voiceId         String
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  devotionalId    String   @db.VarChar(64)
+  voiceId         String   @db.VarChar(64)
   voiceName       String
-  section         String?  // Null = all sections, otherwise specific section name
-  status          String   // "SUCCESS" | "FAILED"
+  section         String?  @db.VarChar(16) // Null = all sections, otherwise specific section name
+  status          String   @db.VarChar(16) // "SUCCESS" | "FAILED"
   charactersUsed  Int      @default(0)
   durationSeconds Float?   // Audio duration produced
-  errorMessage    String?
-  modelId         String?  // ElevenLabs model the run used; null on rows from before usage tracking
-  apiKeyLabel     String?  // Masked tag of the ElevenLabs API key ("…a1b2"), never the key itself
+  errorMessage    String?  @db.Text
+  modelId         String?  @db.VarChar(64) // ElevenLabs model the run used; null on rows from before usage tracking
+  apiKeyLabel     String?  @db.VarChar(16) // Masked tag of the ElevenLabs API key ("…a1b2"), never the key itself
   createdAt       DateTime @default(now())
 
   @@index([createdAt])
@@ -87,12 +90,12 @@ model AudioGenerationLog {
 }
 
 model ScriptureVerse {
-  id            String     @id @default(uuid())
-  devotionalId  String
-  translation   String     // "NIV", "NLT", "ESV"
-  reference     String     // "1 John 4:9-16"
-  verseText     String     // Full passage text
-  devotional    Devotional @relation(fields: [devotionalId], references: [id], onDelete: Cascade)
+  id           String     @id @default(uuid()) @db.VarChar(36)
+  devotionalId String     @db.VarChar(64)
+  translation  String     @db.VarChar(16) // "NIV", "NLT", "ESV"
+  reference    String     // "1 John 4:9-16"
+  verseText    String     @db.Text // Full passage text
+  devotional   Devotional @relation(fields: [devotionalId], references: [id], onDelete: Cascade)
 
   @@unique([devotionalId, translation])
   @@index([devotionalId])
@@ -101,34 +104,64 @@ model ScriptureVerse {
 
 model SystemMeta {
   key   String @id // e.g., "FB_TOKEN_STATUS"
-  value String // e.g., "ACTIVE" or "EXPIRED"
+  value String @db.Text // e.g., "ACTIVE", a token, a webhook URL, a count
 }
 
 model CronLog {
-  id          String   @id @default(uuid())
-  triggeredAt DateTime @default(now())
-  status      String   // "SUCCESS" or "FAILED"
-  postsSynced Int      @default(0)
-  errorMessage String? // Stores the stack trace if the scraper crashes
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  triggeredAt  DateTime @default(now())
+  status       String   @db.VarChar(16) // "SUCCESS" or "FAILED"
+  postsSynced  Int      @default(0)
+  errorMessage String?  @db.Text // Stores the stack trace if the scraper crashes
+
+  @@index([triggeredAt])
 }
 
 model PushSubscription {
-  id        String   @id @default(uuid())
-  endpoint  String   @unique
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  endpoint  String   @unique @db.VarChar(500)
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
 }
 
 model PushCampaign {
-  id          String   @id @default(uuid())
-  title       String
-  body        String
-  url         String?
-  recipients  Int      @default(0) // subscriptions the push was sent to
-  delivered   Int      @default(0) // service worker confirmed display
-  clicked     Int      @default(0) // notification clicked/opened
-  createdAt   DateTime @default(now())
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  title      String   @db.VarChar(500)
+  body       String   @db.Text
+  url        String?  @db.VarChar(500)
+  recipients Int      @default(0) // subscriptions the push was sent to
+  delivered  Int      @default(0) // service worker confirmed display
+  clicked    Int      @default(0) // notification clicked/opened
+  createdAt  DateTime @default(now())
 
+  @@index([createdAt])
+}
+
+/// First-party, cookie-free analytics. One row per thing a reader did.
+/// No IP address and no lasting identifier: `visitor` is a random id the
+/// browser makes fresh each Manila day, so it counts people per day and can't
+/// follow anyone across days. Kept 400 days, then pruned (see lib/services/retention.ts).
+model AnalyticsEvent {
+  id           Int      @id @default(autoincrement())
+  createdAt    DateTime @default(now())
+  day          String   @db.VarChar(10) // Manila date "2026-11-30"
+  type         String   @db.VarChar(24) // page_view | read_complete | audio_start | audio_complete | share | save | reminder_on | vital | error
+  path         String   @db.VarChar(255)
+  devotionalId String?  @db.VarChar(64)
+  visitor      String   @db.VarChar(32) // random per browser per Manila day
+  returning    Boolean  @default(false) // this browser has visited on an earlier day
+  device       String?  @db.VarChar(16) // phone | tablet | desktop
+  browser      String?  @db.VarChar(24)
+  os           String?  @db.VarChar(24)
+  standalone   Boolean  @default(false) // opened from the Home Screen (installed)
+  country      String?  @db.VarChar(2)
+  referrer     String?  @db.VarChar(64) // host only, e.g. "facebook.com"; null = direct
+  name         String?  @db.VarChar(32) // vital: LCP | INP | CLS | FCP | TTFB; error: kind
+  value        Float?   // vital value (ms, or unitless for CLS)
+  detail       String?  @db.VarChar(500) // error message, cut to 500 characters
+
+  @@index([day, type])
+  @@index([devotionalId, type])
   @@index([createdAt])
 }

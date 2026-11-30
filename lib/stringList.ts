@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 /**
  * `Devotional.verses` and `Devotional.reflectionQuestions` are stored as JSON
- * arrays (SQLite has no text-array column). Read them back as `string[]`,
+ * arrays (MySQL has no text-array column). Read them back as `string[]`,
  * dropping anything that isn't a string, so a bad row can't break a page.
  */
 export function asStringList(value: Prisma.JsonValue | undefined): string[] {

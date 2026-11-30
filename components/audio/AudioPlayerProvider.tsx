@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { track } from '@/lib/analytics/client';
 
 export interface WordTimestamp {
   word: string;
@@ -416,6 +417,7 @@ export function AudioPlayerProvider({ devotionalId, children }: AudioPlayerProvi
         }, 1500);
       } else {
         // Devotional audio finished completely
+        track('audio_complete', { devotionalId: devotionalIdRef.current || null });
         clearResume();
         setResumeAt(null);
         setIsPlaying(false);

@@ -10,7 +10,7 @@ import NeedsYou from '@/components/admin/today/NeedsYou';
 import SystemSummary from '@/components/admin/today/SystemSummary';
 import Insights from '@/components/admin/today/Insights';
 import { getInsights } from '@/lib/admin/insights';
-import { getVisits } from '@/lib/services/vercelAnalytics';
+import { getVisits } from '@/lib/analytics/report';
 
 export const metadata = { title: 'Today' };
 

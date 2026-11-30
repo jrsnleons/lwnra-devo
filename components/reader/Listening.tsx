@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AudioLines, Pause, Play, RotateCcw, ScrollText, SkipBack, SkipForward, X } from 'lucide-react';
 import { useAudioPlayer } from '@/components/audio/AudioPlayerProvider';
 import SpeedControl from '@/components/audio/SpeedControl';
 import { reportVisit } from './storage';
+import { track } from '@/lib/analytics/client';
 
 export const SECTION_LABELS: Record<string, string> = {
   INTRO: 'Introduction',
@@ -78,6 +79,16 @@ export function NowPlaying({ onClose, docked = false }: { onClose: () => void; d
 
   useEffect(() => {
     if (isPlaying) reportVisit('listen');
+  }, [isPlaying]);
+
+  // One "started listening" per devotional per page, not per pause/resume.
+  const startedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const id = document.querySelector<HTMLElement>('[data-devotional-id]')?.dataset.devotionalId ?? null;
+    if (isPlaying && id && startedFor.current !== id) {
+      startedFor.current = id;
+      track('audio_start', { devotionalId: id });
+    }
   }, [isPlaying]);
 
   const { position, total } = useOverallPosition();
