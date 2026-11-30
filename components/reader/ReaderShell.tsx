@@ -14,6 +14,7 @@ import Popover from './Popover';
 import BrandMark from '@/components/BrandMark';
 
 const A2HSOnboarding = dynamic(() => import('@/components/A2HSOnboarding'), { ssr: false });
+const InAppBrowserNote = dynamic(() => import('@/components/InAppBrowserNote'), { ssr: false });
 const Welcome = dynamic(() => import('./Welcome'), { ssr: false });
 
 export function CrossMark({ size = 24 }: { size?: number }) {
@@ -197,6 +198,7 @@ export default function ReaderShell({
       <Footer />
       {bottomBar}
       <A2HSOnboarding />
+      <InAppBrowserNote />
       <Welcome />
     </>
   );

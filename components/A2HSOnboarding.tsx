@@ -4,6 +4,7 @@ import SheetHandle from '@/components/reader/SheetHandle';
 import React, { useEffect, useRef, useState } from 'react';
 import { Share, Smartphone, SquarePlus, X } from 'lucide-react';
 import { KEYS, readString } from './reader/storage';
+import { detectInAppBrowser } from '@/lib/inAppBrowser';
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -45,6 +46,8 @@ export default function A2HSOnboarding() {
     const firstVisit = readString(KEYS.welcome) === null;
     setIsIOS(ios);
     setStandalone(installed);
+    // Facebook/Instagram/Messenger can't install: InAppBrowserNote suggests Safari or Chrome instead.
+    if (detectInAppBrowser(navigator.userAgent)) return;
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
