@@ -5,11 +5,15 @@ import { getHomePageData } from '@/lib/queries';
 import { getReaderPause } from '@/lib/readerPause';
 import { homeMetadata } from '@/lib/devotionalMetadata';
 
-// Pre-built and served from the CDN. Rebuilt when a devotional is published or
-// edited (revalidateTag on DEVOTIONALS_TAG), when the pause is flipped
-// (SITE_STATUS_TAG), and at most every 6 hours so scheduled devotionals go live.
+// Pre-built and served from the CDN. The server rebuilds it when a devotional is
+// published or edited (revalidateTag on DEVOTIONALS_TAG) or the pause flips
+// (SITE_STATUS_TAG). `revalidate` is also the CDN's cache time (s-maxage), and
+// Hostinger's CDN can't be purged from here, so keep it short: after the sync,
+// readers get the new devotional within a minute or two. Rebuilding is cheap:
+// the page's data is cached separately (lib/queries.ts, 6 h or until the tag
+// is refreshed), so this doesn't query the database.
 // Old `/?id=` links are redirected to /d/[id] in next.config.ts.
-export const revalidate = 21600;
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   const pause = await getReaderPause();
