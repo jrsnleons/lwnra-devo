@@ -8,7 +8,7 @@ import ParserTester from '@/components/admin/system/ParserTester';
 import Translations from '@/components/admin/system/Translations';
 import PauseSite from '@/components/admin/system/PauseSite';
 import DatabaseUsage from '@/components/admin/system/DatabaseUsage';
-import { getNeonUsage, neonUsageConfigured } from '@/lib/services/neonUsage';
+import { getDatabaseInfo } from '@/lib/services/databaseInfo';
 import { getMaintenance } from '@/lib/services/siteStatus';
 import type { ProviderId } from '@/lib/translations';
 
@@ -16,16 +16,13 @@ export const metadata = { title: 'System' };
 
 export default async function SystemPage() {
   // The pause never touches the database, so it still works when the rest of this page can't load.
-  const usageConfigured = neonUsageConfigured();
   const [data, pause, usage] = await Promise.all([
     getSystemData().catch(() => null),
     getMaintenance(true),
-    usageConfigured
-      ? getNeonUsage().catch((err: unknown) => {
-          console.error('neon-usage', err);
-          return err instanceof Error ? err.message : 'Unknown error';
-        })
-      : null,
+    getDatabaseInfo().catch((err: unknown) => {
+      console.error('database-info', err);
+      return err instanceof Error ? err.message : 'Unknown error';
+    }),
   ]);
   const lastFailure = data?.logs.find(l => l.status !== 'SUCCESS');
 
@@ -42,13 +39,13 @@ export default async function SystemPage() {
       </section>
 
       <section aria-labelledby="usage-h" className="flex flex-col gap-3.5">
-        <SectionTitle id="usage-h">Database usage</SectionTitle>
-        <DatabaseUsage usage={typeof usage === 'string' ? null : usage} error={typeof usage === 'string' ? usage : null} configured={usageConfigured} />
+        <SectionTitle id="usage-h">Database</SectionTitle>
+        <DatabaseUsage info={typeof usage === 'string' ? null : usage} error={typeof usage === 'string' ? usage : null} />
       </section>
 
       {!data ? (
         <EmptyState title="The database isn’t answering">
-          Everything below needs it, so it is hidden for now. The emergency pause above still works. Reload in a minute, or check the Neon dashboard.
+          Everything below needs it, so it is hidden for now. The emergency pause above still works. Reload in a minute. If it keeps failing, check the Hostinger app logs.
         </EmptyState>
       ) : (
         <>

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MARK_FULL, MARK_SMALL } from '@/components/BrandMark';
 import { formatLongDate } from '@/lib/format/date';
+import { asStringList } from '@/lib/stringList';
 
 export const runtime = 'nodejs';
 
@@ -217,7 +218,7 @@ async function lookup(id: string): Promise<Card | null> {
       title: d.title,
       scripture: v?.reference || d.scripture,
       date: formatLongDate(d.createdTime),
-      excerpt: verseExcerpt(v?.verseText || d.verses.join('\n')),
+      excerpt: verseExcerpt(v?.verseText || asStringList(d.verses).join('\n')),
     };
   } catch {
     return null;

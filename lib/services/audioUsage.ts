@@ -1,4 +1,3 @@
-import { prisma } from '../db';
 import { addDays, manilaDayKey } from '../format/manila';
 
 /**
@@ -27,23 +26,6 @@ export function apiKeyLabel(key: string | undefined = process.env.ELEVENLABS_API
   return k ? `…${k.slice(-4)}` : null;
 }
 
-let ensured: Promise<void> | null = null;
-
-/**
- * Adds the usage columns when the database doesn't have them yet, so a deploy
- * works before anyone runs `prisma db push`. Idempotent, and runs once per
- * server instance; call it before touching AudioGenerationLog.
- */
-export function ensureUsageColumns(): Promise<void> {
-  ensured ??= prisma
-    .$executeRaw`ALTER TABLE "AudioGenerationLog" ADD COLUMN IF NOT EXISTS "modelId" TEXT, ADD COLUMN IF NOT EXISTS "apiKeyLabel" TEXT`
-    .then(() => undefined)
-    .catch(err => {
-      ensured = null;
-      throw err;
-    });
-  return ensured;
-}
 
 export interface UsageRow {
   createdAt: Date | string;

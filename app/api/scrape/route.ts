@@ -173,7 +173,8 @@ async function runScraperPipeline() {
       });
     }
 
-    // Prune old devotionals (retaining last 180 days to stay within Neon free tier limits)
+    // Prune old devotionals (keeps the last 180 days). Added for Neon's free tier; with
+    // the local SQLite file there is no storage limit, so this could be removed.
     try {
       await DevotionalService.pruneOldDevotionals(180);
     } catch (pruneErr) {

@@ -1,5 +1,5 @@
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
 }
 
 generator client {
@@ -11,8 +11,8 @@ model Devotional {
   createdTime         DateTime
   permalinkUrl        String
   scripture           String
-  verses              String[] // Postgres supports string arrays perfectly for line-by-line verses
-  reflectionQuestions String[] // Stores the list of parsed questions
+  verses              Json     // string[]: the passage, one verse per item (read with asStringList)
+  reflectionQuestions Json     // string[]: the parsed questions (read with asStringList)
   content             String
   title               String
   prayer              String

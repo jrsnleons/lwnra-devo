@@ -1,26 +1,14 @@
 import { PrismaClient } from '@prisma/client';
-import { PrismaNeon } from '@prisma/adapter-neon';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 
-// Neon's serverless driver talks to Neon over HTTP/WebSocket and cannot reach a
-// plain local Postgres, so a localhost DATABASE_URL (local development) uses the
-// standard pg driver instead.
-function isLocalDatabase(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    const host = new URL(url).hostname;
-    return host === 'localhost' || host === '127.0.0.1';
-  } catch {
-    return false;
-  }
-}
-
+// The database is a single SQLite file on the same server as the app.
+// DATABASE_URL looks like "file:/home/<user>/devo-data/devo.db" in production
+// and "file:./data/devo.db" locally. Keep the file OUTSIDE the deploy folder so
+// a new build doesn't replace it.
 const prismaClientSingleton = () => {
-  const connectionString = process.env.DATABASE_URL;
-  const adapter = isLocalDatabase(connectionString)
-    ? new PrismaPg({ connectionString })
-    : new PrismaNeon({ connectionString });
-
+  const url = process.env.DATABASE_URL || 'file:./data/devo.db';
+  // `timeout`: wait up to 5s for a write lock instead of failing at once.
+  const adapter = new PrismaBetterSqlite3({ url, timeout: 5000 });
   return new PrismaClient({ adapter });
 };
 

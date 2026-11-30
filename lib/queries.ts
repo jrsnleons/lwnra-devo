@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { prisma } from './db';
+import { withStringLists } from './stringList';
 import { DEFAULT_TRANSLATIONS } from './translations';
 import { getBibleSettings } from './services/translationSettings';
 
@@ -85,16 +86,18 @@ const getHomePageDataCached = unstable_cache(
     let currentDevotional: DevotionalRow | null = null;
 
     if (id) {
-      currentDevotional = await prisma.devotional.findFirst({
+      const row = await prisma.devotional.findFirst({
         where: preview ? { id } : { id, ...live() },
       });
+      currentDevotional = row && withStringLists(row);
     }
 
     if (!currentDevotional) {
-      currentDevotional = await prisma.devotional.findFirst({
+      const row = await prisma.devotional.findFirst({
         where: live(),
         orderBy: { createdTime: 'desc' },
       });
+      currentDevotional = row && withStringLists(row);
     }
 
     if (!currentDevotional) {
@@ -185,10 +188,10 @@ export async function searchDevotionals(q: string): Promise<ArchiveEntry[]> {
         live(),
         {
           OR: [
-            { title: { contains: term, mode: 'insensitive' } },
-            { scripture: { contains: term, mode: 'insensitive' } },
-            { content: { contains: term, mode: 'insensitive' } },
-            { prayer: { contains: term, mode: 'insensitive' } },
+            { title: { contains: term } },
+            { scripture: { contains: term } },
+            { content: { contains: term } },
+            { prayer: { contains: term } },
           ],
         },
       ],

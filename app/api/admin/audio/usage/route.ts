@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { addDays, manilaDayStart, manilaToday } from '@/lib/format/manila';
-import { apiKeyLabel, ensureUsageColumns, summarizeUsage } from '@/lib/services/audioUsage';
+import { apiKeyLabel, summarizeUsage } from '@/lib/services/audioUsage';
 
 const RANGES = [7, 30, 90];
 
@@ -17,7 +17,6 @@ export async function GET(req: NextRequest) {
   const days = RANGES.includes(asked) ? asked : 30;
 
   try {
-    await ensureUsageColumns();
     const since = manilaDayStart(addDays(manilaToday(), 1 - days));
     const rows = await prisma.audioGenerationLog.findMany({
       where: { createdAt: { gte: since } },

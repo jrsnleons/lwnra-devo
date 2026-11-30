@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { buildAudioSections } from '@/lib/services/audioScriptBuilder';
+import { withStringLists } from '@/lib/stringList';
 
 export async function GET(
   _req: NextRequest,
@@ -56,7 +57,7 @@ export async function GET(
     // A section is stale when the script it was generated from no longer
     // matches what the devotional's current text would produce.
     const current = new Map(
-      buildAudioSections(devotional, devotional.scriptOverrides as Record<string, string> | null)
+      buildAudioSections(withStringLists(devotional), devotional.scriptOverrides as Record<string, string> | null)
         .map((s) => [s.section, s.scriptText])
     );
 

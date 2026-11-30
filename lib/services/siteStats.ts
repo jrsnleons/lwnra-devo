@@ -23,7 +23,8 @@ async function writeCounts(counts: Map<string, number>): Promise<void> {
   for (const [k, n] of counts) {
     await prisma.$executeRaw`
       INSERT INTO "SystemMeta" ("key", "value") VALUES (${k}, ${String(n)})
-      ON CONFLICT ("key") DO UPDATE SET "value" = ((COALESCE(NULLIF("SystemMeta"."value", ''), '0'))::int + ${n})::text`;
+      ON CONFLICT ("key") DO UPDATE SET "value" =
+        CAST(CAST(COALESCE(NULLIF("SystemMeta"."value", ''), '0') AS INTEGER) + CAST(${n} AS INTEGER) AS TEXT)`;
   }
 }
 

@@ -17,9 +17,10 @@ import { uploadAudio, deleteDevotionalAudio } from './r2Storage';
 import { pickRandomVoice, getOutroCache, cacheOutro, getVoiceByElevenLabsId } from './voicePool';
 import { getNarrationDefaults } from './narrationSettings';
 import { modelName } from './ttsModels';
-import { apiKeyLabel, ensureUsageColumns } from './audioUsage';
+import { apiKeyLabel } from './audioUsage';
 import { sendDiscordAlert, DISCORD_RED, DISCORD_GREEN } from './discord';
 import type { SentenceTimestamp } from './elevenlabs';
+import { withStringLists } from '@/lib/stringList';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -103,7 +104,7 @@ export async function generateDevotionalAudio(
 
   // 4. Build scripts
   const scriptOverrides = devotional.scriptOverrides as Record<string, string> | null;
-  const allSections = buildAudioSections(devotional, scriptOverrides);
+  const allSections = buildAudioSections(withStringLists(devotional), scriptOverrides);
 
   // Filter to requested sections if specified
   const sectionsToGenerate = options?.sections
@@ -283,28 +284,26 @@ export async function generateDevotionalAudio(
   });
 
   // 7. Log generation
-  await ensureUsageColumns()
-    .then(() =>
-      prisma.audioGenerationLog.create({
-        data: {
-          devotionalId,
-          voiceId: voice.voiceId,
-          voiceName: voice.name,
-          status: overallStatus === 'SUCCESS' ? 'SUCCESS' : 'FAILED',
-          charactersUsed: totalCharacters,
-          modelId,
-          apiKeyLabel: apiKeyLabel(),
-          durationSeconds: results.reduce((sum, r) => sum + r.duration, 0),
-          errorMessage:
-            failedCount > 0
-              ? results
-                  .filter((r) => r.status === 'FAILED')
-                  .map((r) => `${r.section}: ${r.error}`)
-                  .join('; ')
-              : null,
-        },
-      })
-    )
+  await prisma.audioGenerationLog
+    .create({
+      data: {
+        devotionalId,
+        voiceId: voice.voiceId,
+        voiceName: voice.name,
+        status: overallStatus === 'SUCCESS' ? 'SUCCESS' : 'FAILED',
+        charactersUsed: totalCharacters,
+        modelId,
+        apiKeyLabel: apiKeyLabel(),
+        durationSeconds: results.reduce((sum, r) => sum + r.duration, 0),
+        errorMessage:
+          failedCount > 0
+            ? results
+                .filter((r) => r.status === 'FAILED')
+                .map((r) => `${r.section}: ${r.error}`)
+                .join('; ')
+            : null,
+      },
+    })
     .catch((err: unknown) => console.error('Failed to log audio generation:', err));
 
   // 8. Discord alert on failure
@@ -391,7 +390,7 @@ export async function regenerateSection(
     effectiveOverrides[section] = options.customScript;
   }
 
-  const allSections = buildAudioSections(devotional, effectiveOverrides);
+  const allSections = buildAudioSections(withStringLists(devotional), effectiveOverrides);
   const audioSection = allSections.find((s) => s.section === section);
 
   if (!audioSection) {

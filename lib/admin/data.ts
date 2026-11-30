@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { getBibleSettings } from '@/lib/services/translationSettings';
 import { addDays, manilaDayKey, manilaDayStart, mondayOf } from '@/lib/format/manila';
+import { asStringList } from '@/lib/stringList';
 import {
   audioState,
   missingTranslations,
@@ -277,7 +278,7 @@ export async function getDevotionalsPage(
   const todayKey = manilaDayKey(now);
   const search = q.trim();
   const where = search
-    ? { OR: [{ title: { contains: search, mode: 'insensitive' as const } }, { scripture: { contains: search, mode: 'insensitive' as const } }] }
+    ? { OR: [{ title: { contains: search } }, { scripture: { contains: search } }] }
     : {};
 
   // Status needs the audio and translation rollups, so classify a light
@@ -335,7 +336,7 @@ export async function getEditableDevotional(id: string): Promise<EditableDevotio
     scripture: d.scripture,
     content: d.content,
     prayer: d.prayer,
-    reflectionQuestions: d.reflectionQuestions,
+    reflectionQuestions: asStringList(d.reflectionQuestions),
     createdTime: d.createdTime.toISOString(),
     publishAt: d.publishAt ? d.publishAt.toISOString() : null,
     permalinkUrl: d.permalinkUrl,

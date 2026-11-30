@@ -8,6 +8,7 @@ import { prisma } from '@/lib/db';
 import { Prisma } from '@prisma/client';
 import { buildAudioSections } from '@/lib/services/audioScriptBuilder';
 import { stripSSML } from '@/lib/services/elevenlabs';
+import { withStringLists } from '@/lib/stringList';
 
 export async function GET(
   _req: NextRequest,
@@ -25,7 +26,7 @@ export async function GET(
     }
 
     const overrides = devotional.scriptOverrides as Record<string, string> | null;
-    const sections = buildAudioSections(devotional, overrides);
+    const sections = buildAudioSections(withStringLists(devotional), overrides);
 
     return NextResponse.json({
       devotionalId,

@@ -44,3 +44,6 @@ next-env.d.ts
 
 # graphify agent output
 graphify-out/
+
+# local SQLite database (production keeps its file outside the deploy folder)
+/data/

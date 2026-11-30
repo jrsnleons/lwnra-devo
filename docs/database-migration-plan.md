@@ -1,7 +1,36 @@
 # Moving the database off Neon
 
-Status: **plan, not started.** Written 2026-11-30, right after the move to Hostinger.
+Status (2026-11-30): **Phases 1 and 2 are built and tested locally on this branch.
+Phase 0 (on Hostinger), Phase 3 (switch-over) and Phase 4 (backups) are not done.**
 Pick this up once the Hostinger site has run for a week or two.
+
+> **Do not merge this branch into `perf/static-pages` (or whatever Hostinger deploys)
+> before the switch-over.** This branch only speaks SQLite: with the current
+> Postgres `DATABASE_URL`, the Hostinger build would fail at `prisma migrate deploy`.
+
+## What's done on this branch
+
+| | |
+|---|---|
+| Schema | `provider = "sqlite"`; `verses` and `reflectionQuestions` are `Json` (string arrays) |
+| Client | `lib/db.ts` uses `@prisma/adapter-better-sqlite3`; Neon/pg adapters removed |
+| Lists | `lib/stringList.ts` (`asStringList`, `withStringLists`) at every read |
+| Search | `mode: 'insensitive'` removed (SQLite `LIKE` already ignores case); checked "saul" finds "Saul" |
+| Raw SQL | stats counter rewritten for SQLite (and cast to integer, so counts stay "7" not "7.0"); runtime `ALTER TABLE` patch removed |
+| Admin | Neon compute meter replaced by a "Database" panel: file size, devotional count, oldest date |
+| Migrations | `prisma/migrations/…_init`; `npm run build` now runs `prisma migrate deploy` first |
+| Copy script | `scripts/copy-neon-to-sqlite.mts`: read-only on Neon; checks row counts, ids and every devotional's date |
+| npm | `allowScripts` approves `better-sqlite3`'s install script; `pg` is now a dev dependency (copy script only) |
+
+Tested locally against a full copy of production (179 devotionals, 1,888 rows, 8.9 MB):
+`npm test` (125 pass), `npm run build`, reader pages, archive and search, `/d/[id]`,
+old `?id=` redirect, OG image, audio data, an authorized scrape, every admin page,
+creating/editing/deleting a devotional, and the stats counter. Not tested end to end:
+saving a real push subscription (the app rejects fake push addresses).
+
+Bugs caught and fixed while testing: dates were 8 hours off when copying from a
+Manila-time machine (Postgres timestamps are now read as UTC), and the stats counter
+stored "7.0".
 
 ## Why move at all
 
@@ -56,23 +85,28 @@ until Phase 0 is done.
 
 ## Phase 0: prove SQLite works on Hostinger (1 hour, no user impact)
 
-Do these on the temp address before changing any real code:
+The original temp address (motivated-sandybrown-whale-71.hostingersite.com) is now the
+**live** site, so this needs a second, throwaway Hostinger website (the Business plan
+allows several). Create one in hPanel, set its env vars (same as live, but
+`DATABASE_URL=file:/home/u937106070/devo-staging-data/devo.db`), and deploy this branch
+to it. Then check:
 
-1. **Native driver installs.** Add `better-sqlite3` and `@prisma/adapter-better-sqlite3`
-   on a throwaway branch and deploy. Hostinger's npm printed
-   `install-scripts … not yet covered by allowScripts` warnings for prisma, sharp and
-   esbuild. Confirm better-sqlite3's prebuilt binary actually loads at runtime (a test
-   route that opens a database and runs `select 1`). If it doesn't, try
+1. **Native driver installs.** The build log should show better-sqlite3 installed and
+   the site should load (the home page needs the database). `package.json` already
+   approves its install script under `allowScripts`. If it fails, try
    `@prisma/adapter-libsql`, or fall back to MySQL.
-2. **The file survives a deploy.** Hostinger builds into versioned folders and switches
-   a `current` link (`hbuilds/…`, see the deploy log). The database must live
-   **outside** that, e.g. `/home/u937106070/devo-data/devo.db`. Write a row, redeploy,
-   confirm the row is still there.
-3. **One process, local disk.** Check that only one Node process serves the app and
-   that the home folder is local disk, not a network mount (SQLite locking is unsafe on
-   NFS). If either fails, use MySQL.
+2. **Migrations run.** The build runs `prisma migrate deploy`, which creates the file and
+   folder. Confirm the file exists outside the deploy folder.
+3. **The file survives a deploy.** Hostinger builds into versioned folders and switches
+   a `current` link (`hbuilds/…`, see the deploy log). Create a devotional in admin,
+   redeploy, confirm it's still there.
+4. **One process, local disk.** Check (SSH or hPanel) that only one Node process serves
+   the app and the home folder is local disk, not a network mount (SQLite locking is
+   unsafe on NFS). If either fails, use MySQL.
 
-## Phase 1: code changes (half a day)
+Delete the throwaway website afterwards.
+
+## Phase 1: code changes — done on this branch
 
 All on this branch, tested locally against a copy of the data.
 
@@ -112,9 +146,9 @@ Optional later, once the database is local and free:
 - Keep the whole archive: stop pruning devotionals after 180 days.
 - Write stats directly instead of the 30-minute in-memory buffer.
 
-## Phase 2: copy the data (1 hour)
+## Phase 2: copy the data — script done and tested
 
-Write `scripts/copy-neon-to-sqlite.ts`:
+`scripts/copy-neon-to-sqlite.mts`:
 
 1. Read every table from Neon (old Prisma client or plain `pg`).
 2. Write to the new database in dependency order: `Devotional` → `ScriptureVerse`,
@@ -127,16 +161,31 @@ Run it locally first and click through the reader and admin against the local co
 
 ## Phase 3: switch over (30 minutes, early afternoon Manila time)
 
-Do it well clear of the 4:15 AM scrape.
+Do it well clear of the 4:15 AM scrape. Live site = the Hostinger website behind
+devo.livingwordnra.com (auto-deploys `perf/static-pages`, or `main` once merged).
 
-1. Deploy the branch to the temp address with `DATABASE_URL=file:/home/u937106070/devo-data/devo.db`.
-2. Run the copy script against production Neon one last time; check the counts.
-3. Change `DATABASE_URL` on Hostinger and rebuild (the reader pages are built from
-   the database).
-4. Check: home page, archive, one `/d/` page, admin login, audio, a push test to
-   yourself, and `/api/scrape` with the cron secret (it should "skip — already exists").
-5. **Rollback:** set `DATABASE_URL` back to Neon and rebuild. Anything written to the
-   new database in between (stats, new subscriptions) would be lost, so decide quickly.
+1. **Make the database file.** On your Mac, from this branch:
+   ```bash
+   DATABASE_URL="file:./data/devo.db" npx prisma migrate deploy
+   SOURCE_DATABASE_URL="<Neon URL from .env>" DATABASE_URL="file:./data/devo.db" node scripts/copy-neon-to-sqlite.mts --replace
+   ```
+   It must end with "All tables match." Admin edits after this point are lost, so
+   don't edit in admin until step 5 is done.
+2. **Upload it** to `/home/u937106070/devo-data/devo.db` (hPanel File Manager or SFTP).
+   Upload only `devo.db`; if `devo.db-wal` exists locally, run
+   `sqlite3 data/devo.db "PRAGMA wal_checkpoint(TRUNCATE)"` first so everything is in
+   the main file.
+3. **Point the site at it.** In hPanel: set `DATABASE_URL=file:/home/u937106070/devo-data/devo.db`,
+   remove `NEON_API_KEY` and `NEON_PROJECT_ID`.
+4. **Deploy this branch** (merge it into the deployed branch, or switch the site's Git
+   branch to it). The build applies migrations (none pending) and builds pages from the file.
+5. **Check:** home page, archive and search, one `/d/` page, admin login, the System
+   page's Database panel, audio, a push test to yourself, and `/api/scrape` with the
+   cron secret (it should say "Skipped … already exists").
+6. **Rollback:** switch the site back to the previous branch and set `DATABASE_URL` back
+   to the Neon URL, then rebuild. Both are needed: the old code only speaks Postgres,
+   this code only speaks SQLite. Anything written to SQLite in between (stats, new
+   subscriptions, edits) stays behind in the file.
 
 Keep Neon untouched for 30 days, then delete the project.
 
