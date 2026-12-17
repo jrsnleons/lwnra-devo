@@ -33,4 +33,35 @@ describe('scraper scripture extraction', () => {
     ]);
     expect(dev.scripture).toBe('Acts 7:54 to 8:3');
   });
+
+  it('reads the reference when the post has no "Read" line (format since Dec 15, 2026)', () => {
+    const [dev] = parseDevotionalFeed([
+      {
+        id: '2',
+        created_time: '2026-12-17T12:00:00Z',
+        message:
+          'DAILY DEVOTIONAL\nIsaiah 9:1-7\nDecember 18, 2026\n\nIsaiah 9:1-7 ESV\n1 But there will be no gloom for her who was in anguish.\n\nREFLECT & APPLY\nWhat changes does Isaiah describe?\n\nLIGHT FOR GALILEE\nReflections in Grace\nBody.\n\nPrayer.\nAmen.',
+      } as any,
+    ]);
+    expect(dev.scripture).toBe('Isaiah 9:1-7');
+    expect(dev.title).toBe('LIGHT FOR GALILEE');
+  });
+
+  it('accepts a translation-tagged line and "Read:" with a colon', () => {
+    const [a] = parseDevotionalFeed([
+      { id: '3', created_time: '2026-12-17T12:00:00Z', message: 'DAILY DEVOTIONAL\nDecember 18, 2026\n\n1 John 4:9-16 ESV\n9 In this...' } as any,
+    ]);
+    expect(a.scripture).toBe('1 John 4:9-16');
+    const [b] = parseDevotionalFeed([
+      { id: '4', created_time: '2026-12-17T12:00:00Z', message: 'Daily Devotional\nRead: Luke 1:26-38\n' } as any,
+    ]);
+    expect(b.scripture).toBe('Luke 1:26-38');
+  });
+
+  it('ignores references quoted after REFLECT & APPLY', () => {
+    const [dev] = parseDevotionalFeed([
+      { id: '5', created_time: '2026-12-17T12:00:00Z', message: 'DAILY DEVOTIONAL\nDecember 18, 2026\n\nREFLECT & APPLY\nJohn 3:16\n' } as any,
+    ]);
+    expect(dev.scripture).toBe('Scripture Reading');
+  });
 });

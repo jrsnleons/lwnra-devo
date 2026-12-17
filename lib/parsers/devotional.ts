@@ -1,5 +1,35 @@
 import { FacebookPost, ParsedDevotional } from '../types';
 
+// A Bible reference such as "Isaiah 9:1-7", "1 John 4:9-16" or "Acts 7:54 to 8:3".
+const REFERENCE = String.raw`[1-3]?\s*[A-Za-z][A-Za-z\s]*?\s*\d+:\d+(?:\s*(?:[-–—]|to|through|thru)\s*\d+(?::\d+)?)?`;
+
+// "Read Acts 7:54 to 8:3" / "Read: Isaiah 9:1-7" in the post header (the format used until mid-December 2026).
+const READ_LINE = new RegExp(String.raw`\bRead\s*:?\s+(${REFERENCE})`, 'i');
+
+// A header line that is only the reference, optionally followed by a translation tag:
+// "Isaiah 9:1-7" or "Isaiah 9:1-7 ESV" (the format used since December 15, 2026, with no "Read").
+const BARE_LINE = new RegExp(String.raw`^(${REFERENCE})(?:\s+(?:ESV|NIV|NLT|KJV|NKJV|NASB|CSB|NRSV|MBBTAG))?$`, 'i');
+
+/**
+ * Finds the day's scripture reference in a devotional post. Tries the old
+ * "Read <reference>" line first, then a header line that holds only the
+ * reference. Only the header (before REFLECT & APPLY) is searched, so a
+ * reference quoted inside the reflection can't be picked up by mistake.
+ */
+export function extractScriptureReference(lines: string[]): string | null {
+  const reflectAt = lines.findIndex(line => /^REFLECT\s*&\s*APPLY/i.test(line));
+  const header = reflectAt === -1 ? lines : lines.slice(0, reflectAt);
+
+  const readMatch = header.join('\n').match(READ_LINE);
+  if (readMatch) return readMatch[1].trim();
+
+  for (const line of header) {
+    const bare = line.match(BARE_LINE);
+    if (bare) return bare[1].trim().replace(/\s+/g, ' ');
+  }
+  return null;
+}
+
 export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
   return posts
     .filter(post => post.message?.toLowerCase().includes('daily devotional'))
@@ -29,8 +59,7 @@ export function parseDevotionalFeed(posts: FacebookPost[]): ParsedDevotional[] {
       }
 
       // 1. Scripture
-      const scriptureMatch = text.match(/Read\s+([1-3]?\s*[A-Za-z\s]+?\s*\d+:\d+(?:\s*(?:[-–—]|to|through|thru)\s*\d+(?::\d+)?)?)/);
-      const scripture = scriptureMatch ? scriptureMatch[1].trim() : "Scripture Reading";
+      const scripture = extractScriptureReference(lines) ?? "Scripture Reading";
 
       // 2. Verses (Disabled, fully relying on Bolls.life API instead)
       const verses: string[] = [];
