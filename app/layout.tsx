@@ -7,6 +7,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { ogImagePath } from "@/lib/og";
+import { SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,7 +27,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com'),
+  metadataBase: new URL(SITE_URL),
   title: { default: "LWNRA Devotionals", template: "%s · LWNRA Devotionals" },
   description: "Daily reflection and devotionals from Living Word NRA",
   keywords: ["daily devotional", "Christian devotional", "Bible reflection", "Living Word NRA", "Philippines church", "scripture reading"],
@@ -45,7 +46,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_PH",
-    url: "https://devo.livingwordnra.com",
+    url: SITE_URL,
     siteName: "LWNRA Devotionals",
     images: [
       {
@@ -72,7 +73,6 @@ export const metadata: Metadata = {
   }
 };
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
 
 // Tells search engines who publishes the site and lets it name itself in results.
 const siteJsonLd = JSON.stringify({
