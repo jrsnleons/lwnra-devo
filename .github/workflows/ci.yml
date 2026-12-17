@@ -42,6 +42,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # The tests import @prisma/client, which needs the generated client;
+      # `npm run build` generates it, but only after the tests have run.
+      - name: Generate Prisma client
+        run: npx prisma generate
+
       - name: Test
         run: npm test
 
