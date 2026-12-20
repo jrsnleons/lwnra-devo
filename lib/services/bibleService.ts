@@ -96,7 +96,8 @@ export function parseScriptureReference(reference: string): ParsedScripture | nu
   // Match "1 John 4:9-16", "Psalm 23:1-6", "Romans 8:28", "John 3", and cross-chapter
   // ranges such as "Acts 7:54 to 8:3" / "Acts 7:54-8:3" (separator: - – — to through thru).
   const match = reference.trim().match(
-    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*(?:[-–—]|to|through|thru)\s*(\d+)(?:\s*:\s*(\d+))?)?)?$/i
+    // A trailing "a"/"b" on a verse ("Micah 5:1-5a") means part of that verse; the whole verse is fetched.
+    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)[ab]?(?:\s*(?:[-–—]|to|through|thru)\s*(\d+)(?:\s*:\s*(\d+))?[ab]?)?)?$/i
   );
 
   if (!match) return null;

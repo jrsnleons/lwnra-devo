@@ -1,7 +1,9 @@
 import { FacebookPost, ParsedDevotional } from '../types';
 
-// A Bible reference such as "Isaiah 9:1-7", "1 John 4:9-16" or "Acts 7:54 to 8:3".
-const REFERENCE = String.raw`[1-3]?\s*[A-Za-z][A-Za-z\s]*?\s*\d+:\d+(?:\s*(?:[-–—]|to|through|thru)\s*\d+(?::\d+)?)?`;
+// A Bible reference such as "Isaiah 9:1-7", "1 John 4:9-16", "Acts 7:54 to 8:3" or
+// "Micah 5:1-5a" (a verse number may end in "a" or "b" for half a verse).
+const PART = String.raw`(?:[ab](?![A-Za-z]))?`;
+const REFERENCE = String.raw`[1-3]?\s*[A-Za-z][A-Za-z\s]*?\s*\d+:\d+${PART}(?:\s*(?:[-–—]|to|through|thru)\s*\d+(?::\d+)?${PART})?`;
 
 // "Read Acts 7:54 to 8:3" / "Read: Isaiah 9:1-7" in the post header (the format used until mid-December 2026).
 const READ_LINE = new RegExp(String.raw`\bRead\s*:?\s+(${REFERENCE})`, 'i');
