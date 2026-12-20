@@ -6,6 +6,7 @@ import { readerGate } from '@/lib/readerGate';
 import { getHomePageData } from '@/lib/queries';
 import type { Metadata } from 'next';
 import { ogImagePath } from '@/lib/og';
+import { SITE_URL, devotionalUrl } from '@/lib/site';
 
 interface PageProps {
   searchParams: Promise<{ id?: string }>;
@@ -16,7 +17,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   // A database outage must not break the page's head (and so the whole page).
   const currentDevotional = (await getHomePageData(id).catch(() => null))?.currentDevotional ?? null;
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
+  const siteUrl = SITE_URL;
 
   if (!id || !currentDevotional) {
     // Sharing the website homepage only
@@ -74,12 +75,12 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     creator: 'Living Word NRA',
     publisher: 'Living Word NRA',
     alternates: {
-      canonical: `${siteUrl}/?id=${currentDevotional.id}`,
+      canonical: devotionalUrl(currentDevotional.id),
     },
     openGraph: {
       title,
       description: desc,
-      url: `${siteUrl}/?id=${currentDevotional.id}`,
+      url: devotionalUrl(currentDevotional.id),
       type: 'article',
       siteName: 'LWNRA Devotionals',
       locale: 'en_PH',
@@ -127,7 +128,7 @@ export default async function HomePage({ searchParams }: PageProps) {
     );
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devo.livingwordnra.com';
+  const siteUrl = SITE_URL;
   const d = currentDevotional;
 
   return (
@@ -148,7 +149,7 @@ export default async function HomePage({ searchParams }: PageProps) {
             keywords: ['devotional', 'Bible reflection', d.scripture].filter(Boolean).join(', '),
             image: `${siteUrl}${ogImagePath(d.id)}`,
             isPartOf: { '@type': 'WebSite', name: 'LWNRA Devotionals', url: siteUrl },
-            mainEntityOfPage: { '@type': 'WebPage', '@id': `${siteUrl}/?id=${d.id}` },
+            mainEntityOfPage: { '@type': 'WebPage', '@id': devotionalUrl(d.id) },
             author: { '@type': 'Organization', name: 'Living Word NRA', url: siteUrl },
             publisher: {
               '@type': 'Organization',
