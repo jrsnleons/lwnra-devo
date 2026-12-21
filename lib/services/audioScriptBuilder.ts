@@ -63,7 +63,7 @@ export function scriptureToSpoken(reference: string): string {
 
   // Match patterns: "1 John 4:9-16", "Psalms 73:21-24", "Romans 8:28"
   const match = reference.match(
-    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?$/
+    /^([1-3]?\s*[A-Za-z\s]+?)\s+(\d+)(?:\s*:\s*(\d+)[ab]?(?:\s*[-–—]\s*(\d+)[ab]?)?)?$/
   );
 
   if (!match) return reference;

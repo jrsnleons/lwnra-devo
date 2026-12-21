@@ -65,3 +65,29 @@ describe('scraper scripture extraction', () => {
     expect(dev.scripture).toBe('Scripture Reading');
   });
 });
+
+describe('half-verse references ("5a")', () => {
+  it('parses a trailing a/b as the whole verse', () => {
+    expect(parseScriptureReference('Micah 5:1-5a')).toMatchObject({ bookId: 33, chapter: 5, startVerse: 1, endVerse: 5 });
+    expect(parseScriptureReference('Luke 2:22b-35')).toMatchObject({ startVerse: 22, endVerse: 35 });
+  });
+
+  it('picks the reference out of the Dec 21, 2026 post', () => {
+    const [dev] = parseDevotionalFeed([
+      {
+        id: '6',
+        created_time: '2026-12-20T04:00:00Z',
+        message:
+          'DAILY DEVOTIONAL\n\nMicah 5:1-5a\n\nDecember 21, 2026\n\nMicah 5:1-5a ESV\n\n1 Now muster your troops\n\nREFLECT & APPLY\n\nWhat contrast do you see?\n\nTHE GOD OF SMALL PLACES\n\nReflections in Grace\n\nBody.\n\nPrayer.\n\nAmen.',
+      } as any,
+    ]);
+    expect(dev.scripture).toBe('Micah 5:1-5a');
+  });
+
+  it('does not swallow a following word', () => {
+    const [dev] = parseDevotionalFeed([
+      { id: '7', created_time: '2026-12-17T12:00:00Z', message: 'Daily Devotional\nRead John 3:16 and rest\n' } as any,
+    ]);
+    expect(dev.scripture).toBe('John 3:16');
+  });
+});
