@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  awaitingToday,
   daysBetween,
   fromManilaInput,
   manilaDayKey,
@@ -55,5 +56,21 @@ describe('day arithmetic', () => {
   it('counts whole days between keys', () => {
     expect(daysBetween('2026-10-20', '2026-10-27')).toBe(7);
     expect(daysBetween('2026-10-20', '2026-10-13')).toBe(-7);
+  });
+});
+
+describe('awaitingToday', () => {
+  it('is false for a devotional dated today in Manila, even when UTC is a day behind', () => {
+    expect(awaitingToday('2026-12-25T16:30:00Z', '2026-12-26')).toBe(false); // 12:30 AM on the 26th
+    expect(awaitingToday('2026-12-26T12:00:00Z', '2026-12-26')).toBe(false);
+  });
+
+  it('is true once the newest devotional is from an earlier Manila day', () => {
+    expect(awaitingToday('2026-12-25T12:00:00Z', '2026-12-26')).toBe(true);
+    expect(awaitingToday('2026-12-25T15:59:59Z', '2026-12-26')).toBe(true); // 11:59 PM on the 25th
+  });
+
+  it('keeps showing a devotional dated ahead', () => {
+    expect(awaitingToday('2026-12-27T12:00:00Z', '2026-12-26')).toBe(false);
   });
 });

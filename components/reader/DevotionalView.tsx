@@ -15,10 +15,13 @@ const isFuture = (iso: string | null) => !!iso && new Date(iso).getTime() > Date
 export default function DevotionalView({
   data,
   paused = false,
+  linkToToday = false,
 }: {
   data: HomePageData;
   /** Admin preview while readers see the "back soon" page. */
   paused?: boolean;
+  /** Point "next" at the home page when today's devotional isn't posted yet. */
+  linkToToday?: boolean;
 }) {
   const { currentDevotional, older, newer, announcementActive, announcementText, scriptureTranslations, translationOrder } = data;
 
@@ -80,6 +83,7 @@ export default function DevotionalView({
         translationOrder={translationOrder}
         older={older}
         newer={newer}
+        linkToToday={linkToToday}
         announcement={announcementActive && announcementText ? announcementText : undefined}
       />
     </>

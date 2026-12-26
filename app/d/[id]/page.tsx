@@ -37,5 +37,5 @@ export default async function DevotionalPage({ params }: PageProps) {
   // Unknown, removed or not-yet-live devotionals fall back to today's.
   if (data.currentDevotional && data.currentDevotional.id !== id) redirect('/');
 
-  return <DevotionalView data={data} />;
+  return <DevotionalView data={data} linkToToday />;
 }

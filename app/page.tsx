@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import DevotionalView from '@/components/reader/DevotionalView';
 import Maintenance from '@/components/reader/Maintenance';
+import TodayGate from '@/components/reader/TodayGate';
+import { manilaToday } from '@/lib/format/manila';
 import { getHomePageData } from '@/lib/queries';
 import { getReaderPause } from '@/lib/readerPause';
 import { homeMetadata } from '@/lib/devotionalMetadata';
@@ -25,5 +27,19 @@ export default async function HomePage() {
   const pause = await getReaderPause();
   if (pause.on) return <Maintenance message={pause.message} />;
 
-  return <DevotionalView data={await getHomePageData()} />;
+  const data = await getHomePageData();
+  const view = <DevotionalView data={data} />;
+  const latest = data.currentDevotional;
+  if (!latest) return view;
+
+  // Today's devotional, or a "not yet" notice when the newest one is from an earlier day.
+  return (
+    <TodayGate
+      latest={{ id: latest.id, title: latest.title, createdTime: latest.createdTime }}
+      serverToday={manilaToday()}
+      announcement={data.announcementActive && data.announcementText ? data.announcementText : undefined}
+    >
+      {view}
+    </TodayGate>
+  );
 }

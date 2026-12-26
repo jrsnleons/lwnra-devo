@@ -63,6 +63,14 @@ export function daysBetween(fromKey: string, toKey: string): number {
   return Math.round((manilaDayStart(toKey).getTime() - manilaDayStart(fromKey).getTime()) / DAY_MS);
 }
 
+/**
+ * True when `latest` (the newest devotional's date) falls on an earlier Manila
+ * day than `today`, so today's devotional hasn't been posted yet.
+ */
+export function awaitingToday(latest: Date | string | number, today: string): boolean {
+  return manilaDayKey(latest) < today;
+}
+
 /** Today's Manila day key. */
 export function manilaToday(): string {
   return manilaDayKey(Date.now());

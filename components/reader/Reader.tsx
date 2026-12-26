@@ -22,6 +22,7 @@ import { useMediaQuery } from './useMediaQuery';
 import { useSentenceHighlight } from './useSentenceHighlight';
 import { KEYS, readJSON, readString, useFavorites, useMarkRead, useTextSettings, write, type SavedDevotional } from './storage';
 import { devotionalPath } from '@/lib/links';
+import { awaitingToday, manilaToday } from '@/lib/format/manila';
 
 export interface ReaderDevotional {
   id: string;
@@ -51,6 +52,8 @@ export interface ReaderProps {
   announcement?: string;
   /** Set when an admin is previewing a devotional that isn't live yet. */
   scheduledFor?: string;
+  /** Offer the home page as the next day when today's devotional isn't posted yet. */
+  linkToToday?: boolean;
   /** Where day links point. Defaults to the shareable `/d/[id]` page. */
   hrefFor?: (id: string) => string;
 }
@@ -87,7 +90,7 @@ function verseReference(reference: string, lines: string[], from?: string, to?: 
 
 // ─── Day navigation ─────────────────────────────────────────────────────────
 
-function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: ReaderDevotional; older: Neighbor | null; newer: Neighbor | null; hrefFor: (id: string) => string; compact?: boolean }) {
+export function DayNav({ date, older, newer, todayPending, hrefFor = defaultHref, compact }: { date: string; older: Neighbor | null; newer: Neighbor | null; todayPending?: boolean; hrefFor?: (id: string) => string; compact?: boolean }) {
   return (
     <nav aria-label="Choose a day" className="flex items-center gap-0.5">
       {older ? (
@@ -97,16 +100,20 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
       ) : (
         <span className={`${iconButton} text-r-line-2 hover:bg-transparent`} aria-hidden="true"><ChevronLeft size={18} /></span>
       )}
-      <Link href="/archive" className={`${iconButton} tnum ${compact ? 'px-1.5 text-[15px]' : 'gap-2.5 text-[15px]'}`} aria-label={`${formatLongDate(devotional.createdTime)}. Open the calendar of all devotionals.`}>
+      <Link href="/archive" className={`${iconButton} tnum ${compact ? 'px-1.5 text-[15px]' : 'gap-2.5 text-[15px]'}`} aria-label={`${formatLongDate(date)}. Open the calendar of all devotionals.`}>
         {!compact && <CalendarDays size={17} aria-hidden="true" className="text-r-ink-2" />}
-        {compact ? shortDay(devotional.createdTime) : formatLongDate(devotional.createdTime)}
+        {compact ? shortDay(date) : formatLongDate(date)}
       </Link>
       {newer ? (
         <Link href={hrefFor(newer.id)} className={iconButton} aria-label={`Next day: ${newer.title}`} title="Next day (→)">
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
+      ) : todayPending ? (
+        <Link href="/" className={iconButton} aria-label="Today: not posted yet" title="Today (not posted yet)">
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
       ) : (
-        <span className={`${iconButton} text-r-line-2 hover:bg-transparent`} title="The next devotional arrives tomorrow morning" aria-hidden="true">
+        <span className={`${iconButton} text-r-line-2 hover:bg-transparent`} aria-hidden="true">
           <ChevronRight size={18} />
         </span>
       )}
@@ -118,7 +125,7 @@ function DayNav({ devotional, older, newer, hrefFor, compact }: { devotional: Re
 
 type Block = { section: 'SCRIPTURE' | 'REFLECTION' | 'EXPOSITION' | 'PRAYER'; index: number; norm: string };
 
-function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANSLATIONS, older, newer, announcement, scheduledFor, hrefFor = defaultHref }: ReaderProps) {
+function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANSLATIONS, older, newer, announcement, scheduledFor, linkToToday, hrefFor = defaultHref }: ReaderProps) {
   const router = useRouter();
   const notify = useNotice();
   const lookup = useVerseLookup();
@@ -179,6 +186,13 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
     }
   };
 
+  // The newest devotional is from an earlier day: "next" leads to today's notice.
+  // Decided in the browser, because these pages are cached across midnight.
+  const [todayPending, setTodayPending] = useState(false);
+  useEffect(() => {
+    setTodayPending(!!linkToToday && !newer && awaitingToday(devotional.createdTime, manilaToday()));
+  }, [linkToToday, newer, devotional.createdTime]);
+
   // Arrow keys move between days; edge swipes do the same on touch screens.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -186,10 +200,11 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
       if (e.metaKey || e.ctrlKey || e.altKey || el.closest('input, textarea, select, [contenteditable="true"], dialog[open]')) return;
       if (e.key === 'ArrowLeft' && older) router.push(hrefFor(older.id));
       if (e.key === 'ArrowRight' && newer) router.push(hrefFor(newer.id));
+      else if (e.key === 'ArrowRight' && todayPending) router.push('/');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [older, newer, router, hrefFor]);
+  }, [older, newer, todayPending, router, hrefFor]);
 
   const touch = useRef<{ x: number; y: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
@@ -206,6 +221,7 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     if (dx > 0 && older) router.push(hrefFor(older.id));
     if (dx < 0 && newer) router.push(hrefFor(newer.id));
+    else if (dx < 0 && todayPending) router.push('/');
   };
 
   // ── Content blocks, and which one the narration is reading ──
@@ -303,8 +319,8 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
   return (
     <ReaderShell
       announcement={announcement}
-      center={<DayNav devotional={devotional} older={older} newer={newer} hrefFor={hrefFor} />}
-      phoneCenter={<DayNav devotional={devotional} older={older} newer={newer} hrefFor={hrefFor} compact />}
+      center={<DayNav date={devotional.createdTime} older={older} newer={newer} todayPending={todayPending} hrefFor={hrefFor} />}
+      phoneCenter={<DayNav date={devotional.createdTime} older={older} newer={newer} todayPending={todayPending} hrefFor={hrefFor} compact />}
       actions={
         <>
           <ListenButton className={`${iconButton} lg:hidden`} />
@@ -517,6 +533,11 @@ function ReaderBody({ devotional, translations, translationOrder = DEFAULT_TRANS
               <Link href={hrefFor(newer.id)} className="group flex flex-[1_1_240px] flex-col gap-1 py-3 text-right text-r-ink no-underline">
                 <span className="text-[14px] text-r-ink-2">{weekday(newer.createdTime)} →</span>
                 <span className="font-r-serif text-[18px] group-hover:underline group-hover:underline-offset-4">{newer.title}</span>
+              </Link>
+            ) : todayPending ? (
+              <Link href="/" className="group flex flex-[1_1_240px] flex-col gap-1 py-3 text-right text-r-ink no-underline">
+                <span className="text-[14px] text-r-ink-2">Today →</span>
+                <span className="font-r-serif text-[18px] italic text-r-ink-2 group-hover:underline group-hover:underline-offset-4">Not posted yet</span>
               </Link>
             ) : (
               <div className="flex flex-[1_1_240px] flex-col gap-1 py-3 text-right">
